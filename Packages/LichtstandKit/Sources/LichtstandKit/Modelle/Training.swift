@@ -57,8 +57,6 @@ public struct StrengthSet: Codable, Sendable, Identifiable, Hashable {
     public var fresh: StrengthSet { StrengthSet(kind: kind, weightKg: weightKg, reps: reps, seconds: seconds, restSeconds: restSeconds) }
     /// Zählt dieser Satz nach Zeit? Das sagt der Satz selbst: Jede Übung lässt sich an der Tastatur auf Dauer umstellen und zurück.
     public var isTimed: Bool { seconds != nil }
-    /// Nur für die Uhr, die bis zur gemeinsamen Trainingsseite ihren eigenen Ablauf hat (`StrengthFlow`).
-    public mutating func markDone() { done = true }
 
     var withoutTimes: StrengthSet { var copy = self; copy.startedAt = nil; copy.finishedAt = nil; return copy }
     /// Wieder offen, ohne die alten Zeiten.
@@ -108,6 +106,10 @@ public struct StrengthSession: Codable, Sendable, Identifiable, Hashable {
     public internal(set) var live: LiveTraining?
     /// Die Planeinheit, die dieses Training abgehakt hat. Fehlt, wenn sie es schon war. Wer das Training löscht, nimmt nur diesen Haken zurück.
     public var planTick: PlanTick?
+    /// Ob die Uhr dieses Training in Apple Health eingetragen hat. `false`: Sie hat es noch nicht bestätigt. Fehlt, wenn das iPhone es einträgt.
+    public internal(set) var watchEntry: Bool?
+    /// Was die Person nach dem Ende am iPhone geändert hat. Ab dann zählt nur dieser Stand, die Uhr ergänzt nichts mehr.
+    public internal(set) var edited: TrainingEdit?
     public init(id: UUID = UUID(), routineID: UUID? = nil, title: String, start: Date = Date(), end: Date? = nil, blocks: [ExerciseBlock] = [], effort: Double? = nil, note: String = "", live: LiveTraining? = nil) {
         self.id = id; self.routineID = routineID; self.title = title; self.start = start; self.end = end; self.blocks = blocks; self.effort = effort; self.note = note; self.live = live
     }
@@ -122,13 +124,22 @@ public struct StrengthSession: Codable, Sendable, Identifiable, Hashable {
         let parts: [Lenient<TrainingInterruption>] = c.lenient(.interruptions, losses) ?? [], known: [TrainingInterruption] = parts.compactMap(\.value)
         interruptions = known.isEmpty ? nil : known
         live = c.lenient(.live, losses); planTick = c.lenient(.planTick, losses)
+        watchEntry = c.lenient(.watchEntry, losses); edited = c.lenient(.edited, losses)
     }
     /// Bewegte Last aller erledigten Arbeitssätze in kg (ohne Aufwärmen und Abkühlen).
     public var volumeKg: Double {
         blocks.flatMap(\.sets).filter { $0.done && $0.kind.countsAsWork }.reduce(0) { $0 + $1.weightKg * Double($1.reps) }
     }
     /// Erledigte Arbeitssätze.
-    var workingSets: Int { blocks.reduce(0) { $0 + $1.sets.filter { $0.done && $0.kind.countsAsWork }.count } }
+    public var workingSets: Int { blocks.reduce(0) { $0 + $1.sets.filter { $0.done && $0.kind.countsAsWork }.count } }
+}
+
+/// Eine Änderung an einem beendeten Training.
+public enum TrainingEdit: String, Codable, Sendable {
+    /// Nur Sätze und Notizen, die liegen in Lichtstand.
+    case content
+    /// Auch Name, Tag oder Zeit, die stehen im Eintrag in Apple Health.
+    case moved
 }
 
 public struct PlannedWorkout: Codable, Sendable, Identifiable, Hashable {
@@ -149,6 +160,16 @@ public struct PlanTick: Codable, Sendable, Hashable {
     public init(planID: UUID, unitID: UUID) { self.planID = planID; self.unitID = unitID }
 }
 
+/// Ein Training, das eine Planeinheit abgehakt haben kann: ein Krafttraining mit Sätzen oder ein nachgetragenes ohne. Beide gehen durch dieselben Wege.
+public protocol PlanTicking {
+    var id: UUID { get }
+    var start: Date { get }
+    var planTick: PlanTick? { get set }
+    var isOver: Bool { get }
+}
+extension StrengthSession: PlanTicking { public var isOver: Bool { end != nil } }
+extension Workout: PlanTicking { public var isOver: Bool { true } }
+
 public extension [TrainingPlan] {
     /// Hakt eine Einheit über ein Training an diesem Tag ab. `nil`, wenn es sie nicht gibt oder sie es schon war: Dann gehört der Haken jemand anderem
     /// und behält seinen Tag. Sonst stünde er nach dem Löschen dieses Trainings an einem Tag ohne Training.
@@ -159,15 +180,30 @@ public extension [TrainingPlan] {
     }
     /// Nimmt den Haken eines gelöschten Trainings zurück. Hat ein anderes gesichertes dieselbe Einheit abgehakt, bleibt er und bekommt dessen Tag:
     /// So etwa, wenn jemand den ersten Haken von Hand entfernt und die Einheit noch einmal trainiert hat.
-    mutating func untick(_ deleted: StrengthSession, among sessions: [StrengthSession]) {
+    mutating func untick(_ deleted: any PlanTicking, among trainings: [any PlanTicking]) {
         guard let tick = deleted.planTick else { return }
-        guard let other = sessions.filter({ $0.id != deleted.id && $0.end != nil && $0.planTick == tick }).max(by: { $0.start < $1.start }) else { untick(tick); return }
+        guard let other = trainings.filter({ $0.id != deleted.id && $0.isOver && $0.planTick == tick }).max(by: { $0.start < $1.start }) else { untick(tick); return }
         guard let p = firstIndex(where: { $0.id == tick.planID }), self[p].weeks.joined().contains(where: { $0.id == tick.unitID && $0.isDone }) else { return }
         self[p].complete(tick.unitID, on: DayKey(other.start))
     }
     internal mutating func untick(_ tick: PlanTick) {
         guard let p = firstIndex(where: { $0.id == tick.planID }) else { return }
         for w in self[p].weeks.indices { for u in self[p].weeks[w].indices where self[p].weeks[w][u].id == tick.unitID { self[p].weeks[w][u].setDone(false) } }
+    }
+}
+
+public extension [TrainingPlan] {
+    /// Ein Training steht jetzt an einem anderen Tag: Sein Haken zieht mit.
+    mutating func follow(_ training: any PlanTicking, calendar: Calendar = .current) {
+        guard let tick = training.planTick, let p = firstIndex(where: { $0.id == tick.planID }), self[p].weeks.joined().contains(where: { $0.id == tick.unitID && $0.isDone }) else { return }
+        self[p].complete(tick.unitID, on: DayKey(training.start, calendar: calendar))
+    }
+}
+
+public extension Array where Element: PlanTicking {
+    /// Den Haken hat jemand von Hand entfernt. Kein Training trägt ihn danach noch, sonst nähme dessen Löschen später einen neuen, fremden Haken mit.
+    mutating func forget(_ tick: PlanTick) {
+        for i in indices where self[i].planTick == tick { self[i].planTick = nil }
     }
 }
 
@@ -184,4 +220,9 @@ public struct TrainingPlan: Codable, Sendable, Identifiable, Hashable {
     public func weekIndex(for day: DayKey) -> Int? {
         let d = day.days(since: start); guard d >= 0, d / 7 < weeks.count else { return nil }; return d / 7
     }
+}
+
+/// Worte zur gefühlten Anstrengung von 1 bis 10, auf iPhone und Uhr dieselben.
+public enum EffortWords {
+    public static let all = ["Kaum spürbar", "Sehr leicht", "Leicht", "Zügig", "Mittel", "Fordernd", "Hart", "Sehr hart", "Fast alles", "Alles gegeben"]
 }

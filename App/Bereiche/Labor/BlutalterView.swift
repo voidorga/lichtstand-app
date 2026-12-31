@@ -47,14 +47,14 @@ struct BlutalterKarte: View {
                     let wanted = PhenoAge.markerIDs.filter { id in LabCatalog.find(id).map { (names + inexact).contains($0.name) } ?? false }
                     entry = Missing(day: day, markers: wanted)
                 }
-                .buttonStyle(.glass).controlSize(.large)
+                .glassButton().controlSize(.large)
             }
             .sheet(item: $entry) { LaborEintragView(day: $0.day, markers: $0.markers) }
         case .check(let day, let names):
             card(check(day, names)) { EmptyView() }
         case .noBirthDate:
             card("Dafür braucht Lichtstand dein Geburtsdatum.") {
-                NavigationLink { ProfilView().arrivalHaptic() } label: { Text.ganz("Profil öffnen") }.buttonStyle(.glass).controlSize(.large)
+                NavigationLink { ProfilView().arrivalHaptic() } label: { Text.ganz("Profil öffnen") }.glassButton().controlSize(.large)
             }
         case .outOfAge:
             card("Die Formel ist für 20 bis 84 Jahre geprüft.") { EmptyView() }

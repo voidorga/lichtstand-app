@@ -14,7 +14,11 @@ enum KraftFern {
         // Ungelesene Daten sagen nicht, ob es das Training noch gibt. Dann bleibt alles, wie es ist.
         guard model.isFullyLoaded else { return }
         TrainingAblauf.shared.follow(model)
-        guard let control = TrainingAblauf.shared.control, control.id == id, !control.isClosed else { return KraftAnzeige.end(except: model.openSession?.id) }
+        guard let control = TrainingAblauf.shared.control, control.id == id, !control.isClosed else {
+            KraftAnzeige.end(except: model.openSession?.id)
+            // Hielte iOS die App vorher an, bliebe die verwaiste Anzeige stehen.
+            return await KraftAnzeige.settled()
+        }
         control.press(button)
         // Nach acht Stunden hat iOS die Anzeige beendet, ihr letztes Bild steht aber noch da. Wer darauf tippt, bekommt eine neue.
         if !KraftAnzeige.isShown(id) { control.showActivity() }
@@ -24,7 +28,7 @@ enum KraftFern {
     }
 
     /// Im Hintergrund gestartet gibt es noch keine Seite, die das Laden anstößt. Gewartet wird nur auf die eigenen Daten, nicht auf Apple Health.
-    private static func ownData(_ model: AppModel) async {
+    static func ownData(_ model: AppModel) async {
         func isThere() -> Bool { model.phase != .loading || model.awaitsFirstValues }
         guard !isThere() else { return }
         Task { await model.start() }

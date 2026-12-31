@@ -5,7 +5,9 @@ extension LineBreaks {
     /// `|`: Hier darf ein Trennstrich stehen. Alles steht mit kleinem Anfangsbuchstaben da und gilt auch für den großen.
     /// `Scripts/pruefe.sh` verlangt jedes ab 10 Buchstaben, das die App zeigt.
     public static let longWords = """
-        aus|dauernder nach|mittag trai|nierst muskel|gruppen trainings|belastung rad|fahrten spazier|gänge ent|wickeln
+        ab|schluss|foto da|zunehmen aus|dauernder nach|mittag trai|nierst muskel|gruppen trainings|belastung rad|fahrten spazier|gänge ent|wickeln ent|sperren
+        aus|geschaltete start|seite aktivi|täten trai|nierte
+        appear|ance durch|scheinen redu|zieren spiege|lung trans|parenz
         schlaf|ziel wechseln|den
         abbau|produkt abkühl|satz abduktoren|maschine ab|gebrochen ab|geschlossen ab|geschlos|sene ab|geschlos|senen ab|gestützter ab|schwächung absenk|phase ab|sicherung
         ab|verlangen ab|wechselnd abwehr|zellen achter|kreisen adduktoren|maschine aktuali|siere aktuali|sieren aktuali|siert aktuali|sierung all|gemeines
@@ -19,7 +21,7 @@ extension LineBreaks {
         aus|geschaltet aus|geschal|tetem aus|gesucht aus|schnitt sport|arten aus|gewertet aus|gewählte aus|gewählten aussage|kräftig aussage|kräftiger
         aus|schalten aus|scheiden aus|schlagen aus|strecken auto|matisch
         auto|matische auto|matischen außen|drehung außen|rotation außer|gewöhn|lichen balance|polster ballast|stoffe band|unter|stützung bank|drücken
-        bauch|roller bauch|speichel|drüse be|antworten be|antwortet be|arbeitest be|einflusst be|herrschen beid|armigen bein|einsatz bein|hebe|stütz
+        bauch|roller bauch|speichel|drüse be|antworten be|antwortet be|arbeitest be|einflusst be|herrschen beid|armigen bis|heriges ein|stellst bein|einsatz bein|hebe|stütz
         bein|schlagen bein|schläge bein|schwung bein|strecker bei|tragenden be|lastungen belastungs|ziel be|nach|richtigt
         benutzer|definierten be|obachtungs|studien bereit|liegt bereit|schaft berg|steiger be|richtigen beschleu|nigen be|schreiben be|schreibung
         be|schrei|bungen be|schwerden bestand|teil bestand|teile bestand|teilen be|stätigung be|teiligten beweg|lichkeit bio|logischen bio|logisches
@@ -134,6 +136,7 @@ extension LineBreaks {
         durch|atmen ein|gestuft for|dernder gemüt|licher ge|steigert hin|gehörte ordent|lich ordent|liche schwäch|ster schwie|rige
         un|gewöhn|liche un|gewohnte un|gewohnter ver|fassung ver|nünftig vorher|sagen vor|sichtig
         abge|legtes aller|dings an|gekreuzt diffe|rence dran|bleibst druck|datum gesamt|dauer körper|werten muskel|protein normal|gewicht recht|liches
-        über|gewicht über|schrift unter|gewicht von|einander weg|gelassen kraft|einheit trainings|einheit aus|rüstung be|gonnener muskel|aufbau unter|körper
+        über|gewicht über|schrift unter|gewicht von|einander weg|gelassen kraft|einheit trainings|einheit aus|rüstung be|gonnener muskel|aufbau unter|körper trainings|foto trainings|fotos hinzu|zu|fügen
+        standard|getränke schwarz|tee trink|flasche koffein|getränk
         """.split(whereSeparator: \.isWhitespace).map(String.init)
 }

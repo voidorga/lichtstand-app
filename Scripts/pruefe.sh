@@ -93,7 +93,7 @@ App/Bereiche/Heute/Wetter.swift|WetterQuelle()
 App/Bereiche/Heute/Wetter.swift|Link(destination: source.legalPage)
 App/Bereiche/Heute/Wetter.swift|Text.ganz(WeatherService.mark, spoken: "Apple Weather")
 App/Bereiche/Heute/Wetter.swift|.sheet(isPresented: $isOpen) { WetterBlatt() }
-App/Bereiche/Einstellungen/UebersichtEinstellungenView.swift|WetterQuelle(
+App/Bereiche/Einstellungen/AppearanceView.swift|WetterQuelle(
 App/Bereiche/Einstellungen/RechnungView.swift|\(WeatherService.mark)
 App/Bereiche/Einstellungen/RechnungView.swift|WeatherService.shared.source.legalPage
 App/Lichtstand.entitlements|com.apple.developer.weatherkit
@@ -107,6 +107,10 @@ hits=$(grep -rn 'presentationDetents(' App --include='*.swift')
 [ -n "$hits" ] && report "Blatt mit eigener Höhe ohne größere Tippflächen. Lösung: .blattHoehe([…]) benutzen." "$hits"
 hits=$(grep -rnE '[hH]eight: 44(, alignment: [^)]*)?\)\.contentShape\(\.rect\)' App Packages/LichtstandKit/Sources/LichtstandUI --include='*.swift')
 [ -n "$hits" ] && report "Feste Tippfläche, in einem niedrigen Blatt ist sie zu klein. Lösung: .tapArea() oder .tapSquare() im Knopf." "$hits"
+# `.tap` nimmt nur an, was gezeichnet ist: Ein bloßer Rahmen um den Text macht Platz, reagiert aber nicht.
+hits=$(perl -0777 -ne '
+  while (/\.frame\([^()]*minHeight: \d+[^()]*\)\s*\}\s*\.buttonStyle\((?:\.tap\b|TapButtonStyle\()/g) { print "$ARGV:", 1 + (substr($_, 0, $-[0]) =~ tr/\n//), ": $&\n" =~ s/\s*\n\s*(?=.)/ /gr }' $(find App Packages/LichtstandKit/Sources/LichtstandUI -name '*.swift'))
+[ -n "$hits" ] && report "Knopf mit .tap, bei dem nur der Text reagiert. Lösung: .tapArea() statt .frame(minHeight: …)." "$hits"
 
 # In einem gezeichneten Kasten reagiert von allein nur die Textzeile. Zwei Punkt daneben öffnet sich keine Tastatur.
 hits=$(perl -0777 -ne '
@@ -130,6 +134,11 @@ hits=$(grep -rn 'repeatForever' App Packages/LichtstandKit/Sources Widgets Widge
 # `FileWrapper(url:)` bringt den Namen aus dem Speicher mit: Im Export hieß das Profilbild deshalb anders als angekündigt.
 hits=$(grep -rnE 'FileWrapper\(url:' App --include='*.swift' | grep -vE '^App/Bereiche/Einstellungen/DatenExport\.swift:[0-9]+:        let file = try FileWrapper\(url: url\)$')
 [ -n "$hits" ] && report "Datei im Export unter fremdem Namen. Lösung: JSONDokument.file(_:as:) benutzen, das setzt den Namen." "$hits"
+
+# „Ohne Glas“ und „Transparenz reduzieren“ gelten für die ganze App. Wer daneben selbst Glas zeichnet oder iOS selbst fragt, bleibt beim Umschalten stehen. Die Uhr hat eigene Bausteine.
+hits=$(grep -rnE '\.glassEffect\(|\.buttonStyle\(\.glass|GlassProminentButtonStyle|GlassButtonStyle|accessibilityReduceTransparency' App Packages/LichtstandKit/Sources --include='*.swift' \
+  | grep -vE '^Packages/LichtstandKit/Sources/LichtstandUI/Flaechen\.swift:[0-9]+: +(content\.glassEffect\(glass\.isOn \? effect : \.identity, in: shape\)|if glass\.isOn \{ content\.buttonStyle\(\.glass\) \} else )|^Packages/LichtstandKit/Sources/LichtstandUI/Glaslicht\.swift:[0-9]+: +@Environment|^App/Kern/Seitenmuster\.swift:[0-9]+: +@Environment')
+[ -n "$hits" ] && report "Glas am Schalter unter Appearance vorbei. Lösung: glassSurface(in:solid:) statt glassEffect, glassButton() statt buttonStyle(.glass), „@ActiveGlass private var glass“ und glass.isOn statt accessibilityReduceTransparency." "$hits"
 
 # Das Motiv hinter den Tagesseiten liegt unter einer rollenden Seite. Als `Canvas` zeichnete SwiftUI es beim Rollen manchmal bei jedem Schritt neu.
 hits=$(grep -nE 'Canvas *(\(|\{)|GraphicsContext' App/Kern/Seitenmuster.swift App/Kern/Musterpinsel.swift)
@@ -156,7 +165,7 @@ hits=$(perl -0777 -ne 'while (/\.untenFest(?:\([^\n]*\))? \{\s*(?:[A-Z]\w*\([^\n
 alter_stil='
 Koerper/KoerperwertEintrag.swift 2 #64
 Labor/LaborEintragView.swift 8 #64
-Tagebuch/ErnaehrungBlaetter.swift 10 #64
+Tagebuch/ErnaehrungBlaetter.swift 4 #64
 Tagebuch/ErnaehrungKarten.swift 3 #64
 Tagebuch/EssenBarcode.swift 1 #64
 Tagebuch/EssenEintragenView.swift 3 #64
@@ -166,8 +175,6 @@ Tagebuch/EssenSchaetzung.swift 5 #64
 Training/KraftView.swift 2 #64
 Training/PlanViews.swift 2 #64
 Training/PlanWoche.swift 2 #64
-Training/TrainingEintragenView.swift 1 #64
-Training/TrainingView.swift 3 #64
 '
 if hits=$(find App -name '*.swift' | sort | xargs perl Scripts/blattstil.pl); then
   compared=$(awk -F: '
@@ -200,6 +207,7 @@ hits=$(grep -rnE 'Toggle\(.*\.labelsHidden\(\)' App --include='*.swift' | grep -
 ohne_maske=(
   App/Bereiche/Assistent/AssistentView.swift      # blendet an einer Stelle für alle drei Seiten aus, das prüft die nächste Zeile
   App/Bereiche/Assistent/GespraecheBeispiel.swift # Prüfansicht, nur beim Entwickeln
+  App/Bereiche/Training/FotoAufnahme.swift        # „Kein Zugriff auf die Kamera“ rollt unter dem eigenen Kopf mit dem X und reicht nie bis zur Uhrzeit
   App/Bereiche/Zyklus/ZyklusFaelle.swift          # Prüfansicht, nur beim Entwickeln
   App/Kern/Ladeseite.swift                        # Platzhalter, rollt nicht (scrollDisabled)
   App/Kern/EintragMenue.swift                     # Menü hinter dem Plus, liegt unten in eigenem Glas und reicht nie bis zur Uhrzeit
@@ -303,7 +311,8 @@ begruendet() {      # Aufruf: begruendet <Kategorie> <Suchmuster>
   for target in App Watch Widgets WatchWidgets; do
     dirs=("$target" Packages/LichtstandKit/Sources)
     case $target in App) dirs+=(KraftKnoepfe) ;; Widgets) dirs+=(WidgetsGemeinsam WidgetsAnsichten KraftKnoepfe) ;; WatchWidgets) dirs+=(WidgetsGemeinsam KomplikationAnsichten) ;; esac
-    grep -rqE "$2" "${dirs[@]}" --include='*.swift' || continue
+    # `asset.creationDate` gehört zur Fotos-App (PHAssetCreationRequest), nicht zu einer Datei.
+    [ -n "$(grep -rhE "$2" "${dirs[@]}" --include='*.swift' | grep -vE '^ *asset\.creationDate = date$')" ] || continue
     grep -qs "NSPrivacyAccessedAPICategory$1<" "$target/PrivacyInfo.xcprivacy" || hits+="$target: $1"$'\n'
   done
 }
@@ -366,6 +375,13 @@ guarded "Ziel aus dem Profil" \
   "$kit"/Modelle/{PersoenlichesZiel,Koerperdaten}.swift "$kit"/Daten/{DemoDaten,Dateiablage}.swift \
   "$aktionen"/Aktionen/{OutgoingGoal,Fuellung,ChatOpening,CoachValues}.swift "$aktionen"/Gespraech/ChatLog.swift
 
+# Die Namen der eigenen Getränke sind freier Text. Hinaus geht von einem Eintrag nur die Menge.
+guarded "Namen der Standardgetränke" \
+  '[Ss]tandardDrink|TagebuchSchnellwahl|Getraenk(eEntwurf|Ziel|eAbschnitt|Blatt)([^A-Za-z]|$)' \
+  "Eigene Getränke kennen nur ihre Seiten, das Eintragsblatt und das Menü hinter dem Plus. Assistent, verbundene KI, Aktionen, Export für die KI, Uhr, Widgets und Mitteilungen bekommen nie ihren Namen." \
+  App/Bereiche/Einstellungen/{GetraenkBlatt,GetraenkeAbschnitt,KoffeinSeite,WasserSeite}.swift App/Bereiche/Tagebuch/TagebuchTrinken.swift App/Kern/EintragMenue.swift \
+  App/Bereiche/Assistent/NamenKanarie.swift "$kit"/Daten/{Standardgetraenke,EigeneDaten,Ablage}.swift
+
 # Selbst eingetragene Körperwerte. Gewicht, Körperfett und Magermasse kennt der Assistent nur aus `DayRecord` und nur mit Zustimmung, die übrigen nie.
 guarded "Eigene Körperwerte" \
   'Body(Result|Entry|Book|Draft|Kind|Store|Host|Text|Estimate)([^A-Za-z]|$)|(phone|own)Body([^A-Za-z]|$)|bodyResults|Koerperwert' \
@@ -410,25 +426,41 @@ hits=$(grep -E 'PrivateCloudCompute|LanguageModelSession\([^)]*model:|LanguageMo
 [ -n "$hits" ] && report "Sprachmodell, das nicht sicher auf dem iPhone läuft. Lösung: LanguageModelSession(instructions: …), das nimmt immer SystemLanguageModel.default." "$hits"
 
 # Eigene Fotos, die bleiben (Fotomappe). Auch dass es eins gibt, erfährt niemand.
-fotos='Fotomappe|FotoFehler|Fotoleser|FotoBeispiel|Photo(Store|Kind|Crop)([^A-Za-z]|$)|StoredPhoto|CleanPhoto|ProfilFoto|Profilbild[A-Z]|ProfilKreis|Profil(Karte|Kopf|Knopf)\(|"fotos["/]|\.portrait([^A-Za-z]|$)'
+fotos='Trainingsfoto|Teil(bild|ausgang|datei|en(Blatt|Seite|Inhalt))|KraftFotokarte|AbschlussKamera|addShared|shareFacts|Share(Facts|Content|Choice|Exercise|Text)([^A-Za-z]|$)|TrainingKamera|fotoSession|fotoTitle|(^|[^A-Za-z])Foto(Aufnahme|Eingang|Knopf|Fehlerzeile|Meldung|Stand|Kapsel|Bild|Platz|Gross|sicherung|streifen)|Photo(Usage|Moment)([^A-Za-z]|$)|photoMoment|Kamera(Geraet|Bild|Zoom)|Fotomappe|FotoFehler|Fotoleser|FotoBeispiel|Photo(Store|Kind|Crop)([^A-Za-z]|$)|StoredPhoto|CleanPhoto|ProfilFoto|Profilbild[A-Z]|ProfilKreis|Profil(Karte|Kopf|Knopf)\(|"fotos["/]|\.portrait([^A-Za-z]|$)'
+# Fotos aus dem Training: Kamera, Fotoseite, Streifen und Einstellungen. In den Dateien aus `mitfoto` steht auch anderes, dort gelten feste Zeilen.
+# Teilen: `Teilinhalt` nennt, was auf dem Bild steht, `Teilausgang` ist der einzige Weg hinaus.
+trainingsfotos=("$kit"/Ablauf/{Fotomoment,Teilinhalt}.swift App/Kern/Trainingsfotos.swift App/Bereiche/Training/{FotoAufnahme,FotoGross,Fotosicherung,Fotostreifen,Kamera,KameraGeraet,KraftFotokarte,Teilausgang,Teilbild,TeilenSeite,TrainingKamera,TrainingsfotosEinstellungen,TrainingsfotosSeite,TrainingsfotosBeispiel,TrainingsfotosKanarie}.swift)
+mitfoto=(App/Kern/AppModel.swift App/Bereiche/Assistent/{Kanarie,Probefoto}.swift App/Bereiche/Training/{KraftEinstellungen,KraftErgebnis,KraftSteuerung,KraftView,TrainingDetailView}.swift)
 guarded "Eigene Fotos" "$fotos" \
   "Sie bleiben in Fotomappe.swift und den Ansichten, die sie zeigen, und gehen an kein Sprachmodell, keinen Server, keine Uhr, kein Widget und in keine Mitteilung." \
-  "$kit"/Daten/Fotospeicher.swift "$kit"/Rechnung/Fotoausschnitt.swift App/Kern/{Fotomappe,Kopfleiste,LocalStore,Pruefansicht}.swift \
+  "$kit"/Daten/Fotospeicher.swift "$kit"/Rechnung/Fotoausschnitt.swift App/Kern/{Fotomappe,Kopfleiste,LocalStore,Pruefansicht}.swift "${trainingsfotos[@]}" "${mitfoto[@]}" \
   App/Bereiche/Einstellungen/{ProfilFoto,ProfilKopf,ProfilbildBlatt,ProfilbildZuschnitt,FotoBeispiel,BildKanarie,DatenSichernView,EinstellungenView,ProfilView}.swift App/Bereiche/Heute/HeuteView.swift
 # Wie bei den Dokumenten: In diesen Dateien sind nur ganze, feste Zeilen erlaubt.
 erlaubt='try Fotomappe\.store\.erase\(\)$|Fotomappe\.shared\.forget\(\)$|case \.fotomappe: FotomappeProbe\(\)$|ProfilFoto\(size: 33\) \{$|let picture = Fotomappe\.shared\.portrait == nil \? "" : "Profilbild, "$'
 erlaubt+='|ProfilKnopf\(\)$|ProfilKopf\(profile: draft, goal: \$goal\)$|Section \{ NavigationLink \{ ProfilView\(\)\.arrivalHaptic\(\) \} label: \{ ProfilKarte\(profile: model\.data\.profile\) \} \}$'
 erlaubt+='|do \{ pictures = try Fotomappe\.exportFiles\(\) \} catch \{[^{}]*\}$'
-hits=$(grep -HnE "$fotos" App/Kern/{Kopfleiste,LocalStore,Pruefansicht}.swift App/Bereiche/Einstellungen/{DatenSichernView,EinstellungenView,ProfilView}.swift App/Bereiche/Heute/HeuteView.swift | grep -vE "^[^:]*:[0-9]+: *($erlaubt)")
+erlaubt+='|case \.training(sfotos|MitFotos|Teilen): TrainingsfotosBeispiel\(showsDetail: (true|false)(, isShare: true)?\)$|case trainingsfotos, trainingMitFotos, trainingTeilen$|/// Fotos an einem beendeten Training, siehe `TrainingsfotosBeispiel`\.$|try\? FotoBeispiel\.trainings\.erase\(\)$'
+erlaubt+='|Trainingsfotos\.shared\.removeAll\(of: id, (self|model)\)$|let areGone = Trainingsfotos\.shared\.removeAll\(of: id, self, tells: tells\)$|let keepsPhotos = (Trainingsfotos\.shared\.mayHave\(of: id, self\)|model\.map \{ Trainingsfotos\.shared\.mayHave\(of: id, \$0\) \} \?\? false)$|@State private var photos = Trainingsfotos\.shared$|@State private var (saved|kept)Photo: StoredPhoto\?$|if let session \{ (Fotostreifen\(session: session\)|TrainingsfotosSeite\(training: session\.id\)) \}$'
+erlaubt+='|static let all: \[Kanarienprobe\] = [][ .a-z,]*$|defer \{ Pruefansicht\.fixedClock = nil; Kanarienprobe\.bild\.clear\(model\); Kanarienprobe\.trainingsfoto\.clear\(model\) \}$'
+erlaubt+='|\.sheet\(isPresented: \$showsPhotos\) \{ TrainingsfotosEinstellungen\(\) \}$|Button \{ showsPhotos = true \} label: \{ FitnessZeile\("Trainingsfotos", [^{}]*\) \{ FitnessPfeil\(\) \} \}$|case \.photos: TrainingsfotosSeite\(training: control\.id\)$'
+erlaubt+='|\.fullScreenCover\(isPresented: \$showsCamera, onDismiss: cameraClosed\) \{ TrainingKamera\(training: control\.id, kept: \{ keptPhoto = \$0 \}\) \}$'
+erlaubt+='|if photos\.photos\(of: control\.id\)\.count < Trainingsfotos\.most \{ showsCamera = true \} else \{ sheet = \.photos \}$|FotoMeldung\(text: "Foto gesichert"\) \{ FotoBild\(photo: savedPhoto, side: 200\)[^{}]*\}$'
+erlaubt+='|Teilausgang\.clean\(\)$'
+erlaubt+='|KraftFotokarte\(session: session\)\.modifier\(KraftAuftritt\(isShown: isShown, place: 2\)\)$|\.sheet\(isPresented: \$showsShare\) \{ if let session \{ TeilenSeite\(session: session\) \} \}$'
+erlaubt+='|\} message: \{ Text\(TrainingRemoval\.training\.question\(for: session, photos: Trainingsfotos\.shared\.photos\(of: session\.id\)\.count, shared: Trainingsfotos\.shared\.shared\(of: session\.id\)\.count\)\) \}$'
+erlaubt+='|return removal\.question\(for: session, photos: Trainingsfotos\.shared\.photos\(of: session\.id\)\.count, shared: Trainingsfotos\.shared\.shared\(of: session\.id\)\.count\)$'
+hits=$(grep -HnE "$fotos" "${mitfoto[@]}" App/Kern/{Kopfleiste,LocalStore,Pruefansicht}.swift App/Bereiche/Einstellungen/{DatenSichernView,EinstellungenView,ProfilView}.swift App/Bereiche/Heute/HeuteView.swift | grep -vE "^[^:]*:[0-9]+: *($erlaubt)")
 [ -n "$hits" ] && report "Eigene Fotos in einer Datei, die mehr als Bilder zeigt. Lösung: weglassen oder die Zeile in Scripts/pruefe.sh bewusst erlauben." "$hits"
 hits=$(grep -HnE 'URLSession|URLRequest|ServerCall|Outgoing|CoachQuestion|UIPasteboard|ShareLink|UIActivity|FoundationModels|NSLog|os_log|OSLog|Logger|print\(|CSSearchable|UNMutable|UNNotification|NSUserActivity|userActivity|SharedContainer|UserDefaults|AppStorage|PhoneLink|WCSession|SnapshotPublisher|WidgetCenter|Abgleich|SyncEngine|ServerZugang|ServerSession|(^|[^A-Za-z])ImageRenderer|PHPhotoLibrary|UIImageWriteToSavedPhotosAlbum' \
-  "$kit"/Daten/Fotospeicher.swift "$kit"/Rechnung/Fotoausschnitt.swift App/Kern/Fotomappe.swift App/Bereiche/Einstellungen/{ProfilFoto,ProfilKopf,ProfilbildBlatt,ProfilbildZuschnitt,FotoBeispiel,BildKanarie}.swift)
-[ -n "$hits" ] && report "Weg aus dem iPhone in den Dateien der eigenen Fotos. Lösung: Hinaus geht ein Foto nur mit dem Export, von Hand." "$hits"
+  "$kit"/Daten/Fotospeicher.swift "$kit"/Rechnung/Fotoausschnitt.swift App/Kern/Fotomappe.swift App/Bereiche/Einstellungen/{ProfilFoto,ProfilKopf,ProfilbildBlatt,ProfilbildZuschnitt,FotoBeispiel,BildKanarie}.swift "${trainingsfotos[@]}" \
+  | grep -vE '^App/Bereiche/Training/Fotosicherung\.swift:[0-9]+: *(return switch await PHPhotoLibrary\.requestAuthorization\(for: \.addOnly\) \{ case \.authorized, \.limited: true; default: false \}|try await PHPhotoLibrary\.shared\(\)\.performChanges \{)$' \
+  | grep -vE '^App/Bereiche/Training/Teilausgang\.swift:[0-9]+: *(let renderer = ImageRenderer\(content: view\)|UIPasteboard\.general\.setData\(picture\.data, forPasteboardType: \(picture\.isPNG \? UTType\.png : UTType\.jpeg\)\.identifier\)|let sheet = UIActivityViewController\(activityItems: \[file\.url\], applicationActivities: nil\), done = self\.done)$')
+[ -n "$hits" ] && report "Weg aus dem iPhone in den Dateien der eigenen Fotos. Lösung: Hinaus geht ein Foto nur von Hand, mit dem Export, mit „Teilen“ in Teilausgang.swift, das nur das fertige Bild kennt, oder mit „Sichern“ in Fotosicherung.swift, die nur das Recht zum Hinzufügen kennt." "$hits"
 # Der Speicher nimmt nur gereinigte Fotos und liegt nur an einer Stelle. Woanders entsteht aus einem Bild nur in festen Dateien eine Bilddatei.
 hits=$(grep -rnE 'PhotoStore\(' App Packages/LichtstandKit/Sources --include='*.swift' | grep -vE '^App/(Kern/Fotomappe|Bereiche/Einstellungen/FotoBeispiel)\.swift:')
 [ -n "$hits" ] && report "Zweiter Fotospeicher. Lösung: Fotomappe.store benutzen und in PhotoKind eine Art ergänzen." "$hits"
 hits=$(grep -rnE '(jpeg|png|heic|heif)(Data|Representation)\(|CGImageDestination|UIImageWriteToSavedPhotosAlbum|PHPhotoLibrary' App Packages/LichtstandKit/Sources --include='*.swift' \
-  | grep -vE '^App/(Kern/Fotomappe|Bereiche/(Einstellungen/(ProfilbildBlatt|FotoBeispiel)|Tagebuch/EssenFoto|Assistent/Probefoto|Koerper/AltersVerlauf|Labor/(Dokumentmappe|Probebefund)))\.swift:')
+  | grep -vE '^App/(Kern/(Fotomappe|Trainingsfotos)|Bereiche/(Training/(Fotosicherung|Teilausgang)|Einstellungen/(ProfilbildBlatt|FotoBeispiel)|Tagebuch/EssenFoto|Assistent/Probefoto|Koerper/AltersVerlauf|Labor/(Dokumentmappe|Probebefund)))\.swift:')
 [ -n "$hits" ] && report "Neue Stelle, die aus einem Bild eine Datei macht. Lösung: Ein Foto, das bleiben soll, geht nur mit Fotoleser und Fotomappe.store. Bleibt es nicht, die Datei hier bewusst erlauben." "$hits"
 
 guarded "Antworten zu Rauchen und Alkohol" \
@@ -521,7 +553,7 @@ guarded "Datenexport" 'UserExport' "Den Export erzeugen nur die Einstellungen." 
 guarded "Privates aus dem Krafttraining" \
   'reflection|exerciseNotes|uebungsnotizen|(^|[^A-Za-z])(startedAt|finishedAt|interruptions)([^A-Za-z]|$)|TrainingInterruption|LiveTraining|\.live([^A-Za-z]|$)|[nN]ote(Drafts|Texts)' \
   "Es bleibt auf dem iPhone in App/Bereiche/Training. Nach außen geht nur das Training aus Fuellung.swift, das ohne diese Angaben neu aufgebaut wird." \
-  App/Bereiche/Training/ App/Bereiche/Assistent/Kanarie.swift "$kit"/Ablauf/{Satzablauf,Notizentwurf}.swift "$kit"/Modelle/{Training,FremderText}.swift "$kit"/Daten/{Ablage,EigeneDaten,Markierwerte}.swift \
+  App/Bereiche/Training/ App/Bereiche/Assistent/Kanarie.swift "$kit"/Ablauf/{Satzablauf,Geraeteabgleich,Notizentwurf,Fotomoment}.swift "$kit"/Modelle/{Training,Trainingsnachricht,FremderText}.swift "$kit"/Daten/{Ablage,EigeneDaten,Markierwerte}.swift \
   Packages/LichtstandKit/Sources/LichtstandHealth/HealthWrite.swift
 # Die Live-Aktivität ist die eine Ausnahme: Sie bekommt die Uhren, die gerade laufen (Satz, Pause, Training), damit iOS sie weiterzählt, sonst nichts davon.
 # Welche das sind, legt nur `KraftStand` fest (Test `kanarieImStand`), und kein anderes Widget, keine Uhr und kein Assistent darf ihn benutzen.
@@ -552,8 +584,8 @@ hits=$(grep -rnE 'StrengthMath\.records?\(' App --include='*.swift' | grep -v '/
 hits=$(grep -rnE '\\\.sessions[,)].*\.(remove(All|First|Last|Subrange)?\(|removeAll *\{|filter)|deleteStrengthSession\(|hasStrengthSession\(' App --include='*.swift' | grep -vE '^App/Kern/AppModel\.swift:|end == nil|\.append\(')
 [ -n "$hits" ] && report "Krafttraining am gemeinsamen Weg vorbei gelöscht. Lösung: model.deleteSession(id), dann verschwinden auch der Eintrag in Apple Health und der Haken im Plan." "$hits"
 # Zwei Wege zum selben Zustand liefen auseinander: Haken ohne Zeit, Pause neben einem laufenden Satz, Reste neben der Trainingsdatei.
-# `done` lässt sich außerhalb des Pakets gar nicht setzen (`internal(set)`), das merkt aber erst der Bau auf dem Mac. Offen steht nur `markDone` für die Uhr.
-hits=$(grep -rnE '\.done[[:space:]]*(\.toggle\(|=[^=])|StrengthSet\([^)]*done:|markDone' App --include='*.swift' | grep -vE 'self\.done =|case \.done ='
+# `done` lässt sich außerhalb des Pakets gar nicht setzen (`internal(set)`), das merkt aber erst der Bau auf dem Mac. Auch die Uhr hatte früher ihren eigenen Ablauf.
+hits=$(grep -rnE '\.done[[:space:]]*(\.toggle\(|=[^=])|StrengthSet\([^)]*done:|\]\.markDone|StrengthFlow' App Watch --include='*.swift' | grep -vE 'self\.done =|case \.done ='
   grep -HnE '^ *public var ([^/]*[ ,])?done *: *Bool' "$kit"/Modelle/Training.swift)
 [ -n "$hits" ] && report "Satz am Ablauf vorbei abgehakt. Lösung: StrengthSession.startSet und finishSet benutzen, dort stehen Zeiten, Pause und nächster Schritt." "$hits"
 # Immer erst Play, dann Haken. In einer öffentlichen Erweiterung wäre `check` ohne `internal` auch in der App zu sehen.
@@ -738,7 +770,10 @@ hits=$(Scripts/importe-test.sh)
 [ $? != 0 ] && report "Scripts/importe.pl prüft falsch. Lösung: Skript oder Beispiele in Scripts/importe-test.sh anpassen." "$hits"
 
 # Zwei Zweige legen denselben Namen an, Git nimmt beide ohne Konflikt: Das fiele erst beim Bauen auf dem Mac auf.
-hits=$(git ls-files -z '*.swift' | xargs -0 -n 150 -P 4 perl Scripts/doppelt.pl 2>&1)
+# In der CI gehört der Ordner einem anderen Benutzer: Ohne `safe.directory` nennt Git dort keine Datei, und die Prüfung liefe leer durch.
+sources() { git -c safe.directory='*' ls-files -z '*.swift'; }
+[ "$(sources | tr -cd '\0' | wc -c)" -gt 100 ] || report "Git nennt keine Swift-Dateien, doppelte Namen fielen nicht auf. Lösung: Rechte am Ordner oder safe.directory prüfen." "git ls-files"
+hits=$(sources | xargs -0 -n 150 -P 4 perl Scripts/doppelt.pl 2>&1)
 [ -n "$hits" ] && report "Derselbe Name zweimal im selben Block, das übersetzt nicht. Lösung: eine der beiden Zeilen entfernen oder umbenennen." "$hits"
 hits=$(Scripts/doppelt-test.sh)
 [ $? != 0 ] && report "Scripts/doppelt.pl prüft falsch. Lösung: Skript oder Beispiele in Scripts/doppelt-test.sh anpassen." "$hits"
@@ -796,6 +831,16 @@ hits=$({ grep -nE 'Task\.sleep|timeIntervalSince\(|asyncAfter|Thread\.sleep' App
 # Einen Tipp, den der Simulator verliert, erkennt nur Bediener.tap. In einem Fenster von iOS (Springboard) sieht die App keine Berührung, dort direkt.
 hits=$(grep -rnE '\.tap\(\)' UITests --include='*.swift' | grep -v '^UITests/Hilfen\.swift:' | grep -v 'allow\.tap()')
 [ -n "$hits" ] && report "Tipp ohne Prüfung, ob er ankam. Lösung: user.tap(element) statt element.tap()." "$hits"
+# UITests übersetzt nur der Mac. Den Block „hat gewirkt“ gibt es nur für ein Element, mit Text wäre es dort ein Baufehler.
+hits=$(grep -rnE '\.tap\("[^"]*"(, in: [^)]*)?\) *\{' UITests --include='*.swift')
+[ -n "$hits" ] && report "user.tap(\"…\") nimmt keinen Block. Lösung: user.tap(user.element(\"…\", in: .button)) { … }." "$hits"
+# Texte, die es so nicht mehr gibt oder die etwas anderes treffen: rot erst nach Stunden auf dem Mac oder, schlimmer, grün ohne zu prüfen.
+hits=$(grep -rnE '\.tap\("(Freies Training|Ganzkörper [AB] starten)"' UITests --include='*.swift')
+[ -n "$hits" ] && report "Die Startseite hat diesen Knopf nicht mehr. Lösung: user.startTraining(\"Ganzkörper A\"), ohne Routine user.startTraining(nil)." "$hits"
+hits=$(grep -rnE '\.tap\([a-z]+\.app\.buttons\["Fertig"\]' UITests --include='*.swift')
+[ -n "$hits" ] && report "Bei offener Tastatur trifft das deren Taste „Fertig“. Lösung: user.button(\"Fertig\")." "$hits"
+hits=$(grep -rnE "(CONTAINS|BEGINSWITH|ENDSWITH)(\[c\])? '[^']* (min|kg|km|Satz|Sätze)\\b" UITests --include='*.swift')
+[ -n "$hits" ] && report "Zahl und Einheit hält TrainingText.joined mit einem geschützten Leerzeichen zusammen, diese Suche findet nie etwas. Lösung: nach der Kennung suchen, z. B. user.trainings(…) oder user.entries(…)." "$hits"
 # XCTest wartet vor dem ersten Blick rund eine Sekunde, auch wenn alles dasteht. Tippen und Schreiben warten danach ohnehin selbst.
 hits=$(find UITests -name '*.swift' ! -name Hilfen.swift -print0 | xargs -0 perl Scripts/wartezeit.pl 2>&1)
 [ -n "$hits" ] && report "Unnötige Sekunde vor dem Tippen. Lösung: element.isThere(within: …) statt element.waitForExistence(timeout: …). Vor einem Bild, einem abgelesenen Wert oder „ist nicht da“ bleibt waitForExistence." "$hits"

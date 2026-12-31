@@ -15,6 +15,12 @@ public struct StrengthEnergy: Equatable, Sendable {
         active = (met - 1) * weight * hours
         total = met * weight * hours
     }
+
+    /// Gemessene aktive Energie. `entries`: was in Apple Health zu diesem Training steht. Mit seiner Kennung tragen beide Geräte ein, gemessen hat nur die Uhr:
+    /// Der Eintrag des iPhones enthält bloß die Schätzung von oben. Ohne die Kennung kommt er von einer anderen App, die daneben aufgezeichnet hat.
+    public static func measured(for session: UUID, in entries: [Workout]) -> Double? {
+        entries.first { ($0.strengthSessionID != session || $0.isFromThisPhone == false) && $0.energyKcal ?? 0 > 0 }?.energyKcal
+    }
 }
 
 public extension StrengthMath {

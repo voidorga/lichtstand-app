@@ -70,14 +70,19 @@ public struct Workout: Codable, Sendable, Identifiable, Hashable {
     public var isManual: Bool
     /// Durchschnittspuls laut Apple Health. Bei älteren Trainings der einzige Pulswert, ihr Verlauf wird nicht geladen.
     public var recordedAverageHeartRate: Double?
+    /// Den Eintrag in Apple Health hat Lichtstand auf diesem iPhone gemacht. Nur den kann die App dort löschen oder ersetzen, den der Uhr oder einer anderen App nicht.
+    /// Kommt beim Lesen aus der Quelle, nicht aus der Kennung des Krafttrainings: Die schreibt auch die Uhr. `nil`: unbekannt oder gar nicht aus Apple Health.
+    public var isFromThisPhone: Bool?
+    /// Die Planeinheit, die dieses nachgetragene Training abgehakt hat, wie bei `StrengthSession`.
+    public var planTick: PlanTick?
 
     public init(id: UUID = UUID(), kind: WorkoutKind, start: Date, end: Date, title: String? = nil, energyKcal: Double? = nil,
                 distanceMeters: Double? = nil, heartRate: [Sample] = [], effort: Double? = nil, heartRateRecovery: Double? = nil,
-                strengthSessionID: UUID? = nil, isManual: Bool = false, recordedAverageHeartRate: Double? = nil) {
+                strengthSessionID: UUID? = nil, isManual: Bool = false, recordedAverageHeartRate: Double? = nil, isFromThisPhone: Bool? = nil) {
         self.id = id; self.kind = kind; self.start = start; self.end = end; self.title = title; self.energyKcal = energyKcal
         self.distanceMeters = distanceMeters; self.heartRate = heartRate; self.effort = effort
         self.heartRateRecovery = heartRateRecovery; self.strengthSessionID = strengthSessionID; self.isManual = isManual
-        self.recordedAverageHeartRate = recordedAverageHeartRate
+        self.recordedAverageHeartRate = recordedAverageHeartRate; self.isFromThisPhone = isFromThisPhone
     }
     public var minutes: Double { max(0, end.timeIntervalSince(start) / 60) }
     public var averageHeartRate: Double? { heartRate.isEmpty ? recordedAverageHeartRate : heartRate.map(\.value).reduce(0, +) / Double(heartRate.count) }

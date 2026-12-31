@@ -13,14 +13,16 @@ final class KopfleisteTests: XCTestCase {
     /// Seiten, die ganz auf den Bildschirm passen und deshalb nicht rollen, je Gerät. Jede andere Seite, die nicht rollt, macht den Test rot.
     /// Den Namen nennt im Protokoll die Zeile „PASST GANZ“. Erst das Bild ansehen, ob die Seite wirklich ganz zu sehen ist, dann eintragen.
     private static let fitsLarge: Set = [
-        "altersverlauf", "datenSichern", "health", "kalenderblatt", "kraftLeer", "laborgeburt", "ladefehler", "mahlzeit", "marker", "mengeEssen", "mitteilungen", "naehrwerte",
+        "altersverlauf", "datenSichern", "health", "kalenderblatt", "koffeinSeite", "kraftLeer", "laborgeburt", "ladefehler", "mahlzeit", "marker", "mengeEssen", "mitteilungen", "naehrwerte",
         // Je nach Wochentag ist in der laufenden Woche mehr oder weniger erledigt.
         "plan", "planBearbeiten", "planPausiert",
         // „planSelbst“: nach den Maßen im Code auf dem größten iPhone ganz zu sehen, auf dem Bild noch nicht nachgesehen.
         "planSelbst",
-        "plaene", "qualitaet", "quellen", "rechnungThema", "reihenfolge", "routinen", "scheiben", "start", "trinken", "uebersicht", "verlauf", "weckerStellen", "ziele", "zyklusEinstellungen"
+        // Ebenso nach den Maßen: sechs Zeilen und ein Knopf, bei „nachtragen“ dazu die Skala.
+        "fitnessBearbeiten", "nachtragen",
+        "plaene", "qualitaet", "quellen", "rechnungThema", "reihenfolge", "routinen", "scheiben", "start", "trinken", "verlauf", "weckerStellen", "zielGewicht", "zielKalorien", "zielWasser", "zyklusEinstellungen"
     ]
-    private static let fitsSmall: Set = ["altersverlauf", "datenSichern", "health", "kalenderblatt", "kraftLeer", "laborgeburt", "mahlzeit", "mengeEssen", "mitteilungen", "naehrwerte", "reihenfolge", "scheiben", "uebersicht", "zyklusEinstellungen"]
+    private static let fitsSmall: Set = ["altersverlauf", "datenSichern", "health", "kalenderblatt", "kraftLeer", "laborgeburt", "mahlzeit", "mengeEssen", "mitteilungen", "naehrwerte", "reihenfolge", "scheiben", "zielGewicht", "zielKalorien", "zielWasser", "zyklusEinstellungen"]
 
     /// Ein Blatt, das nur ein Tipp öffnet. `bar`: Titel seiner Kopfleiste, wenn die Seite darunter denselben Knopf zum Schließen hat.
     private struct Sheet { let name: String, button: String; var bar: String?; var close = "Schließen" }
@@ -28,7 +30,7 @@ final class KopfleisteTests: XCTestCase {
     private static let sheets = [
         "schlaf": [Sheet(name: "schlaf-erklaerung", button: "Erklärung"), Sheet(name: "schlafbedarf", button: "Schlafbedarf letzte Nacht")],
         "verlauf": [Sheet(name: "verlauf-erklaerung", button: "Erklärung")],
-        "training": [Sheet(name: "training-tag", button: "Tag wählen"), Sheet(name: "training-erklaerung", button: "Erklärung zu Trainingsstand")],
+        "trainingsbelastung": [Sheet(name: "training-erklaerung", button: "Erklärung zu Trainingsstand")],
         "planBearbeiten": [Sheet(name: "plan-einheit", button: "Einheit am Montag hinzufügen", bar: "Neue Einheit", close: "Abbrechen")]
     ]
 
@@ -45,13 +47,14 @@ final class KopfleisteTests: XCTestCase {
         }
     }
     func testTagesseiten() { roll(["schlaf", "erholung", "belastung", "stress", "energie", "vitalwerte", "puls", "einblicke", "verlauf", "trainingsdetail", "kalenderblatt"]) }
-    func testEinstellungen() { roll(["einstellungen", "profil", "uebersicht", "mitteilungen", "datenSichern", "health", "rechnung", "rechnungThema", "quellen", "weckerStellen", "start"]) }
+    func testEinstellungen() { roll(["einstellungen", "profil", "appearance", "mitteilungen", "datenSichern", "health", "rechnung", "rechnungThema", "quellen", "weckerStellen", "start"]) }
     func testTraining() {
         roll(["plaene", "plan", "planVorlagen", "planVorschau", "planSelbst", "routinen", "uebung", "eigeneUebung", "muskeln", "trainingsbelastung", "ausdauer", "krafttraining", "katalog", "planBearbeiten", "routineBearbeiten", "uebungen", "scheiben", "nachtragen", "reihenfolge", "kraft", "kraftLeer",
+              "trainings", "trainingskalender", "trainingKraft", "trainingBearbeiten", "fitnessBearbeiten",
               // „planPausiert“ ändert den Beispielplan und steht deshalb am Ende.
-              "zeitplan", "vorDemStart", "routineVorDemStart", "planPausiert"])
+              "zeitplan", "vorDemStart", "routineVorDemStart", "trainingsfotos", "trainingMitFotos", "planPausiert"])
     }
-    func testTagebuch() { roll(["ernaehrung", "essen", "verwalten", "lebensmittel", "ziele", "mahlzeit", "gericht", "naehrwerte", "qualitaet", "mengeEssen", "trinken", "eintragNeu"]) }
+    func testTagebuch() { roll(["ernaehrung", "essen", "verwalten", "lebensmittel", "zielKalorien", "zielWasser", "zielGewicht", "mahlzeit", "gericht", "naehrwerte", "qualitaet", "mengeEssen", "trinken", "koffeinSeite", "eintragNeu"]) }
     /// „laborgeburt“ löscht das Geburtsdatum und steht deshalb am Ende.
     func testKoerper() {
         roll(["marker", "gemischt", "altersverlauf", "koerperBlatt", "labor", "laborwert", "laborEintrag", "blutalter", "koerperwerte", "dokumente", "zyklus", "zyklusEinstellungen", "laborgeburt"], options: ["-zyklus"])

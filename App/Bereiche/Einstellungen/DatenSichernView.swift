@@ -58,7 +58,7 @@ struct DatenSichernView: View {
         let papers = all.filter { FileManager.default.fileExists(atPath: $0.value.path) }
         missingDocuments = all.count - papers.count
         let pictures: [String: URL]
-        do { pictures = try Fotomappe.exportFiles() } catch { isPreparing = false; message = "Dein Profilbild ließ sich nicht lesen. Versuch es noch einmal."; return }
+        do { pictures = try Fotomappe.exportFiles() } catch { isPreparing = false; message = "Deine Bilder ließen sich nicht lesen. Versuch es noch einmal."; return }
         Task {
             defer { isPreparing = false }
             do {

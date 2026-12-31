@@ -30,7 +30,7 @@ struct EinstellungenView: View {
 
     private var general: some View {
         Section {
-            NavigationLink { UebersichtEinstellungenView().arrivalHaptic() } label: { FarbLabel("Übersicht", "square.grid.2x2.fill", Theme.accent) }
+            NavigationLink { AppearanceView().arrivalHaptic() } label: { FarbLabel("Appearance", "paintpalette.fill", Theme.sleep, detail: "Wetter, Kulisse, Glasoptik") }
             MitteilungenZeile()
             NavigationLink { WeckerView().arrivalHaptic() } label: { alarmLabel }
             NavigationLink { ZyklusEinstellungenView().arrivalHaptic() } label: { FarbLabel("Zyklus", "circle.dashed", Theme.food, detail: model.data.settings.cycle.isOn ? "An" : "Aus") }
@@ -214,7 +214,7 @@ private struct DatenAbschnitt: View {
     private var eraseList: String {
         let periods = hasPeriodData ? "Zyklus-Einträge, " : ""
         let picture = Fotomappe.shared.portrait == nil ? "" : "Profilbild, "
-        return "Profil, \(picture)Journal, Mahlzeiten, Gerichte, Trainings, Pläne, höchster Puls, Wecker, Laborwerte, Dokumente, Gespräche, Gemerktes, Check-ins, Änderungen, \(periods)"
+        return "Profil, \(picture)Journal, Mahlzeiten, Gerichte, Trainings mit Fotos, Pläne, höchster Puls, Wecker, Laborwerte, Dokumente, Gespräche, Gemerktes, Check-ins, Änderungen, \(periods)"
     }
 
     private var hasCopy: Bool { Abgleich.shared.engine?.hasSomething == true }

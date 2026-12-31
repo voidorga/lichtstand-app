@@ -4,10 +4,11 @@ import SwiftUI
 /// Kleines Blatt von unten, überall gleich: gläsern, so hoch wie sein Inhalt, oben „Schließen“ und Titel, darunter Inhalt und Handlungen.
 /// Kein `pageBackground` hineinsetzen, das deckte das Glas zu. In sehr großer Schrift nimmt es die ganze Höhe und rollt.
 /// `pinsActions`: Die Handlungen stehen fest unter dem Inhalt, statt mitzurollen. Für Blätter, deren Ausweg immer zu sehen sein muss.
+/// `info`: Erklärung hinter einem „i“ oben rechts. Dort steht entweder das „i“ oder `link`, nie beides.
 /// `discards`: Das X verwirft Eingetragenes, weil erst eine Handlung speichert. VoiceOver liest dann „Abbrechen“ statt „Schließen“.
 /// `subtitle`: ruhige Zeile unter dem Titel, etwa die Übung. `look`: im Bereich Fitness `.fitness`, dort sind X und Flächen größer und grauer.
 public struct CompactSheet<Content: View, Actions: View>: View {
-    private let title: String, subtitle: String?, look: SheetLook, pinsActions: Bool, discards: Bool, isLocked: Bool, link: SheetLink?, content: Content, actions: Actions, discard: (() -> Void)?
+    private let title: String, subtitle: String?, info: [String], look: SheetLook, pinsActions: Bool, discards: Bool, isLocked: Bool, link: SheetLink?, content: Content, actions: Actions, discard: (() -> Void)?
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var headHeight: CGFloat = 0
     @State private var contentHeight: CGFloat = 0
@@ -15,9 +16,9 @@ public struct CompactSheet<Content: View, Actions: View>: View {
     @State private var actionHeight: CGFloat = 0
 
     /// `isLocked`: Das X wartet, etwa während des Sicherns. „Abbrechen“ verspräche sonst etwas, das nicht mehr geht.
-    public init(_ title: String, subtitle: String? = nil, look: SheetLook = .standard, pinsActions: Bool = false, discards: Bool = false, isLocked: Bool = false, link: SheetLink? = nil,
+    public init(_ title: String, subtitle: String? = nil, info: [String] = [], look: SheetLook = .standard, pinsActions: Bool = false, discards: Bool = false, isLocked: Bool = false, link: SheetLink? = nil,
                 @ViewBuilder content: () -> Content, @ViewBuilder actions: () -> Actions = { EmptyView() }, discard: (() -> Void)? = nil) {
-        self.title = title; self.subtitle = subtitle; self.look = look; self.pinsActions = pinsActions; self.discards = discards; self.isLocked = isLocked; self.link = link; self.content = content(); self.actions = actions(); self.discard = discard
+        self.title = title; self.subtitle = subtitle; self.info = info; self.look = look; self.pinsActions = pinsActions; self.discards = discards; self.isLocked = isLocked; self.link = link; self.content = content(); self.actions = actions(); self.discard = discard
     }
 
     private var isFull: Bool { typeSize.isAccessibilitySize }
@@ -25,7 +26,7 @@ public struct CompactSheet<Content: View, Actions: View>: View {
 
     public var body: some View {
         VStack(spacing: 0) {
-            SheetHead(title, subtitle: subtitle, look: look, discards: discards, isLocked: isLocked, link: link, discard: discard).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headHeight = $0 }
+            SheetHead(title, subtitle: subtitle, info: info, look: look, discards: discards, isLocked: isLocked, link: link, discard: discard).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headHeight = $0 }
             ScrollView {
                 VStack(spacing: look == .fitness ? 14 : Theme.Space.xl) {
                     content
@@ -65,10 +66,10 @@ public struct SheetLink {
 
 /// Kopf eines kleinen Blatts. Der Titel steht mittig zwischen zwei gleich breiten Seiten und rollt nicht mit.
 public struct SheetHead: View {
-    private let title: String, subtitle: String?, look: SheetLook, discards: Bool, isLocked: Bool, link: SheetLink?, discard: (() -> Void)?
+    private let title: String, subtitle: String?, info: [String], look: SheetLook, discards: Bool, isLocked: Bool, link: SheetLink?, discard: (() -> Void)?
     @Environment(\.dismiss) private var dismiss
-    public init(_ title: String, subtitle: String? = nil, look: SheetLook = .standard, discards: Bool = false, isLocked: Bool = false, link: SheetLink? = nil, discard: (() -> Void)? = nil) {
-        self.title = title; self.subtitle = subtitle; self.look = look; self.discards = discards; self.isLocked = isLocked; self.link = link; self.discard = discard
+    public init(_ title: String, subtitle: String? = nil, info: [String] = [], look: SheetLook = .standard, discards: Bool = false, isLocked: Bool = false, link: SheetLink? = nil, discard: (() -> Void)? = nil) {
+        self.title = title; self.subtitle = subtitle; self.info = info; self.look = look; self.discards = discards; self.isLocked = isLocked; self.link = link; self.discard = discard
     }
 
     public var body: some View {
@@ -80,12 +81,16 @@ public struct SheetHead: View {
                 if let subtitle { Text.ganz(subtitle).font(.footnote).foregroundStyle(Theme.Fitness.soft) }
             }
             .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity)
-            Color.clear.frame(height: 1).tapSquare().accessibilityHidden(true)
-                .overlay(alignment: .trailing) {
-                    if let link {
-                        Button(ganz: link.title, action: link.action).buttonStyle(TextButtonStyle()).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Theme.Fitness.link).fixedSize()
+            if !info.isEmpty {
+                InfoButton(title, paragraphs: info)
+            } else {
+                Color.clear.frame(height: 1).tapSquare().accessibilityHidden(true)
+                    .overlay(alignment: .trailing) {
+                        if let link {
+                            Button(ganz: link.title, action: link.action).buttonStyle(TextButtonStyle()).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Theme.Fitness.link).fixedSize()
+                        }
                     }
-                }
+            }
         }
         .padding(.horizontal, look == .fitness ? 17 : Theme.Space.m).padding(.top, look == .fitness ? 15 : Theme.Space.m).padding(.bottom, Theme.Space.xs)
     }
@@ -103,13 +108,14 @@ public struct SheetHead: View {
 
 /// Eine ganze Seite, die von unten hochfährt und beim Schließen oder Herunterwischen wieder verschwindet. Gehört in `.sheet` oder als Fall in `AppRouter.Sheet`.
 /// Bringt Navigation und „Schließen“ mit, die Seite selbst behält Titel, Grund und Knöpfe. Verweise darin schieben wie gewohnt nach links.
+/// `close`: Was das X stattdessen tut, etwa erst nachfragen. Herunterwischen sperrt die Seite dann selbst.
 public struct RisingPage<Content: View>: View {
-    private let content: Content
+    private let content: Content, close: (() -> Void)?
     @Environment(\.dismiss) private var dismiss
-    public init(@ViewBuilder _ content: () -> Content) { self.content = content() }
+    public init(close: (() -> Void)? = nil, @ViewBuilder _ content: () -> Content) { self.close = close; self.content = content() }
     public var body: some View {
         NavigationStack {
-            content.toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { Haptic.tap.play(); dismiss() } } }
+            content.toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { Haptic.tap.play(); if let close { close() } else { dismiss() } } } }
         }
         .blattHoehe([.large])
     }
@@ -148,16 +154,16 @@ public struct InfoButton: View {
 }
 
 public extension View {
-    /// Grund eines Blatts: ein Hauch Graphit über dem Glas, das iOS einem niedrigen Blatt von selbst gibt. Mit „Transparenz reduzieren“ und in voller Höhe deckend.
+    /// Grund eines Blatts: ein Hauch Graphit über dem Glas, das iOS einem niedrigen Blatt von selbst gibt. Ohne Glas und in voller Höhe deckend.
     func sheetGlass(isFull: Bool = false, look: SheetLook = .standard) -> some View { modifier(SheetGlass(isFull: isFull, look: look)) }
 }
 
 private struct SheetGlass: ViewModifier {
     let isFull: Bool, look: SheetLook
-    @Environment(\.accessibilityReduceTransparency) private var isOpaque
+    @ActiveGlass private var glass
     func body(content: Content) -> some View {
         content.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .background { (look == .fitness ? Theme.Fitness.sheet : Theme.page.opacity(isFull || isOpaque ? 1 : 0.6)).ignoresSafeArea() }
+            .background { (look == .fitness ? Theme.Fitness.sheet : Theme.page.opacity(isFull || !glass.isOn ? 1 : 0.6)).ignoresSafeArea() }
     }
 }
 #endif

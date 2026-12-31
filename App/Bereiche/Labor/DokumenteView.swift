@@ -34,7 +34,7 @@ struct DokumenteView: View {
         VStack(spacing: Theme.Space.l) {
             EmptyNote(symbol: "doc.text", title: "Noch keine Dokumente", text: "Leg hier Laborberichte, Körperscans und Arztbriefe ab. So hast du sie immer dabei.")
             DokumentMenue(source: $source) { Text.ganz("Dokument hinzufügen") }
-                .buttonStyle(.glass).controlSize(.large)
+                .glassButton().controlSize(.large)
         }
     }
 

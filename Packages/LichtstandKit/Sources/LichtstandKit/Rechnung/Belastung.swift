@@ -44,6 +44,9 @@ struct DayLoad {
     /// Logarithmische Sättigung: 0 Punkte = 0, 500 Punkte = 100.
     static func score(_ raw: Double) -> Double { Maths.clamp(100 * log(1 + max(0, raw) / scale) / log(1 + full / scale), 0, 100) }
 
+    /// Umkehrung davon.
+    static func raw(_ score: Double) -> Double { (exp(Maths.clamp(score, 0, 100) / 100 * log(1 + full / scale)) - 1) * scale }
+
     /// Zonen-TRIMP nach Edwards: Minuten in Zone k mal k.
     static func trimp(_ zoneMinutes: [Double]) -> Double { zoneMinutes.enumerated().reduce(0) { $0 + Double($1.offset + 1) * $1.element } }
     /// Training ohne Puls: Dauer × Anstrengung. Der Faktor 0,5 legt Anstrengung 10 auf Zone 5.

@@ -85,6 +85,8 @@ struct FotospurenView: View {
     }
 
     private nonisolated static func check() -> String {
+        // Fotos an Beispieltrainings aus einem früheren Test sind keine Spur eines Gesprächs. Fotos an eigenen Trainings zählen.
+        try? FotoBeispiel.trainings.erase()
         let home = URL(filePath: NSHomeDirectory()), folders = [home, SharedContainer.directory]
         let bait = SharedContainer.directory.appending(path: "fotospur-probe", directoryHint: .isDirectory)
         let start: [UInt8] = [0xFF, 0xD8, 0xFF, 0xE0, 0, 16, 0x4A, 0x46, 0x49, 0x46], jpeg = Data(start + [UInt8](repeating: 7, count: 90)), text = jpeg.base64EncodedString()

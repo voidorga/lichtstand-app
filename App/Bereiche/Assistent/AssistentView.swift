@@ -830,13 +830,13 @@ private struct AssistentVorschlaege: View {
                         Button { Haptic.tap.play(); follow(question) } label: {
                             Label(question, systemImage: "arrow.turn.down.right").lineLimit(1).font(.footnote.weight(.semibold)).foregroundStyle(Theme.text).padding(.horizontal, Theme.Space.xs).frame(minHeight: 32)
                         }
-                        .buttonStyle(.glass)
+                        .glassButton()
                     }
                     ForEach(following.isEmpty ? CoachFrage.allCases : []) { question in
                         Button { Haptic.tap.play(); ask(question) } label: {
                             Label(question.title(model), systemImage: question.symbol).lineLimit(1).font(.footnote.weight(.semibold)).foregroundStyle(Theme.text).padding(.horizontal, Theme.Space.xs).frame(minHeight: 32)
                         }
-                        .buttonStyle(.glass)
+                        .glassButton()
                     }
                 }
                 .padding(.horizontal, Theme.Space.l)
@@ -849,7 +849,7 @@ private struct AssistentVorschlaege: View {
         Button { Haptic.tap.play(); open(remedy) } label: {
             Label(remedy.title, systemImage: symbol).lineLimit(1).font(.footnote.weight(.semibold)).foregroundStyle(Theme.text).padding(.horizontal, Theme.Space.xs).frame(minHeight: 32)
         }
-        .buttonStyle(.glass)
+        .glassButton()
     }
 }
 
@@ -1111,7 +1111,7 @@ private struct AssistentEingabe: View {
                 circle("arrow.up", label: "Senden", isOn: canSend, action: send).disabled(!canSend)
             }
         }
-        .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 26))
+        .glassSurface(.regular.interactive(), in: .rect(cornerRadius: 26))
     }
 
     private var placeholder: String {

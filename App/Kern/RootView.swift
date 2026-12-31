@@ -19,7 +19,7 @@ struct RootView: View {
             .tint(Theme.text)
             .preferredColorScheme(.dark)
             .ohneSilbentrennung()
-            .livingGlass()
+            .livingGlass(usesGlass: model.data.settings.usesGlass, followsTilt: model.data.settings.lightFollowsTilt)
             .tippwache()
             #if DEBUG
             .overlay(alignment: .topLeading) { AnfragenZaehler() }
@@ -33,12 +33,16 @@ struct RootView: View {
                 if phase == .active {
                     checkDay()
                     showNotice()
+                    TrainingAblauf.shared.control?.retryActivity()
                     Gespraeche.shared.prune(model)
                     Task { await model.checkWecker() }
                     Task { await model.settleAccess() }
                     // Vielleicht wurde der Standort gerade in den iOS-Einstellungen erlaubt.
                     if model.data.settings.weatherEnabled { Task { await WeatherService.shared.refresh() } }
                 }
+                // Schon beim Verlassen, nicht erst im Hintergrund: Der Sperrbildschirm ist sofort zu sehen.
+                if phase != .active { TrainingAblauf.shared.control?.sendWaitingDisplay() }
+                if phase == .background, let control = TrainingAblauf.shared.control { Task { await ClaudeLeitung.finishing { await control.displayed() } } }
                 // Noch offene Löschungen nachholen und vor dem Weglegen den letzten Stand übertragen.
                 if phase == .active { Abgleich.shared.changed(); KalenderZugang.shared.changed() }
                 // Die Zeit ist weitergegangen, und die Erlaubnis kann sich geändert haben.
@@ -205,9 +209,16 @@ private struct FrageUeberDerLeiste: ViewModifier {
 }
 
 /// iOS hat über den Bereichen nur einen Platz: Läuft ein Krafttraining, steht dort die kleine Leiste, und von der Frageleiste bleibt links die Kugel.
+/// Das Glas zeichnet iOS, ohne Glas liegt eine feste Fläche unter allem, was dort steht.
 private struct UeberDerLeiste: View {
+    @ActiveGlass private var glass
     let ask: () -> Void
     var body: some View {
+        content.frame(maxWidth: .infinity, maxHeight: .infinity)
+            // Dunkler als andere feste Flächen: iOS hellt hier auf, mit `cardStrong` blieben 3,2 zu 1 Kontrast.
+            .background { if !glass.isOn { Capsule().fill(Theme.raised).overlay { Capsule().strokeBorder(Theme.solidEdge, lineWidth: 1) } } }
+    }
+    @ViewBuilder private var content: some View {
         if let control = TrainingAblauf.shared.bar {
             HStack(spacing: Theme.Space.s) { FrageLeiste(isSmall: true, open: ask); KraftKlein(control: control) }
         } else { FrageLeiste(isSmall: false, open: ask) }
@@ -220,10 +231,12 @@ private struct OffenesTraining: ViewModifier {
     @Environment(AppRouter.self) private var router
     func body(content: Content) -> some View {
         content.onChange(of: model.openSession?.id, initial: true) { TrainingAblauf.shared.follow(model, router) }
+            // Lag noch etwas über der Trainingsseite, merkt sie selbst nicht, dass sie mit ihm verschwindet. Der Bildschirm bliebe sonst an.
+            .onChange(of: router.sheet?.isTraining == true) { _, isOpen in if !isOpen { KraftView.setVisible(false) } }
     }
 }
 
-/// Glasleiste über den Bereichen: ein Tipp öffnet das Gespräch. `isSmall`: nur die Kugel, neben einem laufenden Training.
+/// Leiste über den Bereichen: ein Tipp öffnet das Gespräch. `isSmall`: nur die Kugel, neben einem laufenden Training.
 private struct FrageLeiste: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize

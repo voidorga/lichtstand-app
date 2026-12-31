@@ -39,6 +39,20 @@ import Testing
         #expect(StrengthEnergy(s, bodyWeightKg: 80) == nil)
     }
 
+    /// Die Uhr trägt ihre Messung mit derselben Kennung ein wie das iPhone seine Schätzung. Nur die Quelle sagt, was gemessen ist.
+    @Test func gemessenIstNurWasEineUhrMisst() {
+        let id = UUID()
+        func entry(_ kcal: Double?, session: UUID?, fromPhone: Bool?) -> Workout {
+            Workout(kind: .strength, start: at(lastDay, 17), end: at(lastDay, 18), energyKcal: kcal, strengthSessionID: session, isFromThisPhone: fromPhone)
+        }
+        let watch = entry(412, session: id, fromPhone: false), phone = entry(320, session: id, fromPhone: true), unknown = entry(320, session: id, fromPhone: nil)
+        #expect(StrengthEnergy.measured(for: id, in: [phone, watch]) == 412)
+        #expect(StrengthEnergy.measured(for: id, in: [phone]) == nil && StrengthEnergy.measured(for: id, in: [unknown]) == nil && StrengthEnergy.measured(for: id, in: []) == nil)
+        // Eine andere App hat daneben aufgezeichnet. Ohne Kalorien an der Uhr bleibt es bei der Schätzung, nie bei 0.
+        #expect(StrengthEnergy.measured(for: id, in: [entry(390, session: nil, fromPhone: false)]) == 390)
+        #expect(StrengthEnergy.measured(for: id, in: [entry(nil, session: id, fromPhone: false), entry(0, session: id, fromPhone: false)]) == nil)
+    }
+
     /// Dieselbe Zahl wie im Belastungswert eines Tages, an dem sonst nichts war.
     @Test func belastungWieAmTag() {
         let library: (String) -> Exercise? = { id in ExerciseLibrary.all.first { $0.id == id } }
@@ -243,6 +257,39 @@ import Testing
         // Ein zweites Mal gibt es nichts mehr zu tun.
         let isThere = try await book.delete(s.id)
         #expect(!isThere)
+    }
+
+    /// Auf der Uhr kommt „gelöscht“ gleich nach dem Ende, der Eintrag dauert dort aber noch. Es wartet auf ihn, auch wenn zweimal gelöscht wird.
+    @Test @MainActor func uhrLoeschtErstNachDemEintragen() async throws {
+        let store = FakeStrength(), book = StrengthBook(store: store), s = training([])
+        let writing = book.save(s.id) { try await store.saveStrengthSession(s, bodyWeightKg: nil) }
+        let deleting = (0..<2).map { _ in Task { @MainActor in try await book.delete(s.id) } }
+        while await !store.isWaiting { await Task.yield() }
+        await store.release()
+        var found = 0
+        for task in deleting { if try await task.value { found += 1 } }
+        try await writing.value
+        let log = await store.log, entries = await store.entries
+        #expect(found >= 1 && log.first == "gesichert" && log.dropFirst().contains("gelöscht") && entries.isEmpty)
+    }
+
+    /// Bei gesperrter Uhr beendet und gelöscht: Apple Health hat den Eintrag noch nicht, also bleibt der Auftrag, bis er kommt, aber nicht ewig.
+    @Test func geloeschtBeiGesperrterUhr() throws {
+        let locked = UUID(), plain = UUID(), day = 86_400.0
+        var list = EntryRemovals()
+        list.expect(locked)
+        for id in [locked, plain, locked] { list.order(id, at: at(lastDay, 18)) }
+        #expect(list.open == [locked, plain])
+        // Ohne Aussicht auf einen Eintrag ist nichts mehr zu tun.
+        for id in list.open { list.tried(id, isFound: false, at: at(lastDay, 19)) }
+        #expect(list.open == [locked] && list.contains(locked) && !list.contains(plain))
+        var read = try JSONDecoder().decode(EntryRemovals.self, from: JSONEncoder().encode(list)), late = read
+        read.tried(locked, isFound: true, at: at(lastDay, 20))
+        #expect(read.open.isEmpty)
+        late.tried(locked, isFound: false, at: at(lastDay, 18).addingTimeInterval(6 * day))
+        #expect(late.open == [locked])
+        late.tried(locked, isFound: false, at: at(lastDay, 18).addingTimeInterval(7 * day))
+        #expect(late.open.isEmpty && late == EntryRemovals())
     }
 
     /// Schreiben war nie erlaubt: Dort steht nichts, also gibt es beim Löschen auch keinen Fehler.

@@ -130,6 +130,8 @@ import Testing
     /// Ohne Gerät, abgeschaltet oder veraltet steht kein Puls da, und nie eine 0.
     @Test func pulsNurSolangeErStimmt() {
         #expect(TrainingPulse(bpm: 0, measuredAt: start) == nil && TrainingPulse(bpm: 400, measuredAt: start) == nil)
+        // Die Uhr am Handgelenk geht eine Stunde vor: Der Wert gilt trotzdem nur 30 Sekunden.
+        #expect(TrainingPulse(bpm: 118, measuredAt: after(3610), now: after(10))?.end == after(40))
         var session = training()
         session.startSet(session.blocks[0].sets[0].id, at: after(5)); session.finishSet(isTimed: false, at: after(10))
         let pulse = TrainingPulse(bpm: 118, measuredAt: after(10))
@@ -265,5 +267,55 @@ import Testing
         #expect(try JSONDecoder().decode(KraftStand.self, from: data) == state)
         // Mehr als 4 KB nimmt iOS nicht an.
         #expect(data.count < 2000)
+    }
+
+    // MARK: Reihenfolge zu iOS
+
+    /// Acht schnelle Tipps auf +15, während iOS noch mit etwas anderem beschäftigt ist: ein Auftrag, und der bringt den letzten Stand.
+    @Test func ueberholteStaendeFallenWeg() {
+        var box = ActivityOutbox<Int>()
+        let id = UUID(), other = UUID()
+        var jobs: [Int] = []
+        for stand in 1...8 { if box.put(stand, for: id) { jobs.append(stand) } }
+        #expect(jobs == [1])
+        let isOtherNew = box.put(20, for: other)
+        #expect(isOtherNew, "Ein anderes Training wartet für sich")
+        let sent = box.take(id), again = box.take(id)
+        #expect(sent == 8 && again == nil)
+        let isSameNew = box.put(8, for: id), isNextNew = box.put(9, for: id)
+        #expect(!isSameNew && isNextNew, "Derselbe Stand geht nicht zweimal hinaus, ein neuer schon")
+        box.keep(only: other)
+        let gone = box.take(id), kept = box.take(other)
+        #expect(gone == nil && kept == 20)
+    }
+
+    /// Jede Reihenfolge aus sechs Schritten: neuer Stand, ein Auftrag kommt dran, beendet und neu begonnen, App neu gestartet. Am Ende zeigt iOS den letzten Stand.
+    @Test func letzterStandKommtImmerAn() {
+        let id = UUID()
+        for order in 0..<4096 {
+            var box = ActivityOutbox<Int>(), jobs = 0, wanted = 0, shown = 0, rest = order
+            box.begin(id, with: 0)
+            for _ in 0..<6 {
+                switch rest % 4 {
+                case 0:
+                    wanted += 1
+                    if box.put(wanted, for: id) { jobs += 1 }
+                case 1:
+                    if jobs > 0 { jobs -= 1; if let stand = box.take(id) { shown = stand } }
+                case 2:
+                    box.keep(only: nil)
+                    wanted += 1; shown = wanted
+                    box.begin(id, with: wanted)
+                default:
+                    // Was iOS zeigt, ist unbekannt.
+                    shown = -1
+                    box.forget(id)
+                    if box.put(wanted, for: id) { jobs += 1 }
+                }
+                rest /= 4
+            }
+            while jobs > 0 { jobs -= 1; if let stand = box.take(id) { shown = stand } }
+            #expect(shown == wanted, "Ablauf \(order)")
+        }
     }
 }

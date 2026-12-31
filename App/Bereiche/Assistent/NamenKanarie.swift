@@ -4,7 +4,7 @@ import LichtstandAktionen
 import LichtstandKit
 
 extension Kanarienprobe {
-    /// Selbst vergebene Namen, die etwas Geschütztes nennen: Plan, Ziel, Einheit, Routine, Übung und Mahlzeit. Vorher und nachher tragen sie
+    /// Selbst vergebene Namen, die etwas Geschütztes nennen: Plan, Ziel, Einheit, Routine, Übung, Mahlzeit und Standardgetränk. Vorher und nachher tragen sie
     /// verschiedene geschützte Namen. Auch eine Kennung, in die der Name eingeht, fiele so auf.
     static let namen = Kanarienprobe(
         clear: { rename("Menstruation", in: $0) },
@@ -27,6 +27,7 @@ extension Kanarienprobe {
         // Ein geschützter Name und eine geschützte Aufgabe. So kämen sie aus einer Fassung mit kürzerer Wortliste.
         model.update(\.checkIns, recompute: false) { $0 = [CheckIn(id: first, title: "\(name) Check-in", task: harmlessTask, rhythm: .daily, hour: 8, minute: 0, since: .distantPast),
                                                             CheckIn(id: second, title: "Abend", task: "\(name): Wie war mein Tag?", rhythm: .daily, hour: 20, minute: 0, since: .distantPast)] }
+        model.update(\.standardDrinks, recompute: false) { $0[.water] = [StandardDrink(name: "\(name) Glas", symbol: "drop", amount: 250, isQuick: true)] }
         model.update(\.meals, recompute: false) { for index in $0.indices { $0[index].food.name = "\(name) Essen"; $0[index].food.brand = nil } }
     }
 }

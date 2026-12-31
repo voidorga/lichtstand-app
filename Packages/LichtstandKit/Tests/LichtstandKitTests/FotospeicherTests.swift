@@ -129,6 +129,117 @@ import Testing
         #expect(!FileManager.default.fileExists(atPath: store.folder.path))
     }
 
+    // MARK: Trainingsfotos
+
+    /// Wird mitten im Sichern alles gelöscht, darf das späte Foto den Ordner der Art nicht wieder anlegen. Er hätte sein Merkmal für die Gerätesicherung nicht.
+    @Test func spaetesFotoLegtNichtsNeuAn() throws {
+        defer { clean() }
+        let owner = UUID(), kind = PhotoKind.training
+        #expect(throws: (any Error).self) { try store.makePlace(of: owner, kind) }
+        #expect(!FileManager.default.fileExists(atPath: store.folder.path))
+        try store.add(photo(), to: owner, kind, date: start)
+        // Ein schon vorhandener Ordner ist kein Fehler, eine Datei an seiner Stelle schon.
+        let place = try store.makePlace(of: owner, kind), blocked = UUID()
+        #expect(try store.photos(of: owner, kind).first?.url.deletingLastPathComponent().path == place.path)
+        try Data().write(to: place.deletingLastPathComponent().appendingPathComponent(blocked.uuidString))
+        #expect(throws: (any Error).self) { try store.add(photo(), to: blocked, kind, date: start) }
+    }
+
+    @Test func hoechstensZehnJeTraining() throws {
+        defer { clean() }
+        let owner = UUID(), second = UUID()
+        for n in 0..<10 { try store.add(photo(), to: owner, .training, date: start.addingTimeInterval(Double(n))) }
+        #expect(throws: PhotoStore.Problem.full) { try store.add(photo(), to: owner, .training, date: start) }
+        try store.add(photo(2048, 1536), to: second, .training, date: start)
+        try store.remove(try #require(try store.photos(of: owner, .training).first))
+        try store.add(photo(), to: owner, .training, date: start)
+        #expect(try store.photos(of: owner, .training).count == 10 && store.photos(of: second, .training).count == 1)
+    }
+
+    /// „Alle Trainingsfotos löschen“ trifft auch Fotos ohne Training, aber nichts anderes.
+    @Test func eineArtLoeschen() throws {
+        defer { clean() }
+        #expect(try store.usage(.training) == PhotoUsage())
+        try store.removeAll(.training)
+        let first = UUID(), second = UUID(), size = jpeg().count
+        for owner in [first, first, second] { try store.add(photo(), to: owner, .training, date: start) }
+        let portrait = try store.add(photo(), to: first, .profile, date: start)
+        #expect(try store.usage(.training) == PhotoUsage(photos: 3, owners: 2, bytes: 3 * size))
+        // Ein leerer Ordner zählt nicht als Training mit Fotos.
+        for photo in try store.photos(of: second, .training) { try store.remove(photo) }
+        #expect(try store.usage(.training) == PhotoUsage(photos: 2, owners: 1, bytes: 2 * size))
+        try store.removeAll(.training)
+        #expect(try store.usage(.training) == PhotoUsage() && store.photos(of: first, .profile) == [portrait])
+        #expect(FileManager.default.fileExists(atPath: store.folder.appendingPathComponent("training").path))
+    }
+
+    @Test func namenImExport() throws {
+        defer { clean() }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "UTC"))
+        let owner = UUID(), second = UUID()                 // start: 15. Januar 2027, 8 Uhr
+        let one = try store.add(photo(), to: owner, .training, date: start), two = try store.add(photo(), to: second, .training, date: start.addingTimeInterval(20))
+        let late = try store.add(photo(), to: owner, .training, date: start.addingTimeInterval(3 * 3600 + 5 * 60))
+        try store.add(photo(), to: owner, .profile, date: start)
+        let files = try store.exportFiles(.training, name: "Training", calendar: calendar)
+        #expect(files == ["Training 2027-01-15 08-00.jpg": one.url, "Training 2027-01-15 08-00 (2).jpg": two.url, "Training 2027-01-15 11-05.jpg": late.url])
+    }
+
+    // MARK: Geteilte Bilder
+
+    private func chunk(_ name: String, _ content: [UInt8]) -> [UInt8] { [0, 0, UInt8(content.count >> 8), UInt8(content.count & 0xFF)] + Array(name.utf8) + content + [1, 2, 3, 4] }
+    private func png(_ width: Int = 1080, _ height: Int = 1920, extra: [UInt8] = [], tail: [UInt8] = []) -> Data {
+        let size: [UInt8] = [0, 0, UInt8(width >> 8), UInt8(width & 0xFF), 0, 0, UInt8(height >> 8), UInt8(height & 0xFF), 8, 6, 0, 0, 0]
+        let parts: [[UInt8]] = [[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A], chunk("IHDR", size), chunk("sRGB", [0]), extra, chunk("IDAT", [7, 8, 9]), chunk("IEND", []), tail]
+        return Data(parts.flatMap { $0 })
+    }
+
+    @Test func pngOhneAngaben() throws {
+        let hidden: [UInt8] = ["tEXt", "iTXt", "eXIf", "tIME", "zTXt"].flatMap { chunk($0, Array("GPS".utf8)) }
+        let clean = try #require(CleanPhoto(png: png(extra: hidden, tail: Array("GPS".utf8))))
+        #expect(clean.data == png() && clean.isPNG && clean.width == 1080 && clean.height == 1920)
+        #expect(CleanPhoto(png: jpeg()) == nil && CleanPhoto(png()) == nil && CleanPhoto(png: png(0, 5)) == nil)
+        for count in 0..<png().count { #expect(CleanPhoto(png: png().prefix(count)) == nil, "Nach \(count) Bytes abgeschnitten") }
+    }
+
+    /// Geteiltes liegt bei den Fotos des Trainings, nimmt ihnen keinen Platz und geht mit ihnen.
+    @Test func geteiltesLiegtDaneben() throws {
+        defer { clean() }
+        let owner = UUID(), clear = try #require(CleanPhoto(png: png()))
+        for n in 0..<10 { try store.add(photo(), to: owner, .training, date: start.addingTimeInterval(Double(n))) }
+        let first = try store.addShared(photo(1080, 1920), to: owner, .training, date: start.addingTimeInterval(60))
+        let second = try store.addShared(clear, to: owner, .training, date: start.addingTimeInterval(120))
+        #expect(first.isShared && first.url.pathExtension == "jpg" && second.url.pathExtension == "png")
+        #expect(try store.photos(of: owner, .training).filter(\.isShared) == [first, second])
+        #expect(throws: PhotoStore.Problem.full) { try store.add(photo(), to: owner, .training, date: start) }
+        // Dasselbe Bild noch einmal geteilt ist kein zweites, es rückt nur nach vorn.
+        let again = try store.addShared(photo(1080, 1920), to: owner, .training, date: start.addingTimeInterval(180))
+        #expect(again.id == first.id && again.date == start.addingTimeInterval(180))
+        #expect(try store.photos(of: owner, .training).filter(\.isShared) == [second, again])
+        #expect(try store.addShared(photo(1080, 1920), to: owner, .training, date: start.addingTimeInterval(180)) == again)
+        let usage = try store.usage(.training)
+        #expect(usage.photos == 10 && usage.shared == 2 && usage.owners == 1 && usage.named == "10 Fotos und 2 geteilte Bilder")
+        #expect(PhotoUsage(photos: 1).named == "1 Foto" && PhotoUsage(shared: 1).named == "1 geteiltes Bild")
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "UTC"))
+        let files = try store.exportFiles(.training, name: "Training", calendar: calendar)
+        #expect(files["Training 2027-01-15 08-02.png"] == second.url && files.count == 12)
+        try store.removeAll(of: owner, .training)
+        #expect(try store.photos(of: owner, .training).isEmpty)
+    }
+
+    @Test func geteiltesVerschwindetNieVonSelbst() throws {
+        defer { clean() }
+        let owner = UUID(), own = try store.add(photo(), to: owner, .training, date: start)
+        for n in 0..<12 { try store.addShared(photo(600 + n, 400), to: owner, .training, date: start.addingTimeInterval(Double(n + 1))) }
+        let all = try store.photos(of: owner, .training), shared = all.filter(\.isShared)
+        #expect(all.first == own && shared.count == 12 && shared.first?.date == start.addingTimeInterval(1))
+        #expect(throws: PhotoStore.Problem.self) { try store.addShared(photo(2049, 10), to: owner, .training, date: start) }
+        // Ein PNG ist immer ein geteiltes Bild, nie ein Foto.
+        let clear = try #require(CleanPhoto(png: png()))
+        #expect(throws: PhotoStore.Problem.self) { try store.add(clear, to: owner, .training, date: start) }
+    }
+
     /// Endet die App beim Anlegen einer Art ohne Sicherung, bleibt nur der Entwurf liegen. Der nächste Versuch räumt ihn weg und markiert den richtigen Ordner.
     @Test func abbruchBeimAnlegen() throws {
         defer { clean() }
@@ -166,6 +277,17 @@ import Testing
         #expect(store.isBackedUp(other))
         try store.setBackup(false, for: other)
         #expect(!store.isBackedUp(other) && store.isBackedUp(.profile))
+    }
+
+    /// Aus ist der Standard, und die Wahl übersteht „Alle Trainingsfotos löschen“.
+    @Test func trainingsfotosOhneSicherung() throws {
+        defer { clean() }
+        #expect(!store.isBackedUp(.training))
+        try store.add(photo(), to: UUID(), .training, date: start)
+        #expect(!store.isBackedUp(.training))
+        try store.setBackup(true, for: .training); try store.removeAll(.training)
+        try store.add(photo(), to: UUID(), .training, date: start)
+        #expect(store.isBackedUp(.training))
     }
     #endif
 

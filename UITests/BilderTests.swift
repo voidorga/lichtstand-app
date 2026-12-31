@@ -78,7 +78,7 @@ final class BilderTests: XCTestCase {
         Bediener.release(.laden)
         XCTAssertTrue(user.element("liest gerade noch deine Trainings").waitForNonExistence(timeout: 30), "Der Vorschlag wartet weiter, obwohl alles gelesen ist")
         user.expect("Rückgängig"); user.settle(); user.photograph("laden-uebernommen", in: self)
-        user.tap(user.app.buttons["Schließen"].firstMatch); user.open(tab: "Fitness"); user.tap(user.app.navigationBars.buttons["Mehr"]); user.tap(user.app.buttons["Pläne"])
+        user.tap(user.app.buttons["Schließen"].firstMatch); user.open(tab: "Fitness"); user.tap(user.app.navigationBars.buttons["Mehr"]); user.tap(user.app.buttons["Trainingspläne"])
         user.expect("Laufplan"); user.tap("Laufplan")
         // Weiter geht es in der zweiten Woche: Der Lauf aus der ersten ist abgehakt.
         user.expect("Pausiert: Woche 2 wartet auf dich"); user.settle(); user.photograph("laden-plan-haken", in: self)
@@ -90,7 +90,7 @@ final class BilderTests: XCTestCase {
     func testPlanNachLadefehler() {
         let user = Bediener("heute", options: ["-frisch", "-eigene", "-zugriffgefragt", "-plan-wartet", "-ladefehler-einmal"])
         user.expect("Laden hat nicht geklappt", timeout: 30); user.tap("Erneut versuchen")
-        user.open(tab: "Fitness"); user.tap(user.app.navigationBars.buttons["Mehr"]); user.tap(user.app.buttons["Pläne"])
+        user.open(tab: "Fitness"); user.tap(user.app.navigationBars.buttons["Mehr"]); user.tap(user.app.buttons["Trainingspläne"])
         user.tap("Laufplan"); user.tap("Plan ändern"); user.tap("Pausieren")
         user.expect("liest gerade noch deine Trainings"); user.photograph("ladefehler-pausieren", in: self)
         user.tap("Plan ändern"); user.expect("Pausieren"); user.settle()
@@ -249,9 +249,9 @@ final class BilderTests: XCTestCase {
 
     /// Dasselbe im Bereich Fitness: Beim Rollen rechnet kein Diagramm mit, keine Glaskante zeichnet sich neu, und das Bild sieht aus wie das Diagramm.
     func testRollenFitness() {
-        // Nur die ersten beiden haben Karten mit Glaskante, ohne sie zählt die App keine Neigungen. Die Übung passt in normaler Schrift fast ganz auf das große iPhone und rollt deshalb in großer.
+        // Keine dieser Seiten hat noch Karten mit Glaskante, ohne sie zählt die App keine Neigungen. Die Startseite hat keine Diagramme zum Streichen. Die Übung und die Radrunde passen in normaler Schrift fast ganz auf das große iPhone und rollen deshalb in großer.
         let large = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
-        for (screen, hasGlass, more) in [("training", true, []), ("trainingsdetail", true, []), ("trainingsbelastung", false, []), ("ausdauer", false, []), ("krafttraining", false, []), ("uebung", false, large)] as [(String, Bool, [String])] {
+        for (screen, hasGlass, more) in [("trainingsdetail", false, large), ("trainingsbelastung", false, []), ("ausdauer", false, []), ("krafttraining", false, []), ("uebung", false, large)] as [(String, Bool, [String])] {
             let user = Bediener(screen, options: ["-wackeln"] + more); user.settle()
             for _ in 0..<10 where (user.drawings()?.pictures ?? 0) == 0 { user.settle() }
             guard let before = user.drawings() else { XCTFail("\(screen): Die App antwortet nicht"); continue }
@@ -280,10 +280,60 @@ final class BilderTests: XCTestCase {
         }
     }
 
-    /// Anteil der Bildpunkte, die sich sichtbar unterscheiden, ohne das obere Viertel: Dort legt iOS manchmal eine eigene Mitteilung über die Seite.
-    private func difference(_ first: CGImage, _ second: CGImage) -> Double? {
+    /// Jede Kulisse sieht hinter der Übersicht anders aus, auch in größter Schrift. Verglichen wird der Streifen neben und über den Ringen.
+    func testKulissen() {
+        var shots: [(name: String, image: CGImage)] = []
+        for name in ["weather", "dunes", "sky", "none"] {
+            let user = Bediener("heute", options: ["-wetter", "-kulisse", name]); user.expect("Heute", timeout: 20); user.settle()
+            guard let image = user.app.screenshot().image.cgImage else { XCTFail("\(name): Kein Bild"); continue }
+            shots.append((name, image)); user.photograph("kulisse-\(name)", in: self)
+        }
+        for (index, one) in shots.enumerated() {
+            for other in shots.dropFirst(index + 1) {
+                guard let share = difference(one.image, other.image, rows: 0.1...0.45, by: 6) else { XCTFail("Die Bilder lassen sich nicht vergleichen"); continue }
+                XCTContext.runActivity(named: "KULISSE \(one.name) und \(other.name): \(Int(share * 100)) % anders") { _ in }
+                XCTAssertGreaterThan(share, 0.2, "\(one.name) und \(other.name) sehen gleich aus")
+            }
+        }
+        let largest = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        for name in ["dunes", "sky", "none"] { showScreens(["heute"], pages: 2, prefix: "riesig-kulisse-\(name)-", options: largest + ["-wetter", "-kulisse", name]) }
+    }
+
+    /// Ohne Glas: Seiten, Tagesblatt, Gespräch und das Menü hinter dem Plus mit festen Flächen.
+    func testOhneGlas() {
+        showScreens(["heute", "tagebuch", "training", "koerper", "schlaf", "belastung", "assistent", "blutalter", "dokumente"], pages: 2, prefix: "ohneglas-", options: ["-wetter", "-ohneglas"])
+        showScreens(["heute", "assistent"], pages: 2, prefix: "riesig-ohneglas-", options: ["-ohneglas", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        let user = Bediener("heute", options: ["-ohneglas"]); user.expect("Heute", timeout: 20); user.settle()
+        // Ohne das Glas von iOS teilen sich beide einen Platz in der Kopfleiste, die `smallTargets` auslässt.
+        for name in ["Zur Seite Fitness", "Einstellungen"] {
+            let size = user.app.buttons[name].firstMatch.frame.size
+            XCTAssertGreaterThanOrEqual(min(size.width, size.height), 43.5, "„\(name)“ ist oben zu klein: \(size)")
+        }
+        user.tap(user.app.tabBars.buttons["Eintragen"]); user.settle(); user.photograph("ohneglas-plus", in: self)
+    }
+
+    /// Ausgeschaltet kommt keine Neigung mehr an: Der Zähler läuft beim Rollen nur mit, solange das Licht ihr folgt.
+    func testLichtFolgtDerNeigung() {
+        let user = Bediener("einstellungen", options: ["-wackeln"]); user.tap("Appearance"); user.expect("Wetter anzeigen", timeout: 20); user.settle()
+        func tiltsWhileScrolling() -> Int? {
+            guard let before = user.drawings() else { return nil }
+            for _ in 0..<2 { user.app.swipeUp(); user.app.swipeDown() }
+            return user.drawings().map { $0.tilts - before.tilts }
+        }
+        guard let moving = tiltsWhileScrolling() else { return XCTFail("Die App antwortet nicht") }
+        XCTAssertGreaterThan(moving, 10, "Schon eingeschaltet kommt keine Neigung an, so prüft der Test nichts")
+        user.expectBelow("Der Glanz auf dem Glas wandert"); user.toggle("Licht folgt der Neigung", turnsOff: true)
+        user.settle()
+        guard let still = tiltsWhileScrolling() else { return XCTFail("Die App antwortet nach dem Ausschalten nicht") }
+        XCTAssertEqual(still, 0, "Ausgeschaltet folgt das Licht weiter der Neigung")
+        user.expectBelow("Der Glanz auf dem Glas wandert"); user.toggle("Licht folgt der Neigung", turnsOn: true); user.settle()
+        XCTAssertGreaterThan(tiltsWhileScrolling() ?? 0, 10, "Wieder eingeschaltet kommt keine Neigung an")
+    }
+
+    /// Anteil der Bildpunkte, die sich um mehr als `step` Stufen unterscheiden. `rows`: welcher Teil der Höhe zählt. Ohne Angabe fehlt das obere Viertel: Dort legt iOS manchmal eine eigene Mitteilung über die Seite.
+    private func difference(_ first: CGImage, _ second: CGImage, rows: ClosedRange<Double> = 0.25...1, by step: Int = 24) -> Double? {
         guard first.width == second.width, first.height == second.height else { return nil }
-        let width = first.width, height = first.height, top = height / 4
+        let width = first.width, height = first.height, top = Int(Double(height) * rows.lowerBound), bottom = Int(Double(height) * rows.upperBound)
         func bytes(_ image: CGImage) -> [UInt8]? {
             var data = [UInt8](repeating: 0, count: width * height * 4)
             let isDrawn = data.withUnsafeMutableBytes { memory -> Bool in
@@ -294,8 +344,8 @@ final class BilderTests: XCTestCase {
         }
         guard let one = bytes(first), let two = bytes(second) else { return nil }
         var changed = 0
-        for pixel in stride(from: top * width * 4, to: one.count, by: 4) where (0..<3).contains(where: { abs(Int(one[pixel + $0]) - Int(two[pixel + $0])) > 24 }) { changed += 1 }
-        return Double(changed) / Double(width * (height - top))
+        for pixel in stride(from: top * width * 4, to: bottom * width * 4, by: 4) where (0..<3).contains(where: { abs(Int(one[pixel + $0]) - Int(two[pixel + $0])) > step }) { changed += 1 }
+        return Double(changed) / Double(width * (bottom - top))
     }
 
     /// Weit unter dem Bild läuft das Motiv weiter: Der freie Rand sieht links anders aus als rechts. Bei „Transparenz reduzieren“ bleibt nur der Farbverlauf, dann sind beide gleich.
@@ -445,29 +495,39 @@ final class BilderTests: XCTestCase {
         user.feel("Schließen") { user.tap(bars["Einstellungen"].buttons["Schließen"]) }
         user.feel("Fitness in der Leiste") { user.tap(app.tabBars.buttons["Fitness"]) }
         user.feel("Menü öffnen") { user.tap(bars.buttons["Mehr"]) }
-        user.feel("Eintrag im Menü") { user.tap(app.buttons["Pläne"]) }
+        user.feel("Eintrag im Menü") { user.tap(app.buttons["Trainingspläne"]) }
         user.feel("Zurück aus den Plänen") { user.tap(bars.buttons.firstMatch) }
 
         let late = Bediener("nachtragen")
         late.settle()
-        late.feel("Liste der Sportarten") { late.tap("Sportart") }
-        XCTAssertTrue(late.app.buttons["Radfahren"].firstMatch.waitForExistence(timeout: 10), "Die Liste der Sportarten geht nicht auf")
-        late.tap(late.app.navigationBars.buttons.firstMatch); late.settle()
-        // Ein Feld, das mitwächst, führt XCTest als Textansicht.
-        let long = late.app.textViews.firstMatch, field = long.exists ? long : late.app.textFields.firstMatch
-        let day = late.app.datePickers.firstMatch.buttons.firstMatch, stepper = late.app.steppers.firstMatch
-        XCTAssertTrue(late.reach(stepper), "Der Stepper ist nicht zu sehen")
+        late.feel("Andere Gruppe") { late.tap(late.app.buttons["Ausdauer"].firstMatch) }
+        late.feel("Zeile für die Dauer") { late.tap(late.app.buttons["Dauer"].firstMatch) }
+        XCTAssertTrue(late.sheetTitle("Dauer").waitForExistence(timeout: 10), "Das Blatt für die Dauer geht nicht auf"); late.settle()
+        let stepper = late.app.steppers.firstMatch
         late.feel("Stepper") { late.tap(stepper.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.5))) }
-        late.feel("Datum aufklappen") { late.tap(day) }
-        late.settle(); late.photograph("haptik-kalender", in: self)
-        let back = late.app.buttons.matching(NSPredicate(format: "label IN %@", ["Vorheriger Monat", "Letzter Monat", "Previous Month"])).firstMatch
-        late.feel("Monat zurück") { late.tap(back) }
+        late.feel("Übliche Dauer") { late.tap(late.app.buttons["45 min"].firstMatch) }
+        late.feel("Dauer übernehmen") { late.tap(late.button("Fertig")) }
+        XCTAssertTrue(late.sheetTitle("Dauer").waitForNonExistence(timeout: 8)); late.settle()
+        late.feel("Anstrengung") { late.tap("Anstrengung 6 von 10") }
+        late.tap(late.app.buttons["Name"].firstMatch) { late.sheetTitle("Name").waitForExistence(timeout: 8) }
         late.settle()
-        late.feel("Tag im Kalender") { late.tap(late.app.buttons.matching(NSPredicate(format: "label CONTAINS ' 15. '")).firstMatch) }
-        late.feel("Neben den Kalender", 0) { late.tap(late.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.06))) }
-        late.settle()
-        XCTAssertTrue(late.reach(field), "Das Textfeld ist nicht zu sehen")
-        late.feel("Textfeld") { late.tap(field) }
+        // Dieses Blatt öffnet die Tastatur selbst, ein Tipp versetzt nur noch die Schreibmarke.
+        late.feel("Textfeld, schon offen", 0) { late.tap(late.app.textFields.firstMatch) }
+        let empty = Bediener("laborEintrag"), value = empty.app.textFields.firstMatch
+        empty.settle(); XCTAssertTrue(empty.reach(value), "Das Textfeld ist nicht zu sehen")
+        empty.feel("Textfeld") { empty.tap(value) }
+
+        // Das Datum klappt iOS selbst auf, die App erfährt nur den neuen Tag.
+        let blood = Bediener("laborEintrag"), day = blood.app.datePickers.firstMatch.buttons.firstMatch
+        blood.settle()
+        XCTAssertTrue(blood.reach(day), "Das Datum ist nicht zu sehen")
+        blood.feel("Datum aufklappen") { blood.tap(day) }
+        blood.settle(); blood.photograph("haptik-kalender", in: self)
+        let back = blood.app.buttons.matching(NSPredicate(format: "label IN %@", ["Vorheriger Monat", "Letzter Monat", "Previous Month"])).firstMatch
+        blood.feel("Monat zurück") { blood.tap(back) }
+        blood.settle()
+        blood.feel("Tag im Kalender") { blood.tap(blood.app.buttons.matching(NSPredicate(format: "label CONTAINS ' 15. '")).firstMatch) }
+        blood.feel("Neben den Kalender", 0) { blood.tap(blood.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.06))) }
 
         let plates = Bediener("scheiben"), weights = plates.app.segmentedControls.firstMatch.buttons
         plates.settle()
@@ -475,10 +535,12 @@ final class BilderTests: XCTestCase {
         let other = weights.element(boundBy: weights.element(boundBy: 0).isSelected ? 1 : 0)
         plates.feel("Segment") { plates.tap(other) }
         plates.feel("Segment, schon gewählt") { plates.tap(other) }
+        plates.tap(weights.element(boundBy: 0))
 
         // Fitness: Play und Haken spielen am Knopf, der gesperrte zweite Tipp eines Doppeltipps nichts.
         let lift = Bediener("training", options: ["-meldung-steht"]), running = lift.app
-        lift.feel("Training starten") { lift.tap("Ganzkörper A starten") }
+        lift.openRoutine("Ganzkörper A")
+        lift.feel("Training starten") { lift.tap(running.buttons["Starten"].firstMatch) }
         lift.expect("Training ändern"); lift.settle()
         lift.feel("Play am Satz") { lift.tap("Aufwärmsatz 1 starten") }
         lift.expect("Aufwärmsatz 1 läuft")
@@ -502,13 +564,17 @@ final class BilderTests: XCTestCase {
         XCTAssertTrue(form.reach(choice), "Das Menü im Formular ist nicht zu sehen")
         form.feel("Menü im Formular") { form.tap(choice) }
         form.feel("Wahl im Menü") { form.tap(form.app.buttons["Gründlich"].firstMatch) }
+        // Die Einstellung bliebe für den nächsten Test im selben Simulator liegen.
+        form.settle(); form.tap(choice); form.tap(form.app.buttons["Standard"].firstMatch); form.settle()
 
         let meal = Bediener("schaetzung", options: ["-server-nachgestellt", "text"]), photo = meal.app.buttons["Foto auswählen"].firstMatch
         meal.settle()
         XCTAssertTrue(meal.reach(photo), "„Foto auswählen“ ist nicht zu sehen")
         meal.feel("Foto auswählen") { meal.tap(photo) }
-        meal.settle(); meal.photograph("haptik-fotoauswahl", in: self)
-        XCTAssertFalse(photo.isHittable, "Die Fotoauswahl geht nicht auf")
+        // Die Auswahl läuft als eigenes Programm und braucht beim ersten Mal länger.
+        let covered = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in MainActor.assumeIsolated { !meal.isReachable(photo) } }, object: nil)
+        XCTAssertEqual(XCTWaiter().wait(for: [covered], timeout: 30), .completed, "Die Fotoauswahl geht nicht auf")
+        meal.photograph("haptik-fotoauswahl", in: self)
 
         // Das Blatt von iOS bleibt offen, danach startet die App neu.
         let biology = Bediener("koerper"), share = biology.app.navigationBars.buttons["Teilen"].firstMatch

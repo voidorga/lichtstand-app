@@ -18,12 +18,16 @@ final class WatchModel {
     var notice: String?
     /// Der Wecker des iPhones.
     @ObservationIgnored var onWake: @MainActor (PhoneWake) -> Void = { _ in }
+    /// Nachrichten zum laufenden Krafttraining.
+    @ObservationIgnored var onTraining: @MainActor (TrainingMessage) -> Void = { _ in }
 
     /// Auf der Uhr eingetragenes Wasser, bis das iPhone es mitzählt.
     private struct WaterMemo: Codable { var day: DayKey, totalMl: Double, written: Date }
 
     @ObservationIgnored private var link: PhoneLink?
     @ObservationIgnored private var outbox: [WatchEvent] = []
+    /// Was ankommen muss und noch keine Verbindung fand.
+    @ObservationIgnored private var waitingMessages: [TrainingMessage] = []
     @ObservationIgnored private let stateFile = LocalFile<PhoneState>(name: "watch-stand.json")
     @ObservationIgnored private let outboxFile = LocalFile<[WatchEvent]>(name: "watch-ausgang.json")
     @ObservationIgnored private let waterFile = LocalFile<WaterMemo>(name: "watch-wasser.json")
@@ -50,7 +54,8 @@ final class WatchModel {
         state = stateFile.load(); outbox = outboxFile.load() ?? []; waterMemo = waterFile.load()
         // Bis 1.1 konnte das iPhone Beispieldaten zeigen. Wasser aus dieser Zeit stand nie in Apple Health.
         if state?.droppedInvented == true { waterMemo = nil; try? waterFile.save(nil) }
-        let link = PhoneLink(onState: { [weak self] in self?.receive($0) }, onWake: { [weak self] in self?.onWake($0) }, onActive: { [weak self] in self?.flush() })
+        let link = PhoneLink(onState: { [weak self] in self?.receive($0) }, onWake: { [weak self] in self?.onWake($0) },
+                             onTraining: { [weak self] in self?.onTraining($0) }, onActive: { [weak self] in self?.flush() })
         self.link = link
         link.activate()
     }
@@ -94,12 +99,21 @@ final class WatchModel {
         flush()
     }
 
+    func send(_ message: TrainingMessage) {
+        if let link, link.isActive { link.send(message) } else if message.mustArrive { waitingMessages.append(message) }
+    }
+
+    /// Das iPhone ist in Reichweite und kennt gemeinsame Trainings. Eine ältere App dort schickt `fillsSets` noch nicht.
+    var phoneListens: Bool { link?.isReachable == true && state?.fillsSets != nil }
+
     /// Fragt das iPhone direkt. Ohne Verbindung wird nichts nachgereicht.
     func ask(_ event: WatchEvent) async -> WakeAnswer { await link?.ask(event) ?? .notSent }
 
     private func flush() {
         if let link, link.isActive {
             outbox.removeAll { event in (try? link.transfer(event)) != nil }
+            for message in waitingMessages { link.send(message) }
+            waitingMessages = []
         }
         do { try outboxFile.save(outbox.isEmpty ? nil : outbox) } catch { notice = "Der Eintrag wartet auf das iPhone, ließ sich aber nicht sichern: \(error.localizedDescription)" }
     }

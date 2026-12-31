@@ -25,8 +25,23 @@ struct ProfilKnopf: View {
             ProfilFoto(size: 33) {
                 if initials.isEmpty { Image(systemName: "person.fill").font(.system(size: 14)) } else { Text.ganz(initials).font(.system(size: 13, weight: .semibold)) }
             }
-            .foregroundStyle(Theme.text).background(Theme.cardStrong, in: .circle)
+            .foregroundStyle(Theme.text).background(Theme.cardStrong, in: .circle).kopfTippflaeche()
         }
         .accessibilityLabel("Einstellungen")
     }
+}
+
+extension EnvironmentValues {
+    /// Mehrere Knöpfe teilen sich einen Platz in der Kopfleiste. Dann gibt iOS ihnen keine eigene Tippfläche.
+    @Entry var fillsTapArea = false
+}
+
+extension View {
+    /// Für runde Knöpfe in der Kopfleiste: volle Tippfläche, wo iOS sie nicht selbst gibt.
+    func kopfTippflaeche() -> some View { modifier(KopfTippflaeche()) }
+}
+
+private struct KopfTippflaeche: ViewModifier {
+    @Environment(\.fillsTapArea) private var fills
+    func body(content: Content) -> some View { if fills { content.tapSquare() } else { content } }
 }

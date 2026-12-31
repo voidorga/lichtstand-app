@@ -38,6 +38,27 @@ import Testing
         #expect(PlanProgress(plan, today: today) { $0 == monday ? [workout(monday)] : [] }.weeks[0].units[0].state == .done)
     }
 
+    /// Verpasst ist nicht verloren: Ein vergangener Tag lässt sich nachträglich von Hand abhaken und wieder öffnen.
+    @Test func vonHandAbhaken() {
+        var plan = newPlan()
+        plan.weeks[1].append(unit(3)); plan.weeks[0][0].isSkipped = true
+        func units(_ plan: TrainingPlan) -> [PlanProgress.Unit] { PlanProgress(plan, today: today) { _ in [] }.units }
+        // Ausgelassen, verpasst, verpasst, heute, und drei, die noch kommen.
+        let open = units(plan).map { $0.canCheckOff(on: today) }
+        #expect(open == [true, true, true, true, false, false, false])
+
+        plan.weeks[0][0].setDone(true); plan.weeks[1][0].setDone(true); plan.weeks[1][2].isSkipped = true
+        let done = units(plan)
+        #expect(done.map(\.state) == [.done, .skipped, .done, .skipped, .upcoming, .upcoming, .upcoming])
+        // Heute ausgelassen: Dort steht „Doch machen“.
+        let after = done.map { $0.canCheckOff(on: today) }
+        #expect(after == [false, true, false, false, false, false, false])
+
+        plan.weeks[1][0].setDone(false)
+        let reopened = units(plan)[2]
+        #expect(reopened.state == .skipped && reopened.canCheckOff(on: today))
+    }
+
     @Test func zeitErreichtUndGeplant() {
         var plan = newPlan()
         plan.weeks[0][1].isDone = true      // von Hand, ohne Training

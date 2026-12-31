@@ -5,7 +5,7 @@ import SwiftUI
 import UIKit
 
 enum FotoFehler: LocalizedError {
-    case unreadable, notLoaded, notSaved, notRemoved, outdated
+    case unreadable, notLoaded, notSaved, notRemoved, outdated, photosRemoved, full, trainingGone, notChanged, notTaken, notDrawn, notSwitched
 
     var errorDescription: String? {
         switch self {
@@ -14,6 +14,13 @@ enum FotoFehler: LocalizedError {
         case .notSaved: "Das Bild ließ sich nicht sichern. Prüfe, ob auf deinem iPhone noch Platz ist."
         case .notRemoved: "Das Bild ließ sich nicht entfernen. Versuch es noch einmal."
         case .outdated: "Das Bild ist nicht gesichert, weil du inzwischen alle Daten gelöscht hast."
+        case .photosRemoved: "Das Bild ist nicht gesichert, weil du inzwischen alle Trainingsfotos gelöscht hast."
+        case .full: "An ein Training passen höchstens \(PhotoKind.training.most ?? 0) Fotos. Lösch eins, dann ist wieder Platz."
+        case .trainingGone: "Das Foto ist nicht gesichert, weil es das Training nicht mehr gibt."
+        case .notChanged: "Die Sicherung ließ sich nicht umstellen. Versuch es noch einmal."
+        case .notTaken: "Das Foto hat nicht geklappt. Versuch es noch einmal."
+        case .notDrawn: "Das Bild ließ sich nicht erstellen. Versuch es noch einmal."
+        case .notSwitched: "Die andere Kamera startet nicht. Versuch es noch einmal."
         }
     }
 }
@@ -76,13 +83,17 @@ enum FotoFehler: LocalizedError {
     }
 
     /// Nach dem Löschen aller Daten. Die Dateien löscht `LocalStore.erase`.
-    func forget() { erasures += 1; show(nil) }
+    func forget() { erasures += 1; show(nil); Trainingsfotos.shared.forget() }
 
     /// Datei des Profilbilds für den Export. `nil`: Es gibt keins.
     nonisolated static func portraitFile() throws -> URL? { try store.photos(of: person, .profile).last?.url }
 
     /// Was der Export mitnimmt, nach dem Namen im Ordner „Bilder“.
-    nonisolated static func exportFiles() throws -> [String: URL] { try portraitFile().map { ["Profilbild.jpg": $0] } ?? [:] }
+    nonisolated static func exportFiles() throws -> [String: URL] {
+        var files = try store.exportFiles(.training, name: "Training", calendar: Calendar(identifier: .gregorian))
+        if let portrait = try portraitFile() { files["Profilbild.jpg"] = portrait }
+        return files
+    }
 
     private func show(_ picture: UIImage?) { changes += 1; portrait = picture; isRead = true; hasLooked = true }
 

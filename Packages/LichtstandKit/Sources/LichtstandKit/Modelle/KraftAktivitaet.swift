@@ -11,10 +11,10 @@ public struct TrainingPulse: Sendable, Hashable {
     public static let lasts: TimeInterval = 30
     public let bpm: Int, end: Date
 
-    /// `nil` bei einem unmöglichen Wert: So steht nie eine 0 da.
-    public init?(bpm: Int, measuredAt: Date) {
+    /// `nil` bei einem unmöglichen Wert: So steht nie eine 0 da. Geht die Uhr des anderen Geräts vor, gilt der Wert trotzdem nicht länger.
+    public init?(bpm: Int, measuredAt: Date, now: Date = Date()) {
         guard (25...250).contains(bpm) else { return nil }
-        self.bpm = bpm; end = measuredAt.addingTimeInterval(Self.lasts)
+        self.bpm = bpm; end = min(measuredAt, now).addingTimeInterval(Self.lasts)
     }
 }
 
@@ -263,6 +263,32 @@ public extension StrengthSession {
         }
         if let later = blocks[b].sets.indices.first(where: { $0 > s && !blocks[b].sets[$0].done }) { return (b, later) }
         return open(b) ?? blocks.indices.filter { $0 > b }.lazy.compactMap(open).first ?? anyOpen
+    }
+}
+
+/// Welcher Stand als Nächstes zu iOS geht. Je Training wartet höchstens einer: Kommt ein neuerer dazu, ersetzt er ihn, statt sich dahinter anzustellen.
+/// So holt iOS nach vielen schnellen Änderungen auf, und der letzte Stand kommt trotzdem immer an.
+public struct ActivityOutbox<Stand: Equatable & Sendable>: Sendable {
+    /// Der zuletzt gewünschte Stand, egal ob er noch wartet oder schon bei iOS ist.
+    private var newest: [UUID: Stand] = [:]
+    private var waiting: [UUID: Stand] = [:]
+    public init() {}
+
+    /// Liefert, ob dafür ein neuer Auftrag nötig ist. Sonst ist der Stand schon bekannt, oder ein wartender Auftrag nimmt ihn mit.
+    public mutating func put(_ stand: Stand, for id: UUID) -> Bool {
+        guard newest[id] != stand else { return false }
+        newest[id] = stand
+        return waiting.updateValue(stand, forKey: id) == nil
+    }
+    /// Der Auftrag ist dran. `nil`: Ein anderer war schneller, oder das Training ist inzwischen beendet.
+    public mutating func take(_ id: UUID) -> Stand? { waiting.removeValue(forKey: id) }
+    /// Eine neue Aktivität hat diesen Stand schon. Was noch auf die vorige wartet, ist älter.
+    public mutating func begin(_ id: UUID, with stand: Stand) { newest[id] = stand; waiting[id] = nil }
+    /// Nach einem Neustart weiß niemand, was iOS gerade zeigt. Der nächste Stand geht dann in jedem Fall hinaus.
+    public mutating func forget(_ id: UUID) { newest[id] = nil }
+    /// Die Aktivitäten aller anderen Trainings enden.
+    public mutating func keep(only id: UUID?) {
+        newest = newest.filter { $0.key == id }; waiting = waiting.filter { $0.key == id }
     }
 }
 

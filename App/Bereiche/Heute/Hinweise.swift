@@ -8,6 +8,8 @@ struct HinweisStapel: View {
     let items: [HintItem]
     /// Stimme der festen Hinweise. `nil`: der neutrale Text.
     private let persona: Persona?
+    /// Ohne Emoji, wie im Entwurf des Bereichs Fitness.
+    private let isPlain: Bool
     @Environment(AppRouter.self) private var router
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isExpanded = false
@@ -16,9 +18,9 @@ struct HinweisStapel: View {
     @State private var question: CoachQuestion?
     @State private var card: AssistantCard?
 
-    init(briefings: [Briefing]) { items = briefings.map(HintItem.fixed); persona = nil }
+    init(briefings: [Briefing]) { items = briefings.map(HintItem.fixed); persona = nil; isPlain = false }
     /// Mit Karten vom Assistenten, siehe `Kartenvorrat`.
-    init(items: [HintItem], persona: Persona? = nil) { self.items = items; self.persona = persona }
+    init(items: [HintItem], persona: Persona? = nil, isPlain: Bool = false) { self.items = items; self.persona = persona; self.isPlain = isPlain }
 
     private var isStacked: Bool { items.count > 1 && !isExpanded }
 
@@ -48,8 +50,8 @@ struct HinweisStapel: View {
             switch item {
             case .fixed(let briefing):
                 let wording = shown(briefing)
-                InsightCard(emoji: briefing.topic.emoji, title: wording.title, text: wording.text, stamp: briefing.stamp)
-            case .card(let card, let made): InsightCard(emoji: card.topic.emoji, title: card.title, text: card.text, stamp: "Vom Assistenten, \(Format.time(made))")
+                InsightCard(emoji: isPlain ? nil : briefing.topic.emoji, title: wording.title, text: wording.text, stamp: briefing.stamp)
+            case .card(let card, let made): InsightCard(emoji: isPlain ? nil : card.topic.emoji, title: card.title, text: card.text, stamp: "Vom Assistenten, \(Format.time(made))")
             }
         }
         .buttonStyle(.card).accessibilityHint(item.isFixed ? "Öffnet den ganzen Hinweis" : "Vom Assistenten geschrieben. Öffnet den ganzen Hinweis").accessibilityIdentifier(item.isFixed ? "hinweis" : "karte")
@@ -64,7 +66,7 @@ struct HinweisStapel: View {
     }
     private func edge(inset: CGFloat, drop: CGFloat, opacity: Double) -> some View {
         let shape = RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
-        return shape.fill(Theme.card).overlay { shape.strokeBorder(GlassEdge.gradient, lineWidth: 1) }
+        return shape.fill(Theme.card).overlay { GlassEdge(shape) }
             .frame(height: 60).padding(.horizontal, inset).offset(y: drop).opacity(opacity)
     }
 

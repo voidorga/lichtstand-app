@@ -93,10 +93,20 @@ App/Bereiche/Einstellungen/FotoBeispiel.swift||Ablauf/testProfilbild Ablauf/test
 App/Bereiche/Einstellungen/BildKanarie.swift|kanarie|
 App/Bereiche/Einstellungen/ProfilKopf.swift|kanarie|Ablauf/testProfilbild Ablauf/testProfilbildGross Ablauf/testEinstellungenUnterseiten
 App/Bereiche/Einstellungen/MeinZiel.swift|kanarie|Ablauf/testMeinZiel Ablauf/testMeinZielGross Ablauf/testZielAlteZustimmung
-App/Kern/Fotomappe.swift|kanarie|Ablauf/testProfilbild Ablauf/testFotomappe Ablauf/testProfilbildLoeschen
-*/Sources/LichtstandKit/*/Foto*|kanarie|Ablauf/testProfilbild Ablauf/testFotomappe
+App/Kern/Trainingsfotos.swift|kanarie|Kraft/testTrainingsfotos Kraft/testTrainingsfotosFehler Kraft/testAuswahlNachDemLoeschen Kraft/testTrainingsfotoNeustartUndLoeschen Ablauf/testFotomappe
+App/Kern/Fotomappe.swift|kanarie|Kraft/testTrainingsfotoNeustartUndLoeschen Ablauf/testProfilbild Ablauf/testFotomappe Ablauf/testProfilbildLoeschen
+*/Sources/LichtstandKit/*/Foto*|kanarie|Ablauf/testProfilbild Ablauf/testFotomappe Kraft/testTrainingsfotos
+App/Bereiche/Einstellungen/KalorienSeite.swift||Ablauf/testZielKalorien Ablauf/testZieleInErnaehrung Ablauf/testZieleGross
+App/Bereiche/Einstellungen/WasserSeite.swift||Unterseiten/testStandardgetraenke Ablauf/testZielWasser Ablauf/testZieleInErnaehrung Ablauf/testZieleGross
+App/Bereiche/Einstellungen/GewichtSeite.swift||Ablauf/testZielGewicht Ablauf/testZielKalorien Ablauf/testZieleGross
+App/Bereiche/Einstellungen/ZielBausteine.swift||Ablauf/testZielKalorien Ablauf/testZielWasser Ablauf/testZielGewicht Ablauf/testZieleInErnaehrung Ablauf/testZieleGross
+App/Bereiche/Einstellungen/ProfilZielwerte.swift||Ablauf/testProfilZielwerte Ablauf/testZielKalorien Ablauf/testZielWasser Ablauf/testZielGewicht Ablauf/testZieleInErnaehrung Ablauf/testZieleGross
 App/Bereiche/Einstellungen/GeburtsdatumBlatt.swift||Ablauf/testGeburtsdatum
+App/Bereiche/Einstellungen/Getraenk*||Unterseiten/testStandardgetraenke Unterseiten/testGetraenkeLeerUndVoll Unterseiten/testGetraenkeGross
+App/Bereiche/Einstellungen/KoffeinSeite.swift||Unterseiten/testGetraenkeLeerUndVoll Unterseiten/testGetraenkeGross
+App/Bereiche/Tagebuch/TagebuchTrinken.swift||Unterseiten/testEintragsblaetter Unterseiten/testEintragsblaetterBedienen Unterseiten/testStandardgetraenke Ablauf/testWasserEintragenUndZuruecknehmen
 App/Bereiche/Einstellungen/Profil*||Ablauf/testEinstellungenUnterseiten Ablauf/testProfilZielwerte Ablauf/testMaximalpuls
+App/Bereiche/Einstellungen/AppearanceView.swift||Ablauf/testAppearance Ablauf/testAppearanceGesperrt Ablauf/testSchalterTippen Schrift/testAppearance
 App/Bereiche/Einstellungen/*||Ablauf/testEinstellungenUnterseiten
 App/Bereiche/Heute/HeuteView.swift||Bilder/testHauptseiten Ablauf/testDetailsVonHeute
 App/Bereiche/Heute/HeuteKarten.swift||Bilder/testHauptseiten Ablauf/testDetailsVonHeute
@@ -134,15 +144,28 @@ App/Bereiche/Training/PlanVorschau.swift||PlanErstellen/testVorlage PlanErstelle
 App/Bereiche/Training/PlanVorlagen.swift||PlanErstellen/testVorlage PlanErstellen/testSeiten
 App/Bereiche/Training/PlanSelbst.swift||PlanErstellen/testSelbstBauen PlanErstellen/testVorlage PlanErstellen/testSeiten
 App/Bereiche/Training/Plan*||Plaene/testSeiten Plaene/testGrosseSchrift Plaene/testPausierenUndVerschieben Plaene/testVerpasstesVerschieben Ablauf/testPlanBearbeiten
-App/Bereiche/Training/VorDemStart.swift||Uebungen/testStartAusDerListe Plaene/testSeiten Plaene/testGrosseSchrift Plaene/testAuslassenUndStarten Plaene/testVerpasstesVerschieben
+App/Bereiche/Training/VorDemStart.swift||Uebungen/testStartAusDerListe Uebungen/testGeraet Uebungen/testNurAufDerUhr Uebungen/testUhrAntwortetNicht Plaene/testSeiten Plaene/testGrosseSchrift Plaene/testAuslassenUndStarten Plaene/testVerpasstesVerschieben
 App/Bereiche/Training/Routine*||Uebungen/testRoutineBearbeiten Uebungen/testRoutinenOrdnen Uebungen/testLeer Uebungen/testStartAusDerListe Uebungen/testNeueUebungInRoutine Uebungen/testGrosseSchrift KIServer/testRoutineOeffnenUndZurueck
 App/Bereiche/Training/KraftKlein.swift||KraftLeiste/testZustaende KraftLeiste/testAndereBlaetter KraftLeiste/testDoppeltipp KraftLeiste/testNeustartUndLoeschen KraftLeiste/testDatenwechsel KraftLeiste/testGrosseSchrift
 App/Bereiche/Training/TrainingAblauf.swift||KraftLeiste/testZustaende KraftLeiste/testAndereBlaetter KraftLeiste/testEntwuerfe KraftLeiste/testDoppeltipp KraftLeiste/testNeustartUndLoeschen KraftLeiste/testDatenwechsel KraftLeiste/testZweiterStart
 App/Bereiche/Training/KraftAbschluss.swift||KraftLeiste/testEntwuerfe Kraft/testAbschluss Kraft/testRoutineAnpassen Kraft/testAbschlussOhneRoutine Kraft/testAbschlussGross Ablauf/testKrafttrainingVonAnfangBisEnde
 App/Bereiche/Training/KraftErgebnis.swift||Kraft/testAbschluss Kraft/testRoutineAnpassen Kraft/testAbschlussOhneRoutine Kraft/testAbschlussGross Ablauf/testKrafttrainingVonAnfangBisEnde
+App/Bereiche/Training/TrainingsfotosKanarie.swift|kanarie|
+App/Bereiche/Training/Teil*||Kraft/testTeilenVorschau Kraft/testTeilenFertig Kraft/testTeilenSchatten Kraft/testTeilenOhneFoto Kraft/testTeilenOhnePlatz Kraft/testTeilenSofortZu Kraft/testTeilenHaengt Kraft/testTeilenBlatt Kraft/testTeilenGross Kraft/testAbschlussfoto
+App/Bereiche/Training/KraftFotokarte.swift||Kraft/testAbschlussfoto Kraft/testAbschlussfotoSofortZu Kraft/testAbschluss Kraft/testAbschlussGross
+App/Bereiche/Training/TrainingsfotosEinstellungen.swift||Kraft/testTrainingsfotosEinstellungen Kraft/testTrainingsfotosVerlauf Kraft/testTrainingsfotosGross
+App/Bereiche/Training/TrainingsfotosBeispiel.swift||Kopfleiste/testTraining Kraft/testTeilenVorschau
+App/Bereiche/Training/Fotosicherung.swift||Kraft/testTrainingsfotoInFotosSichern Kraft/testFotoSofortZu Kraft/testFristGenauEinmal Kraft/testFehlerUnterTeilen Kraft/testTeilenSofortZu Kraft/testTeilenFertig Kraft/testTeilenHaengt
+App/Bereiche/Training/FotoGross.swift||Kraft/testTrainingsfotoInFotosSichern Kraft/testFotoSofortZu Kraft/testFristGenauEinmal Kraft/testFehlerUnterTeilen Kraft/testTrainingsfotosGross
+App/Bereiche/Training/Fotostreifen.swift||Kraft/testTrainingsfotosImDetail Kraft/testTeilenFertig
+App/Bereiche/Training/Trainingsfotos*||Kraft/testTrainingsfotos Kraft/testTrainingsfotosFehler Kraft/testAuswahlNachDemLoeschen Kraft/testFristGenauEinmal Kraft/testTrainingsfotosGross Kopfleiste/testTraining
+App/Bereiche/Training/TrainingKamera.swift||Kraft/testTrainingsfotos Kraft/testTrainingsfotosFehler Kraft/testWiederholungenNachDerKamera
+App/Bereiche/Training/Kamera*||Kraft/testTrainingsfotos Kraft/testTrainingsfotosFehler
+App/Bereiche/Training/Foto*||Kraft/testTrainingsfotos Kraft/testTrainingsfotosFehler Kraft/testAbschlussfotoSofortZu Kraft/testTrainingsfotosGross
 App/Bereiche/Training/KraftAnzeige.swift||Kraft/testInsel Unterseiten/testLiveAktivitaet KraftLeiste/testNeustartUndLoeschen KraftLeiste/testDatenwechsel
+App/Bereiche/Training/KraftUhr.swift||Uebungen/testGeraet Uebungen/testNurAufDerUhr Uebungen/testUhrAntwortetNicht Kraft/testErstPlayDannHaken
 App/Bereiche/Training/KraftFern.swift||Kraft/testInsel
-App/Bereiche/Training/KraftEinstellungen.swift||Kraft/testEinstellungen
+App/Bereiche/Training/KraftEinstellungen.swift||Kraft/testEinstellungen Kraft/testTrainingsfotosEinstellungen
 App/Bereiche/Training/KraftKonfetti.swift||Kraft/testAbschluss Kraft/testAbschlussGross
 App/Bereiche/Training/TrainingDetailView.swift||Kraft/testRoutineAnpassen Unterseiten/testTrainingsseiten
 App/Bereiche/Training/KraftRoutineAnpassen.swift||Kraft/testAbschluss Kraft/testRoutineAnpassen Kraft/testAbschlussOhneRoutine Kraft/testAbschlussGross Ablauf/testKrafttrainingVonAnfangBisEnde

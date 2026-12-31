@@ -112,6 +112,9 @@ extension HealthGateway {
 
     // MARK: Krafttraining
 
+    /// Ob Lichtstand Trainings in Apple Health gerade eintragen, ersetzen und löschen darf.
+    public var mayWriteWorkouts: Bool { Self.isAvailable && mayWrite(HKObjectType.workoutType()) }
+
     /// Sichert ein am iPhone geführtes Krafttraining. Hat die Uhr dieselbe Zeit schon als Krafttraining erfasst, bleibt es bei deren Eintrag.
     /// Wurde nie nach Rechten gefragt, bleibt es ohne Fehler nur in der App.
     public func saveStrengthSession(_ session: StrengthSession, bodyWeightKg: Double?) async throws {
@@ -157,9 +160,15 @@ extension HealthGateway {
         let own = NSCompoundPredicate(andPredicateWithSubpredicates: [
             HKQuery.predicateForObjects(withMetadataKey: Self.strengthSessionKey, allowedValues: [id.uuidString]), HKQuery.predicateForObjects(from: HKSource.default()),
         ])
-        return try await orEmpty([]) {
+        let found: [HKWorkout] = try await orEmpty([]) {
             try await HKSampleQueryDescriptor(predicates: [.workout(own)], sortDescriptors: [SortDescriptor(\.startDate)], limit: nil).result(for: self.store)
         }
+        // Falls Apple Health beide Apps als dieselbe Quelle führt: Jedes Gerät löscht nur, was es selbst eingetragen hat.
+        #if os(watchOS)
+        return found.filter { $0.sourceRevision.productType?.hasPrefix("Watch") != false }
+        #else
+        return found.filter { $0.sourceRevision.productType?.hasPrefix("Watch") != true }
+        #endif
     }
 
     public func hasStrengthSession(_ id: UUID) async throws -> Bool { try await !ownWorkouts(id).isEmpty }
@@ -186,9 +195,10 @@ extension HealthGateway {
         }
         let strength: Set<HKWorkoutActivityType> = [.traditionalStrengthTraining, .functionalStrengthTraining, .coreTraining]
         return found.contains { workout in
-            if Self.sessionID(of: workout) == session.id { return true }
+            // Den alten Eintrag der Uhr zu einem verschobenen Training nimmt sie gleich zurück. Er ersetzt den neuen nicht.
+            if Self.sessionID(of: workout) == session.id { return !session.keepsOwnEntry || Self.isFromThisPhone(workout) }
             return strength.contains(workout.workoutActivityType)
-                && Self.overlapShare((workout.startDate, workout.endDate), (session.start, end)) > 0.5
+                && WorkoutMerge.overlapShare((workout.startDate, workout.endDate), (session.start, end)) > 0.5
         }
     }
 

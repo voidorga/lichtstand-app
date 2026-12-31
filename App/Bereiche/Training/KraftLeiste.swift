@@ -90,7 +90,7 @@ struct KraftLeiste: View {
             .shadow(color: Theme.Fitness.shade, radius: 12, y: 8)
         }
         .buttonStyle(.card)
-        .accessibilityLabel(words.spokenName).accessibilityValue(words.spokenTime(at: now)).accessibilityHint("Zeigt den Satz auf der Seite").accessibilityAddTraits(.updatesFrequently)
+        .accessibilityLabel(words.spokenName).accessibilityValue(words.spokenTime(at: now) + (pulse.map { ", Puls \($0)" } ?? "")).accessibilityHint("Zeigt den Satz auf der Seite").accessibilityAddTraits(.updatesFrequently)
         .accessibilityIdentifier("trainingsleiste")
     }
 
@@ -178,7 +178,7 @@ struct KraftHinweis: View {
     var body: some View {
         Text.ganz(text).font(.footnote.weight(.semibold)).foregroundStyle(Theme.text).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, Theme.Space.l).padding(.vertical, Theme.Space.s)
-            .glassEffect(.regular.tint(Theme.raised), in: .rect(cornerRadius: 20))
+            .glassSurface(.regular.tint(Theme.raised), in: .rect(cornerRadius: 20), solid: Theme.raised)
     }
 }
 

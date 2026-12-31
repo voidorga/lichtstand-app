@@ -13,9 +13,7 @@ struct WatchRootView: View {
             .onOpenURL { model.open($0) }
             .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in model.refreshDay() }
             .onChange(of: scenePhase) { _, phase in
-                if phase == .active { model.refreshDay(); wake.activate() }
-                // Wer die Uhr nach dem Training weglegt, soll das Protokoll trotzdem am iPhone finden.
-                if phase == .background, case .summary = runner.phase { runner.releaseStrength(effort: nil) }
+                if phase == .active { model.refreshDay(); wake.activate(); Task { await runner.deleteWaiting() } }
             }
             .alert("Hinweis", isPresented: noticeShown, actions: { Button("Verstanden") { clearNotice() } }, message: { Text(notice ?? "") })
     }
@@ -30,7 +28,12 @@ struct WatchRootView: View {
         switch runner.phase {
         case .idle: MainPages()
         case .starting: WaitView(text: "Training wird vorbereitet")
-        case .active: ActiveTrainingView()
+        case .active:
+            #if DEBUG
+            if Pruefansicht.isDimmed { ActiveTrainingView().environment(\.isLuminanceReduced, true) } else { ActiveTrainingView() }
+            #else
+            ActiveTrainingView()
+            #endif
         case .saving: WaitView(text: "Training wird gesichert")
         case .unsaved(let reason): UnsavedView(reason: reason)
         case .summary(let summary): SummaryView(summary: summary)
@@ -76,7 +79,7 @@ private struct MainPages: View {
             WeckerPage()
                 .containerBackground(for: .tabView) { NightGlow(color: Theme.sleep) }.tag(WatchModel.Page.wecker)
             TrainingPage()
-                .containerBackground(for: .tabView) { NightGlow(color: Theme.accent) }.tag(WatchModel.Page.training)
+                .containerBackground(for: .tabView) { NightGlow(color: Theme.strength) }.tag(WatchModel.Page.training)
             WasserPage()
                 .containerBackground(for: .tabView) { NightGlow(color: Theme.water) }.tag(WatchModel.Page.wasser)
         }

@@ -52,20 +52,20 @@ struct TrainingPlus: View {
 
 /// Abschnitt mit Überschrift und Karten in den festen Abständen des Entwurfs.
 struct TrainingAbschnitt<Trailing: View, Content: View>: View {
-    let title: String, trailing: Trailing, content: Content
-    init(_ title: String, @ViewBuilder trailing: () -> Trailing, @ViewBuilder content: () -> Content) {
-        self.title = title; self.trailing = trailing(); self.content = content()
+    let title: String, detail: String?, trailing: Trailing, content: Content
+    init(_ title: String, detail: String? = nil, @ViewBuilder trailing: () -> Trailing, @ViewBuilder content: () -> Content) {
+        self.title = title; self.detail = detail; self.trailing = trailing(); self.content = content()
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 11) {
-            SectionHeader(title) { trailing }
+            SectionHeader(title, detail: detail) { trailing }
             VStack(alignment: .leading, spacing: 10) { content }
         }
     }
 }
 
 extension TrainingAbschnitt where Trailing == EmptyView {
-    init(_ title: String, @ViewBuilder content: () -> Content) { self.title = title; trailing = EmptyView(); self.content = content() }
+    init(_ title: String, @ViewBuilder content: () -> Content) { self.title = title; detail = nil; trailing = EmptyView(); self.content = content() }
 }
 
 /// Seite mit Abschnitten: 26 Punkt zwischen den Abschnitten, 8 davon bringt die Überschrift mit.
@@ -79,6 +79,29 @@ struct TrainingSeite<Content: View>: View {
                 .padding(.horizontal, Theme.Space.l).padding(.top, Theme.Space.s).padding(.bottom, Theme.Space.xxl)
         }
         .unterLeisteAusblenden().reportsRolling(roll)
+    }
+}
+
+/// Titel in der Kopfleiste, auf Wunsch mit einer Unterzeile, sobald der große Titel hinausgerollt ist.
+struct TitelNachDemRollen: ViewModifier {
+    let title: String
+    var detail: String?
+    /// So weit muss die Seite dafür rollen.
+    var distance: CGFloat = 66
+    @State private var isShown = false
+
+    func body(content: Content) -> some View {
+        content
+            .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > distance } action: { _, new in isShown = new }
+            .toolbar {
+                ToolbarItem(placement: .principal) {
+                    VStack(spacing: 0) {
+                        Text(title).lineLimit(1).font(.headline).foregroundStyle(Theme.text)
+                        if let detail { Text(detail).lineLimit(1).font(.footnote).foregroundStyle(Theme.textSoft) }
+                    }
+                    .opacity(isShown ? 1 : 0).animation(.easeInOut(duration: 0.2), value: isShown).accessibilityHidden(true)
+                }
+            }
     }
 }
 
@@ -156,48 +179,12 @@ struct TrainingKacheln<Content: View>: View {
     @ViewBuilder let content: () -> Content
     @Environment(\.dynamicTypeSize) private var typeSize
     var body: some View {
-        let column = GridItem(.flexible(), spacing: 10, alignment: .top)
-        LazyVGrid(columns: typeSize.isAccessibilitySize ? [column] : [column, column], spacing: 10) { content() }
+        let column = GridItem(.flexible(), spacing: 11, alignment: .top)
+        LazyVGrid(columns: typeSize.isAccessibilitySize ? [column] : [column, column], spacing: 11) { content() }
     }
 }
 
 // MARK: Eingaben
-
-/// Anstrengung 1–10 mit Worten. Ohne Auswahl bleibt der Wert offen.
-struct TrainingAnstrengung: View {
-    @Binding var value: Double?
-    private var selected: Int? { value.map { TrainingEffort.index($0) + 1 } }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.m) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text.ganz(value.map { TrainingEffort.word($0) } ?? "Noch nicht eingeschätzt").font(.headline).foregroundStyle(value == nil ? Theme.textSoft : Theme.text)
-                Text.ganz(value.map { TrainingEffort.detail($0) } ?? "Wie hart hat es sich insgesamt angefühlt?").font(.subheadline).foregroundStyle(Theme.textSoft)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .accessibilityHidden(true)
-            row(1...5)
-            row(6...10)
-        }
-    }
-
-    private func row(_ range: ClosedRange<Int>) -> some View {
-        HStack(spacing: Theme.Space.s) { ForEach(Array(range), id: \.self) { step in button(step) } }
-    }
-
-    private func button(_ step: Int) -> some View {
-        let isOn = selected == step
-        return Button { value = Double(step) } label: {
-            Text.ganz("\(step)").font(.figure(19)).foregroundStyle(isOn ? Theme.onAccent : Theme.text)
-                .frame(maxWidth: .infinity, minHeight: 46)
-                .background(isOn ? Ramp.load.color(at: Double(step - 1) / 9) : Theme.cardStrong, in: .capsule)
-        }
-        .buttonStyle(.tap(.select))
-        .accessibilityLabel("Anstrengung \(step) von 10, \(TrainingEffort.words[step - 1])")
-        .accessibilityHint(TrainingEffort.details[step - 1])
-        .accessibilityAddTraits(isOn ? .isSelected : [])
-    }
-}
 
 /// Knopf zum An- und Abwählen in einem Raster, z. B. Dauer, Scheiben, Muskeln.
 struct TrainingWahl: View {
@@ -363,7 +350,7 @@ struct TrainingReihenfolge: View {
 }
 
 /// Zeile einer Liste ohne deren Grund, Linien und Ränder.
-private struct FreieZeile: ViewModifier {
+struct FreieZeile: ViewModifier {
     let bottom: CGFloat
     func body(content: Content) -> some View {
         content.listRowBackground(Color.clear).listRowSeparator(.hidden).listRowInsets(EdgeInsets(top: 0, leading: Theme.Space.l, bottom: bottom, trailing: Theme.Space.l))

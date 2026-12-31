@@ -20,6 +20,7 @@ public struct UserCollections: Sendable {
     public var efforts: [UUID: Double] = [:]      // Anstrengung zu Trainings aus Apple Health
     public var pulsePeaks: [PulsePeak] = []       // höchster gehaltener Puls je Training
     public var localValues: [LocalValue] = []     // noch nicht in Apple Health, weil der Zugriff fehlt
+    public var standardDrinks = StandardDrinks()  // eigene Größen zum schnellen Eintragen
     public var wakeAlarm = WakeAlarm()
     public var labResults: [LabResult] = []       // Laborwerte mit Datum und Bereich aus dem Befund
     public var labMarkers: [LabMarker] = []       // nur selbst angelegte Werte
@@ -259,6 +260,12 @@ public struct AppSettings: Codable, Sendable, Equatable {
     /// „Nicht jetzt“ auf die Frage nach dem Namen. Die Übersicht fragt dann nicht mehr.
     public var skipsNameQuestion = false
     public var strength = StrengthSettings()
+    /// „Fitness bearbeiten“: Reihenfolge und Auswahl der Bereiche.
+    public var fitness = FitnessHome()
+    /// Appearance: Kulisse der Übersicht, Glasflächen und ob ihr Licht der Neigung folgt, siehe `GlassLook`.
+    public var scenery: Scenery = .weather
+    public var usesGlass = true
+    public var lightFollowsTilt = true
 
     public enum CoachProvider: String, Codable, Sendable, CaseIterable { case rules, onDevice, claude }
 
@@ -284,6 +291,10 @@ public struct AppSettings: Codable, Sendable, Equatable {
         hasNewJournal = try c.decodeIfPresent(Bool.self, forKey: .hasNewJournal) ?? false
         skipsNameQuestion = try c.decodeIfPresent(Bool.self, forKey: .skipsNameQuestion) ?? d.skipsNameQuestion
         strength = try c.decodeIfPresent(StrengthSettings.self, forKey: .strength) ?? d.strength
+        fitness = (try? c.decodeIfPresent(FitnessHome.self, forKey: .fitness)) ?? d.fitness
+        scenery = (try? c.decodeIfPresent(Scenery.self, forKey: .scenery)) ?? d.scenery
+        usesGlass = try c.decodeIfPresent(Bool.self, forKey: .usesGlass) ?? d.usesGlass
+        lightFollowsTilt = try c.decodeIfPresent(Bool.self, forKey: .lightFollowsTilt) ?? d.lightFollowsTilt
     }
 
     /// Ob die Übersicht nach dem Namen fragt.

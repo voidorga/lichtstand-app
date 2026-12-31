@@ -12,7 +12,10 @@ final class WeatherService {
     static let shared = WeatherService()
 
     /// Was für das Wetter das iPhone verlässt. Steht überall, wo man es einschalten kann.
-    static let privacy = "Dafür schickt Lichtstand deinen auf etwa einen Kilometer gerundeten Standort an Apple, für das Wetter und den Ortsnamen. Gesundheitswerte sind nicht dabei."
+    static let privacy = "Dafür " + sent
+    /// Unter dem Schalter in Appearance, dort stehen noch andere Einstellungen.
+    static let switchPrivacy = "Für „Wetter anzeigen“ " + sent
+    private static let sent = "schickt Lichtstand deinen auf etwa einen Kilometer gerundeten Standort an Apple, für das Wetter und den Ortsnamen. Gesundheitswerte sind nicht dabei."
 
     /// Apple verlangt sein Zeichen und den Verweis auf die Rechtsseite überall, wo Wetter steht, siehe `WetterQuelle`.
     static let mark = "\u{F8FF} Weather"

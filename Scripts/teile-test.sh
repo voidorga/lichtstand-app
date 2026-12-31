@@ -123,6 +123,14 @@ gelaufen "ganze Klasse, hier nichts zu prüfen" gut "$U/LaborTests"
 gelaufen "ohne Auswahl" gut ""
 grep -qE '^"\$\(dirname "\$0"\)/gelaufen\.sh" uitests\.log \$\{3:-\} \|\| result=1$' Scripts/uitests.sh || { echo "Scripts/uitests.sh prüft nicht mehr, ob jeder genannte Test lief"; fail=1; }
 
+# Jedes iPhone startet über start_phone, sonst liegt beim ersten Tippen die Einführung von iOS über der Tastatur.
+[ "$(grep -c 'simctl boot ' Scripts/uitests.sh)" = 1 ] && [ "$(grep -cE '^ +start_phone$' Scripts/uitests.sh)" = 2 ] && grep -A6 '^start_phone() {$' Scripts/uitests.sh | grep -q 'defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true$' || { echo "Scripts/uitests.sh startet ein iPhone an start_phone vorbei oder lässt die Einführung der Tastatur an"; fail=1; }
+# Kommt der Schlüssel nicht zurück, ist der Lauf rot. Die Funktion läuft dafür hier mit einem nachgestellten xcrun.
+einfuehrung() { ( phone=probe; result=0; gelesen=$1; xcrun() { case "$*" in *"defaults read"*) [ -n "$gelesen" ] && echo "$gelesen" || return 1 ;; esac; }
+  eval "$(sed -n '/^start_phone() {$/,/^}$/p' Scripts/uitests.sh)"; start_phone >/dev/null; echo "$result" ); }
+[ "$(einfuehrung 1)" = 0 ] && [ "$(einfuehrung 0)" = 1 ] && [ "$(einfuehrung "")" = 1 ] || { echo "Scripts/uitests.sh: Eine Einführung der Tastatur, die sich nicht abschalten ließ, macht den Lauf nicht rot"; fail=1; }
+grep -nE '^(start_phone\(\)|result=0)' Scripts/uitests.sh | cut -d: -f1 | sort -nc 2>/dev/null && [ "$(grep -cE '(^|[;{ ])result=0' Scripts/uitests.sh)" = 1 ] || { echo "Scripts/uitests.sh setzt das Ergebnis nach dem Start eines iPhones wieder auf grün"; fail=1; }
+
 # WatchBilder hat keinen Bedientest: Der Schritt dafür läuft nur mit Auswahl, der für die Bilder immer.
 grep -A2 'name: Oberfläche bedienen' .github/workflows/ci.yml | grep -qF "matrix.auswahl != ''" && grep -A2 'name: Watch-Bilder$' .github/workflows/ci.yml | grep -qF "(matrix.teil == 'WatchBilder' ||" || { echo "ci.yml: WatchBilder macht keine Bilder oder startet Bedientests"; fail=1; }
 

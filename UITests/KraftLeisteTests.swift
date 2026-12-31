@@ -40,7 +40,7 @@ final class KraftLeisteTests: XCTestCase {
 
     /// Ohne Übung und mit lauter erledigten Sätzen gibt es nichts zu starten, dann fehlt der Knopf.
     func testLeerUndAllesErledigt() {
-        let user = begin("Freies Training")
+        let user = begin(nil)
         shrink(user)
         see(user, "Freies Training. Dauer", step: nil, "kraftleiste-leer")
         open(user)
@@ -144,7 +144,12 @@ final class KraftLeisteTests: XCTestCase {
         let user = begin()
         user.tap("Aufwärmsatz 1 starten"); user.expect("Aufwärmsatz 1 läuft")
         shrink(user)
-        user.tap("Freies Training"); grown(user)
+        // Von der Seite der Routine aus und über das Menü hinter dem Plus.
+        user.tap(user.app.buttons["Starten"].firstMatch); grown(user)
+        user.expect("Aufwärmsatz 1 läuft"); shrink(user)
+        user.open(tab: "Eintragen"); user.settle(); user.photograph("kraftleiste-plus-laeuft", in: self)
+        XCTAssertFalse(user.app.buttons["Krafttraining leer starten"].exists, "Neben dem laufenden Training lässt sich ein zweites starten")
+        user.tap("Ganzkörper A läuft, öffnen"); grown(user)
         user.expect("Aufwärmsatz 1 läuft")
         XCTAssertFalse(user.element("Womit fängst du an?").exists, "Ein zweites Training hat begonnen")
         user.settle(); user.photograph("kraftleiste-zweiter-start", in: self)
@@ -216,7 +221,7 @@ final class KraftLeisteTests: XCTestCase {
         beginOwn()
         let user = Bediener("training", options: Self.own + ["-alter-demo-modus"])
         says(user, "Freies Training. Dauer", timeout: 40)
-        XCTAssertFalse(user.element("Ganzkörper A starten").exists, "Nach dem Update stehen erfundene Routinen da")
+        XCTAssertFalse(user.element("Ganzkörper A").exists, "Nach dem Update stehen erfundene Routinen da")
         user.settle(); user.photograph("kraftleiste-eigene-daten", in: self)
         open(user); user.expect("Womit fängst du an?")
         user.tap("Fertig")
@@ -243,16 +248,16 @@ final class KraftLeisteTests: XCTestCase {
 
     // MARK: Hilfen
 
-    private func begin(_ start: String = "Ganzkörper A starten", options: [String] = []) -> Bediener {
+    private func begin(_ routine: String? = "Ganzkörper A", options: [String] = []) -> Bediener {
         let user = Bediener("training", options: ["-meldung-steht", "-umbruch"] + options)
-        user.tap(start)
+        user.startTraining(routine)
         user.expect("Training ändern"); user.settle()
         return user
     }
     /// Ein freies Training in leeren eigenen Daten, schon verkleinert.
     @discardableResult private func beginOwn() -> Bediener {
         let user = Bediener("training", options: ["-frisch"] + Self.own)
-        user.tap("Freies Training"); user.expect("Womit fängst du an?"); user.settle()
+        user.startTraining(nil); user.expect("Womit fängst du an?"); user.settle()
         shrink(user); user.open(tab: "Übersicht"); user.settle()
         return user
     }

@@ -50,15 +50,16 @@ private extension Path {
 /// Vorn und hinten nebeneinander. `name`: was zu sehen ist, für VoiceOver. `spoken`: der Wert einer Gruppe.
 struct AuswertungKoerper: View {
     let name: String
+    var size = CGSize(width: 114, height: 248), spacing: CGFloat = 34
     var color: (MuscleGroup) -> Color? = { _ in nil }
     var spoken: (MuscleGroup) -> String? = { _ in nil }
 
     var body: some View {
-        HStack(spacing: 34) { figure(.front, "von vorn"); figure(.back, "von hinten") }.frame(maxWidth: .infinity)
+        HStack(spacing: spacing) { figure(.front, "von vorn"); figure(.back, "von hinten") }.frame(maxWidth: .infinity)
     }
 
     private func figure(_ side: BodyShape.Side, _ place: String) -> some View {
-        KoerperZeichnung(side: side, window: nil, color: color).frame(maxWidth: 114).frame(height: 248)
+        KoerperZeichnung(side: side, window: nil, color: color).frame(maxWidth: size.width).frame(height: size.height)
             .accessibilityElement(children: .ignore).accessibilityLabel("\(name) \(place)").accessibilityValue(values(side)).accessibilityAddTraits(.isImage)
     }
 

@@ -2,12 +2,15 @@ import LichtstandKit
 import LichtstandUI
 import SwiftUI
 
-/// Womit das Krafttraining läuft. Vom iPhone aus lässt sich die Uhr noch nicht starten, deshalb gibt es nur dieses eine.
+/// Womit das Krafttraining läuft. Die Uhr steht nur zur Wahl, wenn eine gekoppelt ist und Lichtstand darauf installiert ist.
 enum KraftGeraet: CaseIterable {
-    case phone
-    var title: String { switch self { case .phone: "Nur iPhone" } }
-    var detail: String { switch self { case .phone: "Ohne Puls" } }
-    var symbol: String { switch self { case .phone: "iphone" } }
+    case both, phone, watch
+    var title: String { switch self { case .both: "iPhone und Apple Watch"; case .phone: "Nur iPhone"; case .watch: "Nur Apple Watch" } }
+    var detail: String { switch self { case .both: "Mit Puls"; case .phone: "Ohne Puls, sonst alles gleich"; case .watch: "iPhone bleibt in der Tasche" } }
+    var symbol: String { switch self { case .both, .phone: "iphone"; case .watch: "applewatch" } }
+
+    @MainActor static var available: [KraftGeraet] { PhoneLink.shared.watch == .ok ? [.both, .phone, .watch] : [.phone] }
+    @MainActor static var standard: KraftGeraet { available[0] }
 }
 
 /// Eine Einheit des Plans, bevor sie beginnt: was dran ist, an welchem Tag und womit.
@@ -16,7 +19,8 @@ struct VorDemStart: View {
     @Environment(TrainingAblauf.self) private var flow: TrainingAblauf?
     @Environment(\.dismiss) private var dismiss
     let planID: UUID, unitID: UUID
-    @State private var device = KraftGeraet.phone
+    /// Leer, solange niemand gewählt hat.
+    @State private var device: KraftGeraet?
     @State private var sheet: Blatt?
 
     private enum Blatt: String, Identifiable { case day, routine, edit, settings; var id: String { rawValue } }
@@ -44,7 +48,10 @@ struct VorDemStart: View {
         .untenFest(ground: Theme.Plan.unitGround) { bar(plan, item) }
         .planGrund(Theme.Plan.unit, to: Theme.Plan.unitGround, reach: 0.26)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { if item.state != .done { ToolbarItem(placement: .topBarTrailing) { menu(plan, item, routine, canMove: days != nil) } } }
+        .toolbar {
+            // Hat ein Training die Einheit erledigt, gibt es hier nichts zu ändern: Der Haken geht mit dem Training.
+            if item.state != .done || unit.isDone { ToolbarItem(placement: .topBarTrailing) { menu(plan, item, routine, canMove: days != nil) } }
+        }
         .sheet(item: $sheet) { sheet in
             switch sheet {
             case .day: if let days { PlanTagBlatt(plan: plan, unit: unit, day: item.day, range: days) }
@@ -114,7 +121,7 @@ struct VorDemStart: View {
                     TrainingHauptknopf("Doch machen") { model.changeUnit(unit.id, in: plan) { $0.isSkipped = nil } }.disabled(model.isWaiting(plan))
                 } else if unit.kind.isStrength {
                     GeraetWahl(device: $device)
-                    TrainingHauptknopf("Starten", symbol: "play.fill") { flow.start(unit, plan: plan, day: item.day, model: model) }
+                    TrainingHauptknopf("Starten", symbol: "play.fill") { flow.start(unit, plan: plan, day: item.day, device: device, model: model) }
                 } else {
                     TrainingHauptknopf("Eintragen", symbol: "plus") { flow.start(unit, plan: plan, day: item.day, model: model) }
                 }
@@ -128,18 +135,25 @@ struct VorDemStart: View {
     private func menu(_ plan: TrainingPlan, _ item: PlanProgress.Unit, _ routine: Routine?, canMove: Bool) -> some View {
         let unit = item.unit, isLocked = model.isWaiting(plan)
         return Menu("Mehr", systemImage: "ellipsis") {
-            Section {
-                if canMove { Button("Tag verschieben", systemImage: "calendar") { Haptic.tap.play(); sheet = .day }.disabled(isLocked) }
-                if unit.kind.isStrength {
-                    if routine != nil { Button("Routine bearbeiten", systemImage: "pencil") { Haptic.tap.play(); sheet = .edit } }
-                    if !model.data.routines.isEmpty { Button("Andere Routine nehmen", systemImage: "arrow.left.arrow.right") { Haptic.tap.play(); sheet = .routine }.disabled(isLocked) }
-                    Button("Einstellungen", systemImage: "gearshape") { Haptic.tap.play(); sheet = .settings }
-                }
-            }
-            if item.day >= model.day {
+            if item.state == .done {
+                Button("Haken entfernen", systemImage: "arrow.uturn.backward") { Haptic.tap.play(); model.setUnit(unit.id, in: plan.id, done: false) }.disabled(isLocked)
+            } else {
                 Section {
-                    if item.state == .skipped { Button("Doch machen", systemImage: "arrow.uturn.backward") { Haptic.tap.play(); model.changeUnit(unit.id, in: plan) { $0.isSkipped = nil } }.disabled(isLocked) } else {
-                        Button(item.day == model.day ? "Heute auslassen" : "Auslassen", systemImage: "forward.end") { Haptic.tap.play(); model.changeUnit(unit.id, in: plan) { $0.isSkipped = true }; dismiss() }.disabled(isLocked)
+                    if canMove { Button("Tag verschieben", systemImage: "calendar") { Haptic.tap.play(); sheet = .day }.disabled(isLocked) }
+                    if unit.kind.isStrength {
+                        if routine != nil { Button("Routine bearbeiten", systemImage: "pencil") { Haptic.tap.play(); sheet = .edit } }
+                        if !model.data.routines.isEmpty { Button("Andere Routine nehmen", systemImage: "arrow.left.arrow.right") { Haptic.tap.play(); sheet = .routine }.disabled(isLocked) }
+                        Button("Einstellungen", systemImage: "gearshape") { Haptic.tap.play(); sheet = .settings }
+                    }
+                }
+                if item.canCheckOff(on: model.day) {
+                    Button("Als erledigt abhaken", systemImage: "checkmark") { Haptic.tap.play(); model.setUnit(unit.id, in: plan.id, done: true) }.disabled(isLocked)
+                }
+                if item.day >= model.day {
+                    Section {
+                        if item.state == .skipped { Button("Doch machen", systemImage: "arrow.uturn.backward") { Haptic.tap.play(); model.changeUnit(unit.id, in: plan) { $0.isSkipped = nil } }.disabled(isLocked) } else {
+                            Button(item.day == model.day ? "Heute auslassen" : "Auslassen", systemImage: "forward.end") { Haptic.tap.play(); model.changeUnit(unit.id, in: plan) { $0.isSkipped = true }; dismiss() }.disabled(isLocked)
+                        }
                     }
                 }
             }
@@ -153,7 +167,8 @@ struct RoutineVorDemStart: View {
     @Environment(TrainingAblauf.self) private var flow: TrainingAblauf?
     @Environment(\.dismiss) private var dismiss
     let routineID: UUID
-    @State private var device = KraftGeraet.phone
+    /// Leer, solange niemand gewählt hat.
+    @State private var device: KraftGeraet?
     @State private var sheet: Blatt?
     /// Bis das Blatt ganz weg ist.
     @State private var isCovered = false
@@ -192,7 +207,7 @@ struct RoutineVorDemStart: View {
         .untenFest(ground: Theme.Plan.unitGround) {
             VStack(spacing: 9) {
                 GeraetWahl(device: $device)
-                TrainingHauptknopf("Starten", symbol: "play.fill") { flow?.start(TrainingStart(title: routine.name, routineID: routine.id), model: model) }
+                TrainingHauptknopf("Starten", symbol: "play.fill") { flow?.start(TrainingStart(title: routine.name, routineID: routine.id), device: device, model: model) }
             }
             .padding(.horizontal, Theme.Space.l).padding(.vertical, Theme.Space.s)
         }
@@ -243,26 +258,58 @@ private struct RoutineVorschau: View {
     }
 }
 
-/// Womit trainiert wird.
+/// Womit trainiert wird: ein kleines Menü über der Zeile. Darunter steht, ob die Uhr da ist.
 private struct GeraetWahl: View {
-    @Binding var device: KraftGeraet
+    @Binding var device: KraftGeraet?
+
+    private var chosen: KraftGeraet { device.flatMap { KraftGeraet.available.contains($0) ? $0 : nil } ?? .standard }
+    private var status: (text: String, color: Color)? {
+        switch PhoneLink.shared.watch {
+        case .ok: ("Apple Watch ist verbunden", Theme.good)
+        case .appMissing: ("Lichtstand fehlt auf der Apple Watch", Theme.attention)
+        case .none: nil
+        }
+    }
 
     var body: some View {
         Menu {
             // Ein `Picker` ließe den zweiten Text weg. Im Menü macht iOS daraus nur bei `Button` und `Toggle` einen Untertitel.
-            ForEach(KraftGeraet.allCases, id: \.self) { item in
-                Toggle(isOn: Binding(get: { device == item }, set: { _ in device = item })) { Text(item.title); Text(item.detail); Image(systemName: item.symbol) }
+            Section {
+                ForEach(KraftGeraet.available, id: \.self) { item in
+                    Toggle(isOn: Binding(get: { chosen == item }, set: { _ in device = item })) { Text(item.title); Text(item.detail); image(of: item) }
+                }
+            }
+            if let status {
+                Section {
+                    // Im Menü färbt iOS nur ein fertiges Bild nicht um.
+                    Label { Text(status.text) } icon: { Image(uiImage: Self.dot(status.color)) }
+                }
             }
         } label: {
             HStack(spacing: 6) {
                 Text.ganz("Gerät").foregroundStyle(Theme.Fitness.bright).frame(maxWidth: .infinity, alignment: .leading)
-                Text.ganz(device.title).fontWeight(.semibold).foregroundStyle(Theme.text)
+                Text.ganz(chosen.title).fontWeight(.semibold).foregroundStyle(Theme.text).multilineTextAlignment(.trailing)
                 FitnessPfeil()
             }
             .font(.subheadline).padding(.horizontal, 18).tapArea(maxWidth: .infinity).frame(minHeight: 50)
             .background(Theme.Plan.device, in: .capsule).overlay { Capsule().strokeBorder(Theme.Fitness.buttonRim, lineWidth: 1) }.contentShape(.capsule)
         }
-        .buttonStyle(.tap).accessibilityLabel("Gerät").accessibilityValue(device.title)
+        .menuOrder(.fixed).buttonStyle(.tap).accessibilityLabel("Gerät").accessibilityValue(chosen.title)
+    }
+
+    /// iPhone und Uhr nebeneinander gibt es nicht als ein Zeichen von iOS.
+    private func image(of item: KraftGeraet) -> Image {
+        guard item == .both, let phone = UIImage(systemName: "iphone"), let watch = UIImage(systemName: "applewatch") else { return Image(systemName: item.symbol) }
+        let size = CGSize(width: phone.size.width + watch.size.width + 1, height: max(phone.size.height, watch.size.height))
+        let pair = UIGraphicsImageRenderer(size: size).image { _ in
+            phone.draw(at: CGPoint(x: 0, y: (size.height - phone.size.height) / 2))
+            watch.draw(at: CGPoint(x: phone.size.width + 1, y: (size.height - watch.size.height) / 2))
+        }
+        return Image(uiImage: pair.withRenderingMode(.alwaysTemplate))
+    }
+    private static func dot(_ color: Color) -> UIImage {
+        let small = UIImage.SymbolConfiguration(pointSize: 9)
+        return UIImage(systemName: "circle.fill", withConfiguration: small)?.withTintColor(UIColor(color), renderingMode: .alwaysOriginal) ?? UIImage()
     }
 }
 

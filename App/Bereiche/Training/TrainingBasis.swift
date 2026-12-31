@@ -196,14 +196,59 @@ extension AppModel {
         let linked = Set(workouts.compactMap { strengthSession(for: $0)?.id })
         let extra = sessions.filter { !linked.contains($0.id) }.map { session in
             Workout(id: session.id, kind: .strength, start: session.start, end: session.end ?? session.start, title: session.title,
-                    effort: session.effort, strengthSessionID: session.id)
+                    effort: session.effort, strengthSessionID: session.id, isFromThisPhone: session.watchEntry != nil ? false : nil)
         }
-        return (workouts + extra).sorted { $0.start < $1.start }
+        return (workouts.map(named) + extra).sorted { $0.start < $1.start }
+    }
+
+    /// Die Uhr trägt keinen Namen ein. Zu ihrem Eintrag gehört der des Krafttrainings.
+    private func named(_ workout: Workout) -> Workout {
+        guard workout.title == nil, let id = workout.strengthSessionID, let session = data.sessions.first(where: { $0.id == id }), !session.title.isEmpty else { return workout }
+        var copy = workout
+        copy.title = session.title
+        return copy
+    }
+
+    /// Ein anderes Training in dieser Zeit, auch eins vom Vorabend über Mitternacht. `except`: das Training, um das es geht.
+    func overlap(_ span: TrainingSpan, except own: Workout? = nil) -> Workout? {
+        let session = own.flatMap { strengthSession(for: $0)?.id }
+        let others = span.days().flatMap { trainingActivities(on: $0) }.filter { other in
+            other.id != own?.id && (session == nil || strengthSession(for: other)?.id != session)
+        }
+        return span.overlap(with: others)
+    }
+
+    /// Alle gelesenen Trainings bis heute, das neueste zuerst.
+    var trainingHistory: [Workout] {
+        let sessions = Dictionary(grouping: finishedSessions) { DayKey($0.start) }
+        let days = Set(sessions.keys).union(records.values.filter { !$0.workouts.isEmpty }.map(\.day))
+        return days.filter { $0 <= .today }.flatMap { trainingActivities(on: $0, sessions: sessions[$0] ?? []) }.sorted { ($0.start, $0.id.uuidString) > ($1.start, $1.id.uuidString) }
+    }
+
+    /// „52 min · 14 Sätze · 6.099 kg“ oder „36 min · 6,2 km · Puls 148“. Was fehlt, steht nicht da. `isShort`: nur Dauer und Umfang.
+    func trainingLine(_ workout: Workout, isShort: Bool = false) -> [String] {
+        let minutes = activeMinutes(of: workout)
+        // Unter einer Minute stünde sonst „0 min“ da.
+        var parts = [minutes < 1 ? TrainingText.length(minutes * 60) : AuswertungText.duration(minutes)]
+        if workout.kind.isStrength {
+            guard let session = strengthSession(for: workout), session.workingSets > 0 else { return parts }
+            parts.append(TrainingText.count(session.workingSets, "Satz", "Sätze"))
+            if !isShort, session.volumeKg >= 1 { parts.append("\(Format.number(session.volumeKg)) kg") }
+        } else {
+            if let km = workout.trainingKilometers { parts.append("\(AuswertungText.kilometers(km)) km") }
+            if !isShort, let pulse = workout.averageHeartRate { parts.append("Puls \(Format.number(pulse))") }
+        }
+        return parts
     }
 
     /// Aktueller Stand eines Trainings, falls es sich seit dem Öffnen geändert hat.
     func currentWorkout(_ workout: Workout) -> Workout {
-        trainingActivities(on: DayKey(workout.start)).first { $0.id == workout.id } ?? workout
+        if let same = trainingActivities(on: DayKey(workout.start)).first(where: { $0.id == workout.id }) { return same }
+        // Nach dem Bearbeiten liegt es vielleicht an einem anderen Tag oder hat in Apple Health einen neuen Eintrag.
+        if let id = workout.strengthSessionID, let session = data.sessions.first(where: { $0.id == id }) {
+            return trainingActivities(on: DayKey(session.start)).first { strengthSession(for: $0)?.id == id } ?? workout
+        }
+        return data.manualWorkouts.first { $0.id == workout.id } ?? workout
     }
 
     func setTrainingEffort(_ effort: Double, for workout: Workout) {
@@ -257,10 +302,31 @@ extension AppModel {
     /// Der Ruheumsatz ist immer eine Schätzung, `total` also auch.
     func energy(of session: StrengthSession) -> (active: Double, isMeasured: Bool, total: Double?)? {
         let estimate = StrengthEnergy(session, bodyWeightKg: latestWeightKg)
-        // Ein Eintrag mit der Kennung stammt von Lichtstand selbst und enthält nur dieselbe Schätzung.
-        let measured = trainingActivities(on: DayKey(session.start)).first { $0.strengthSessionID != session.id && strengthSession(for: $0)?.id == session.id }?.energyKcal
-        if let measured, measured > 0 { return (active: measured, isMeasured: true, total: estimate.map { measured + $0.total - $0.active }) }
+        let entries = trainingActivities(on: DayKey(session.start)).filter { strengthSession(for: $0)?.id == session.id }
+        if let measured = StrengthEnergy.measured(for: session.id, in: entries) { return (active: measured, isMeasured: true, total: estimate.map { measured + $0.total - $0.active }) }
         return estimate.map { (active: $0.active, isMeasured: false, total: $0.total) }
+    }
+
+    /// Die Zahlen eines Krafttrainings, im Abschluss und auf seiner Seite dieselben. Was fehlt, steht als „–“ da und nie als 0.
+    func values(of session: StrengthSession) -> [KraftWerte.Wert] {
+        let work = session.blocks.flatMap(\.sets).filter(\.kind.countsAsWork), reps = work.filter { !$0.isTimed }.map(\.reps).reduce(0, +)
+        // Unter einer halben Kilokalorie oder Sekunde stünde gerundet eine 0 da.
+        let energy = self.energy(of: session).flatMap { $0.active >= 0.5 ? $0 : nil }, lifting = session.secondsInSets.flatMap { $0 >= 0.5 ? $0 : nil }
+        return [
+            KraftWerte.Wert(name: "Aktive Dauer", text: lifting.map { TrainingText.length($0) }),
+            KraftWerte.Wert(name: "Gesamtdauer", text: TrainingText.length(session.activeSeconds(from: session.start, to: session.end ?? session.start))),
+            KraftWerte.Wert(name: "Wiederholungen", text: reps > 0 ? Format.number(Double(reps)) : nil),
+            KraftWerte.Wert(name: "Gewicht gesamt", text: session.volumeKg > 0 ? "\(Format.number(session.volumeKg)) kg" : nil),
+            KraftWerte.Wert(name: "Aktive Energie", text: energy.map { "\($0.isMeasured ? "" : "ca. ")\(Format.number($0.active)) kcal" }),
+            KraftWerte.Wert(name: "Energie gesamt", text: energy?.total.map { "ca. \(Format.number($0)) kcal" }),
+        ]
+    }
+
+    /// Das Training gehört ab jetzt zu dieser Routine, falls sie wirklich gesichert wurde.
+    func link(_ sessionID: UUID, to routineID: UUID) -> Bool {
+        guard data.routines.contains(where: { $0.id == routineID }) else { return false }
+        update(\.sessions, recompute: false) { list in if let i = list.firstIndex(where: { $0.id == sessionID }) { list[i].routineID = routineID } }
+        return true
     }
 
     // MARK: Plan
@@ -270,6 +336,14 @@ extension AppModel {
     /// Erledigte Einheiten eines Tages im aktiven Plan: abgehakt oder durch ein Training belegt.
     func completedUnits(on day: DayKey) -> Set<UUID> {
         PlanMatching.completedUnits(plannedUnits(on: day), workouts: trainingActivities(on: day))
+    }
+
+    /// Das Krafttraining, das heute im Plan steht und noch offen ist. Die Uhr bietet es zuerst an.
+    var plannedStrengthToday: PlannedStrength? {
+        guard let plan = activePlan else { return nil }
+        let done = completedUnits(on: .today)
+        guard let unit = plannedUnits(on: .today).first(where: { $0.kind.isStrength && !$0.isDone && $0.isSkipped != true && !done.contains($0.id) }) else { return nil }
+        return PlannedStrength(day: .today, planID: plan.id, unitID: unit.id, title: unit.title, routineID: unit.routineID)
     }
 
     /// Hinweise zu Training und Belastung eines Tages, heute mit dem Tageshinweis zuerst.
@@ -286,8 +360,9 @@ extension AppModel {
             let day = today.adding(offset)
             next = plannedUnits(on: day).first { !$0.isDone && $0.isSkipped != true }.map { ($0, day) }
         }
+        let sessions = finishedSessions, results = sessions.filter { DayKey($0.start) == today }.compactMap { TrainingHint.Result($0, earlier: sessions) }
         return TrainingHint.make(on: today, report: report(today), units: plannedUnits(on: today), completed: completedUnits(on: today),
-                                 workouts: trainingActivities(on: today), next: next, phase: output.training?.phase, now: clock)
+                                 workouts: trainingActivities(on: today), results: results, next: next, phase: output.training?.phase, now: clock)
     }
 
     /// Nur der laufende Plan gleicht sich mit Trainings ab. Bei allen anderen zählt, was beim Anhalten festgehalten wurde.
@@ -303,15 +378,18 @@ extension AppModel {
         return tick
     }
 
-    /// `trainedOn`: Tag des Trainings, über das sie erledigt ist. Er muss nicht der geplante sein. Ohne: von Hand abgehakt.
-    func setUnit(_ unitID: UUID, in planID: UUID, done: Bool, trainedOn: DayKey? = nil) {
+    /// Von Hand abgehakt oder den Haken entfernt. Über ein Training geht es mit `tickUnit`.
+    func setUnit(_ unitID: UUID, in planID: UUID, done: Bool) {
         update(\.plans, recompute: false) { plans in
             guard let p = plans.firstIndex(where: { $0.id == planID }) else { return }
-            if done, let trainedOn { plans[p].complete(unitID, on: trainedOn); return }
             for w in plans[p].weeks.indices {
                 for u in plans[p].weeks[w].indices where plans[p].weeks[w][u].id == unitID { plans[p].weeks[w][u].setDone(done) }
             }
         }
+        // Von Hand entfernt: Auch das Training trägt den Haken nicht mehr, sonst nähme sein Löschen später einen neuen mit.
+        let tick = PlanTick(planID: planID, unitID: unitID)
+        if !done, data.sessions.contains(where: { $0.planTick == tick }) { update(\.sessions, recompute: false) { $0.forget(tick) } }
+        if !done, data.manualWorkouts.contains(where: { $0.planTick == tick }) { update(\.manualWorkouts, recompute: false) { $0.forget(tick) } }
     }
 
     /// Sichert einen Plan. Wird er aktiv, pausiert der bisher aktive. Die Regeln dafür stehen im Rechenkern.
@@ -381,6 +459,11 @@ extension Array where Element == ExerciseBlock {
         let other = self[i + 1].supersetGroup
         for j in indices where j == i || j == i + 1 || (other != nil && self[j].supersetGroup == other) { self[j].supersetGroup = group }
         normalizeSupersets()
+    }
+    /// Mit der nächsten Übung. Die letzte verbindet sich mit der davor.
+    mutating func linkWithNeighbour(_ id: UUID) {
+        guard let i = firstIndex(where: { $0.id == id }) else { return }
+        linkWithNext(i + 1 < count ? id : self[Swift.max(i - 1, 0)].id)
     }
     /// Trennt die Kette hinter einer Übung. Was davor und dahinter noch zusammenhängt, bleibt zusammen.
     mutating func separate(after id: UUID) {
@@ -452,7 +535,7 @@ struct SatzFeld: Hashable {
 
 /// Verständliche Worte zu jeder Stufe der Anstrengung.
 enum TrainingEffort {
-    static let words = ["Kaum spürbar", "Sehr leicht", "Leicht", "Zügig", "Mittel", "Fordernd", "Hart", "Sehr hart", "Fast alles", "Alles gegeben"]
+    static let words = EffortWords.all
     static let details = [
         "Wie ein ruhiger Spaziergang.", "Du könntest nebenbei singen.", "Unterhalten geht ohne Mühe.", "Du atmest tiefer, sprichst aber in ganzen Sätzen.",
         "Sprechen geht, du merkst es aber deutlich.", "Nur noch kurze Sätze.", "Nur noch einzelne Wörter, du willst bald eine Pause.",

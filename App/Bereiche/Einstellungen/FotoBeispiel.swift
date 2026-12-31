@@ -7,9 +7,9 @@ import UIKit
 import UniformTypeIdentifiers
 
 /// Nur für Tests im Simulator: selbst gezeichnete Fotos mit Ort und Aufnahmedaten statt der Mediathek.
-/// Start: `-bild-probe berge|see|breit|gedreht|gross|kaputt`, auch mehrere nacheinander (`berge,see`). `-foto-voll`: Beim Sichern fehlt der Platz.
+/// Start: `-bild-probe berge|see|breit|gedreht|gross|kaputt|hell`, auch mehrere nacheinander (`berge,see`). `-foto-voll`: Beim Sichern fehlt der Platz.
 enum FotoBeispiel: String {
-    case berge, see, breit, gedreht, gross, kaputt
+    case berge, see, breit, gedreht, gross, kaputt, hell
 
     /// Steht in den Aufnahmedaten jedes Beispiels und darf in keinem gesicherten Bild vorkommen.
     static let mark = "Kanarienort"
@@ -20,7 +20,25 @@ enum FotoBeispiel: String {
         return args[i + 1].split(separator: ",").compactMap { FotoBeispiel(rawValue: String($0)) }
     }()
     static let isOn = !samples.isEmpty
+    /// Nur fast weiße Fotos, auch an Beispieltrainings: Darauf ist zu messen, ob der Text einen Schatten hat.
+    static let isBright = samples.first == .hell
     static let isFull = Pruefansicht.arguments.contains("-foto-voll")
+    /// `-sichern-haelt`: Das Sichern in die Fotos-App wartet auf `Halt.bild`, seine Frist auf `Halt.frist`.
+    static let holdsSaving = Pruefansicht.arguments.contains("-sichern-haelt")
+    /// `-auswahl-haelt`: Ein ausgewähltes Foto lädt erst mit `Halt.bild` fertig, wie eines, das noch in iCloud liegt.
+    private static let holdsChoice = Pruefansicht.arguments.contains("-auswahl-haelt")
+    /// `-ausloeser-haelt`: Nach dem Auslösen ist das Foto erst mit `Halt.bild` da.
+    private static let holdsShot = Pruefansicht.arguments.contains("-ausloeser-haelt")
+    /// `-fotos-verboten`: Die Person hat Lichtstand verboten, Bilder in ihre Fotos zu legen.
+    static let deniesLibrary = Pruefansicht.arguments.contains("-fotos-verboten")
+    /// Fotos zu Beispieltrainings liegen für sich und bei jedem Start leer, nie zwischen eigenen.
+    static let trainings: PhotoStore = {
+        let store = PhotoStore(folder: URL.temporaryDirectory.appending(path: "beispielfotos", directoryHint: .isDirectory))
+        try? store.erase()
+        return store
+    }()
+    /// Statt des laufenden Bilds der Kamera.
+    @MainActor static var live: some View { Image(uiImage: berge.drawn).resizable().aspectRatio(contentMode: .fill) }
     @MainActor private static var taken = 0
     /// Jede Auswahl bekommt das nächste Foto, das letzte bleibt.
     @MainActor static func next() -> FotoBeispiel? {
@@ -34,6 +52,18 @@ enum FotoBeispiel: String {
         case .gross: CGSize(width: 4800, height: 3600)
         default: CGSize(width: 1600, height: 1200)
         }
+    }
+
+    /// So lädt die Fotoseite ein ausgewähltes Foto.
+    func loaded() async -> Data? {
+        if Self.holdsChoice { await Halt.bild.wait() }
+        return data
+    }
+
+    /// So liefert es die Kamera.
+    func shot() async -> Data? {
+        if Self.holdsShot { await Halt.bild.wait() }
+        return data
     }
 
     /// Wie aus der Mediathek: ein JPEG mit Ort, Kommentar und bei `gedreht` mit gedrehter Lage.
@@ -58,6 +88,7 @@ enum FotoBeispiel: String {
         format.scale = 1; format.opaque = true; format.preferredRange = .standard
         return UIGraphicsImageRenderer(size: size, format: format).image { context in
             let width = size.width, height = size.height
+            if self == .hell { UIColor(Theme.Fitness.notice).setFill(); context.fill(CGRect(origin: .zero, size: size)); return }
             UIColor(self == .see ? Theme.sleep : Theme.water).setFill()
             context.fill(CGRect(origin: .zero, size: size))
             UIColor(Theme.attention).setFill()
@@ -130,6 +161,10 @@ struct FotomappeProbe: View {
             guard let photo = Fotoleser.cut(small, crop, for: .profile) else { return "\(sample.rawValue) nicht geschnitten" }
             guard photo.width == photo.height, photo.width <= PhotoKind.profile.longestSide, UIImage(data: photo.data) != nil else { return "\(sample.rawValue) falsch geschnitten: \(photo.width) × \(photo.height)" }
             guard !hasPlace(photo.data), photo.data.range(of: Data(FotoBeispiel.mark.utf8)) == nil else { return "Ort noch im Bild" }
+            // Ein Trainingsfoto bleibt ganz, sonst gilt dasselbe.
+            guard let whole = Fotoleser.whole(data, for: .training) else { return "\(sample.rawValue) nicht gelesen" }
+            guard max(whole.width, whole.height) <= PhotoKind.training.longestSide, sample != .gedreht || whole.height > whole.width, UIImage(data: whole.data) != nil else { return "\(sample.rawValue) falsch gelesen: \(whole.width) × \(whole.height)" }
+            guard !hasPlace(whole.data), whole.data.range(of: Data(FotoBeispiel.mark.utf8)) == nil else { return "Ort noch im Trainingsfoto" }
         }
         guard FotoBeispiel.kaputt.data.flatMap({ Fotoleser.small($0, for: .profile) }) == nil else { return "Kaputtes angenommen" }
         return backup() ?? "in Ordnung"

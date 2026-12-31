@@ -242,6 +242,8 @@ private struct DemoMaker {
             w.energyKcal = (length * 6.2).rounded(); w.effort = normal(7, 0.6).rounded()
             let s = session(p, start: start, end: end)
             sessions.append(s); w.strengthSessionID = s.id; w.title = s.title
+            // „A“ hat die App eingetragen, „B“ ist ein Eintrag, den sie in Apple Health nicht ändern darf.
+            w.isFromThisPhone = p.key.weekday == 2
         case .hiit:
             w.heartRate = pulseCurve(start: start, minutes: length) { x in
                 let m = x * length

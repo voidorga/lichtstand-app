@@ -50,7 +50,7 @@ struct StartView: View {
             HStack {
                 if let previous = Step(rawValue: step.rawValue - 1) {
                     Button { go(previous) } label: { Image(systemName: "chevron.left").font(.body.weight(.semibold)).frame(width: 44, height: 44).contentShape(.circle) }
-                        .buttonStyle(.tap).glassEffect(.regular.interactive(), in: .circle).accessibilityLabel("Zurück").disabled(isBusy)
+                        .buttonStyle(.tap).glassSurface(.regular.interactive(), in: .circle).accessibilityLabel("Zurück").disabled(isBusy)
                 }
                 Spacer()
             }
@@ -189,7 +189,7 @@ struct StartView: View {
             defer { isLoadingRecords = false }
             // Meist reichen die letzten Wochen. Nur wer lange nicht auf der Waage war, wartet auf den ganzen Verlauf.
             for days in [30, model.data.settings.historyDays] where GoalSuggestion(profile: profile, records: records).weight == nil {
-                records = (try? await model.health.loadRecords(days: days, profile: profile, nightRound: model.health.nightRound)) ?? [:]
+                records = (try? await model.health.loadRecords(days: days, profile: profile, nightRound: model.health.nightRound, hidden: model.hiddenEntries)) ?? [:]
             }
         }
     }

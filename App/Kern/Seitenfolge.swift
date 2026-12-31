@@ -11,8 +11,8 @@ struct Seitenfolge: View {
 
     /// Seiten, die es als eigene Prüfansicht nicht gibt.
     private enum Extra: String {
-        case profil, uebersicht, mitteilungen, datenSichern, health, rechnung, rechnungThema, quellen, kalenderblatt, koerperBlatt
-        case naehrwerte, qualitaet, mengeEssen, trinken, eintragNeu, kraft, kraftLeer, reihenfolge
+        case profil, appearance, mitteilungen, datenSichern, health, rechnung, rechnungThema, quellen, kalenderblatt, koerperBlatt
+        case naehrwerte, qualitaet, mengeEssen, trinken, koffeinSeite, eintragNeu, kraft, kraftLeer, reihenfolge
     }
 
     private static let names: [String] = {
@@ -48,7 +48,7 @@ struct Seitenfolge: View {
     @ViewBuilder private func view(_ extra: Extra) -> some View {
         switch extra {
         case .profil: NavigationStack { ProfilView() }
-        case .uebersicht: NavigationStack { UebersichtEinstellungenView() }
+        case .appearance: NavigationStack { AppearanceView() }
         case .mitteilungen: NavigationStack { MitteilungenView() }
         case .datenSichern: NavigationStack { DatenSichernView() }
         case .health: NavigationStack { HealthEinstellungenView() }
@@ -62,6 +62,7 @@ struct Seitenfolge: View {
         case .qualitaet: if let report = model.report(.today)?.nutrition { ErnaehrungScoreBlatt(report: report, isToday: true) }
         case .mengeEssen: if let food = model.data.meals.last?.food { NavigationStack { EssenMengeView(food: food, day: .today, date: nil) { _ in } } }
         case .trinken: TagebuchTrinkBlatt(drink: .water, day: .today)
+        case .koffeinSeite: KoffeinSeite()
         case .eintragNeu: TagebuchNeuView()
         case .kraft: if let routine = model.data.routines.first { KraftProbe(session: StrengthSession(routineID: routine.id, title: routine.name, blocks: routine.blocks)) }
         case .kraftLeer: KraftProbe(session: StrengthSession(title: "Krafttraining"))

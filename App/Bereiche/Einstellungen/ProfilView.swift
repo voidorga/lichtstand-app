@@ -20,7 +20,7 @@ struct ProfilView: View {
         }
         .unterLeisteAusblenden().lichtForm()
         .navigationTitle("Profil").navigationBarTitleDisplayMode(.inline)
-        .sheet(item: $target) { $0.sheet }
+        .sheet(item: $target) { $0.sheet() }
         .onAppear { if !isLoaded { draft = model.data.profile; isLoaded = true }; updatePulse() }
         .onChange(of: draft.birthDate) { updatePulse() }
         .onChange(of: model.awaitsFirstValues) { updatePulse() }

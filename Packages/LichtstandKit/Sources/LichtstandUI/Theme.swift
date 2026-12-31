@@ -16,6 +16,8 @@ public enum Theme {
     /// Vertiefung: leere Ringe und Balken.
     public static let track = hex(0x222429)
     public static let line = hex(0x41434A)
+    /// Rand einer festen Fläche, die ohne Glas an Stelle einer gläsernen steht.
+    public static let solidEdge = hex(0x50525A)
     // Text
     public static let text = hex(0xF7F7F9)
     public static let textSoft = hex(0xB2B3BB)
@@ -51,6 +53,23 @@ public enum Theme {
     public static let nightTop = hex(0x2A3152), nightPage = hex(0x151929), nightCard = hex(0x23283E), nightLine = hex(0x333A58), nightTrack = hex(0x181C2E)
     // Glaskugel des Begleiters
     public static let orbTop = hex(0x646778), orbBottom = hex(0x26272D)
+
+    /// Krafttraining auf der Uhr, Werte aus demselben Entwurf. Hauptknopf und Kopfzeit nehmen `strength` und `Fitness`.
+    public enum Uhr {
+        // Lichtschein oben: Satz läuft, angehalten. Vor dem Satz `strength`, in der Pause `Fitness.restSign`, gesichert `good`.
+        public static let work = Theme.hex(0xFF8A4C), paused = Theme.hex(0x8B8C94)
+        /// Zeilen unter dem Namen der Übung.
+        public static let soft = Theme.hex(0xC9CAD1)
+        /// „Beenden“ und „Verwerfen“, Schrift darauf `Fitness.finishText`.
+        public static let quit = Theme.hex(0x5A3A35)
+        // Flächen über Schwarz: Feld, sein Rand, offener Satz, leerer Ring, „Übernehmen“.
+        public static let field = Color.white.opacity(0.122), fieldRim = Color.white.opacity(0.08), open = Color.white.opacity(0.18)
+        public static let track = Color.white.opacity(0.14), plain = Color.white.opacity(0.16)
+        // Bernstein als Fläche: gewähltes Feld, heutige Einheit und laufende Übung, Rand, „Pause“.
+        public static let chosen = Theme.strength.opacity(0.15), today = Theme.strength.opacity(0.2), todayRim = Theme.strength.opacity(0.35), hold = Theme.strength.opacity(0.25)
+        // Always-On: Name, Unterzeile, Zeit im Satz, Restzeit der Pause.
+        public static let dimText = Theme.hex(0xB9BAC1), dimSoft = Theme.hex(0x9B9CA4), dimWork = Theme.hex(0xC98F45), dimRest = Theme.hex(0x7F9FCF)
+    }
 
     /// Bereich Fitness, Werte aus dem freigegebenen Entwurf, siehe `docs/ARCHITEKTUR.md`, „Krafttraining“.
     public enum Fitness {
@@ -99,6 +118,14 @@ public enum Theme {
         // Routinen und Übungen. `segment`: Grund eines Umschalters, `tile`: Kachel eines Satzes.
         public static let segment = Theme.hex(0x17181B), tile = Theme.hex(0x43454D)
         public static let link = Theme.hex(0x7DB1FF), curve = Theme.hex(0xEA854B)
+        // Fotos: Grund der Kamera und des großen Fotos, Flächen über dem Bild, der helle Hinweis danach und der Knopf zu den Fotos.
+        public static let camera = Theme.hex(0x0D0E10), cameraGlass = Theme.hex(0x17181B).opacity(0.8), cameraKnob = Color.black.opacity(0.4)
+        public static let notice = Theme.hex(0xF4F4F6), noticeShade = Color.black.opacity(0.4), albumTop = Theme.hex(0x6A6F7E), albumEnd = Theme.hex(0x33363E)
+        // Startseite, Kalender und Verlauf: Kapsel eines Tages, Text unter einer großen Zahl, Fläche des Kalenders, „Heute“ und ein Muskel mit weniger Sätzen.
+        public static let day = Theme.hex(0x3B3C43), caption = Theme.hex(0xD5D6DC), calendar = Theme.hex(0x2E3038), toToday = Theme.hex(0xB3D0FF), lessSets = Theme.hex(0xC98D3F)
+        // Teilen: Karo hinter einem Bild ohne Foto, der Platz daneben, Punkte darunter, Rand eines ausgeschalteten Werts und der Schatten.
+        public static let checkLight = Theme.hex(0x3B3D45), checkDark = Theme.hex(0x30323A), pane = Color.white.opacity(0.06), dot = Color.white.opacity(0.32)
+        public static let offRim = Color.white.opacity(0.2), pictureShade = Color.black.opacity(0.35), textShade = Color.black.opacity(0.45)
         /// Muskelkarte: Umriss, Muskel in Ruhe, Hauptmuskel und was mithilft.
         public static let body = Theme.hex(0x3C3E47), muscle = Theme.hex(0x5B5E69), mainMuscle = Theme.hex(0xF1A842), helper = Theme.hex(0xA87C42)
     }

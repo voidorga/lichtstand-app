@@ -3,7 +3,7 @@ import LichtstandUI
 import SwiftUI
 
 private enum ErnaehrungBlatt: Identifiable {
-    case add(DayKey), scan(DayKey), describe(DayKey), edit(MealEntry), goals, values(NutritionReport), score(NutritionReport), part(FoodScorePart)
+    case add(DayKey), scan(DayKey), describe(DayKey), edit(MealEntry), goals, goal(ProfilZiel), values(NutritionReport), score(NutritionReport), part(FoodScorePart)
 
     var id: String {
         switch self {
@@ -12,6 +12,7 @@ private enum ErnaehrungBlatt: Identifiable {
         case .describe(let day): "describe-\(day)"
         case .edit(let meal): meal.id.uuidString
         case .goals: "goals"
+        case .goal(let target): "goal-\(target.id)"
         case .values: "values"
         case .score: "score"
         case .part(let part): "part-\(part.id)"
@@ -23,6 +24,8 @@ private enum ErnaehrungBlatt: Identifiable {
 struct ErnaehrungView: View {
     @Environment(AppModel.self) private var model
     @State private var sheet: ErnaehrungBlatt?
+    /// In „Ziele anpassen“ gewählt. Die Seite öffnet sich, sobald die Auswahl zu ist.
+    @State private var nextGoal: ProfilZiel?
     @State private var hint: TagebuchHinweis?
 
     private var day: DayKey { model.selectedDay }
@@ -45,7 +48,7 @@ struct ErnaehrungView: View {
                 Button("Ziele anpassen", systemImage: "target") { Haptic.tap.play(); sheet = .goals }
             }
         }
-        .sheet(item: $sheet) { item in destination(item) }
+        .sheet(item: $sheet, onDismiss: { if let target = nextGoal { nextGoal = nil; sheet = .goal(target) } }, content: { item in destination(item) })
         .tagebuchHinweis($hint)
     }
 
@@ -57,7 +60,8 @@ struct ErnaehrungView: View {
             EssenSchaetzungView(day: day) { count in hint = TagebuchHinweis(text: count == 1 ? "1 Zutat eingetragen" : "\(count) Zutaten eingetragen", score: model.scoreChange(on: day)) }
         case .edit(let meal):
             ErnaehrungMengeAendern(meal: meal, entry: report?.entries[meal.id]) { text in hint = TagebuchHinweis(text: text, score: model.scoreChange(on: DayKey(meal.date))) }
-        case .goals: ErnaehrungZieleSheet { hint = TagebuchHinweis(text: "Ziele gesichert") }
+        case .goals: ZielAuswahl { nextGoal = $0; sheet = nil }
+        case .goal(let target): target.sheet { hint = TagebuchHinweis(text: "Gesichert") }
         case .values(let report): ErnaehrungWerteBlatt(report: report)
         case .score(let report): ErnaehrungScoreBlatt(report: report, isToday: day == model.day)
         case .part(let part): ErnaehrungBestandteilBlatt(part: part, meals: model.meals(on: day), entries: report?.entries ?? [:])
@@ -78,7 +82,7 @@ struct ErnaehrungView: View {
 
     /// Essen liegt in Lichtstand selbst und bleibt auch nach einem Ladefehler benutzbar.
     @ViewBuilder private var dayContent: some View {
-        ErnaehrungScore(day: day, report: report, isCovered: sheet != nil) { sheet = .score($0) }
+        ErnaehrungScore(day: day, report: report, isCovered: sheet != nil || nextGoal != nil) { sheet = .score($0) }
         ways
         if let report { ErnaehrungUebersicht(report: report) }
         VStack(alignment: .leading, spacing: 10) {

@@ -39,8 +39,8 @@ extension HealthGateway {
     /// So viele ältere Trainings werden trotzdem ganz gelesen.
     static let olderPeaks = 8
 
-    /// Alle Messwerte der letzten `days` Tage. Tage ohne jede Messung fehlen im Ergebnis.
-    public func loadRecords(days: Int, profile: UserProfile, nightRound: Int) async throws -> [DayKey: DayRecord] {
+    /// Alle Messwerte der letzten `days` Tage. Tage ohne jede Messung fehlen im Ergebnis. `hidden`: Einträge, die nicht mehr gelten, siehe `WorkoutMerge`.
+    public func loadRecords(days: Int, profile: UserProfile, nightRound: Int, hidden: HiddenEntries) async throws -> [DayKey: DayRecord] {
         guard Self.isAvailable else { throw HealthProblem.unavailable }
         let now = Date(), today = DayKey(now)
         let first = today.adding(-(max(days, 1) - 1))
@@ -58,7 +58,7 @@ extension HealthGateway {
         async let temperature = spans(.appleSleepingWristTemperature, unit: .degreeCelsius(), from: nightStart, to: now)
         async let stepQuarters = statistics(.stepCount, unit: .count(), option: .cumulativeSum, interval: DateComponents(minute: 15), anchor: recentStart, from: recentStart, to: now)
         async let caffeine = spans(.dietaryCaffeine, unit: .gramUnit(with: .milli), from: start, to: now)
-        async let trainings = workouts(from: start, to: now, heartRateFrom: today.adding(-Self.workoutHeartRateDays).start())
+        async let trainings = workouts(from: start, to: now, heartRateFrom: today.adding(-Self.workoutHeartRateDays).start(), hidden: hidden)
 
         var records: [DayKey: DayRecord] = [:]
         func edit(_ day: DayKey, _ change: (inout DayRecord) -> Void) {
@@ -222,13 +222,13 @@ extension HealthGateway {
 
     // MARK: Trainings
 
-    private func workouts(from: Date, to: Date, heartRateFrom: Date) async throws -> [Workout] {
+    private func workouts(from: Date, to: Date, heartRateFrom: Date, hidden: HiddenEntries) async throws -> [Workout] {
         let found: [HKWorkout] = try await orEmpty([]) {
             let predicate = HKQuery.predicateForSamples(withStart: from, end: to, options: .strictStartDate)
             let query = HKSampleQueryDescriptor(predicates: [.workout(predicate)], sortDescriptors: [SortDescriptor(\.startDate)], limit: nil)
             return try await query.result(for: self.store)
         }
-        let kept = Self.withoutDuplicates(found)
+        let kept = Self.withoutDuplicates(found, hidden: hidden)
         guard !kept.isEmpty else { return [] }
 
         // Von älteren Trainings nur die mit dem höchsten Puls: Dort steht der Maximalpuls, den die App sich noch nicht gemerkt hat.
@@ -260,7 +260,7 @@ extension HealthGateway {
                 energyKcal: workout.statistics(for: HKQuantityType(.activeEnergyBurned))?.sumQuantity()?.doubleValue(for: .kilocalorie()),
                 distanceMeters: Self.distance(of: workout), heartRate: pulse[workout.uuid] ?? [],
                 effort: effort[workout.uuid] ?? metadata[Self.effortKey] as? Double, heartRateRecovery: drop?.value,
-                strengthSessionID: Self.sessionID(of: workout), recordedAverageHeartRate: Self.averageHeartRate(of: workout))
+                strengthSessionID: Self.sessionID(of: workout), recordedAverageHeartRate: Self.averageHeartRate(of: workout), isFromThisPhone: Self.isFromThisPhone(workout))
         }
     }
 
@@ -272,33 +272,23 @@ extension HealthGateway {
         workout.statistics(for: HKQuantityType(.heartRate))?.maximumQuantity()?.doubleValue(for: .perMinute) ?? 0
     }
 
+    /// Nur eigene Einträge, und keine der Uhr, falls Apple Health beide Apps als eine Quelle führt.
+    static func isFromThisPhone(_ workout: HKWorkout) -> Bool {
+        workout.sourceRevision.source == HKSource.default() && workout.sourceRevision.productType?.hasPrefix("Watch") != true
+    }
+
     static func sessionID(of workout: HKWorkout) -> UUID? {
         (workout.metadata?[strengthSessionKey] as? String).flatMap(UUID.init(uuidString:))
     }
 
-    /// Dasselbe Training aus zwei Quellen (Uhr und importierende App) darf nur einmal belasten.
-    private static func withoutDuplicates(_ workouts: [HKWorkout]) -> [HKWorkout] {
-        func rank(_ w: HKWorkout) -> Int {
-            let watch = w.sourceRevision.productType?.hasPrefix("Watch") == true
-            return (watch ? 2 : 0) + (sessionID(of: w) != nil ? 1 : 0)
-        }
-        var kept: [HKWorkout] = []
-        for workout in workouts.sorted(by: { rank($0) > rank($1) }) {
-            let source = workout.sourceRevision.source.bundleIdentifier
-            let isCopy = kept.contains { other in
-                other.sourceRevision.source.bundleIdentifier != source
-                    && overlapShare((workout.startDate, workout.endDate), (other.startDate, other.endDate)) > 0.7
-            }
-            if !isCopy { kept.append(workout) }
-        }
-        return kept.sorted { $0.startDate < $1.startDate }
-    }
-
-    /// Anteil der Überlappung am kürzeren der beiden Zeiträume, 0…1.
-    static func overlapShare(_ a: (Date, Date), _ b: (Date, Date)) -> Double {
-        let shared = min(a.1, b.1).timeIntervalSince(max(a.0, b.0))
-        let shorter = min(a.1.timeIntervalSince(a.0), b.1.timeIntervalSince(b.0))
-        return shorter > 0 ? max(0, shared) / shorter : 0
+    /// Ohne Doppelte und ohne, was nicht mehr gilt. Entschieden wird im Paket.
+    private static func withoutDuplicates(_ workouts: [HKWorkout], hidden: HiddenEntries) -> [HKWorkout] {
+        let kept = WorkoutMerge.kept(workouts.map { workout in
+            let revision = workout.sourceRevision
+            return RawWorkout(id: workout.uuid, start: workout.startDate, end: workout.endDate, source: revision.source.bundleIdentifier,
+                              isWatch: revision.productType?.hasPrefix("Watch") == true, sessionID: sessionID(of: workout), isFromThisPhone: isFromThisPhone(workout))
+        }, hidden: hidden)
+        return workouts.filter { kept.contains($0.uuid) }.sorted { $0.startDate < $1.startDate }
     }
 
     private static func distance(of workout: HKWorkout) -> Double? {

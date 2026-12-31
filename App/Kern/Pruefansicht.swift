@@ -12,9 +12,13 @@ enum Pruefansicht: String, CaseIterable {
     case plaene, plan, planBearbeiten, routinen, routineBearbeiten, uebungen, uebung, eigeneUebung, muskeln, muskelnSaetze, trainingsbelastung, trainingsbelastungCardio, ausdauer, krafttraining, kraftMaximum, marker, katalog, puls, altersverlauf
     /// Planseiten in anderen Zuständen, siehe `PlanBeispiel`.
     case plaeneAlle, plaeneLeer, planPausiert, planGeschafft, planRuhewochen, zeitplan, vorDemStart, routineVorDemStart, einheitVerpasst
+    /// Verlauf, Kalender und Bearbeiten im Bereich Fitness. „trainingKraft“ ist ein Krafttraining mit Sätzen.
+    case trainings, trainingskalender, fitnessBearbeiten, trainingKraft, trainingBearbeiten
     /// Seiten von „Plan erstellen“.
     case planVorlagen, planVorschau, planSelbst
-    case startEnde, startZiele, gemischt, verwalten, menge, lebensmittel, ziele, mahlzeit, gericht, schaetzung, scheiben, barcode
+    /// Fotos an einem beendeten Training, siehe `TrainingsfotosBeispiel`.
+    case trainingsfotos, trainingMitFotos, trainingTeilen
+    case startEnde, startZiele, gemischt, verwalten, menge, lebensmittel, zielKalorien, zielWasser, zielGewicht, zielAuswahl, mahlzeit, gericht, schaetzung, scheiben, barcode
     case wecker, weckerStellen, schlafziel
     /// Mehrere Seiten in einem Start, siehe `Seitenfolge`.
     case seitenfolge
@@ -73,6 +77,10 @@ enum Pruefansicht: String, CaseIterable {
         return WeatherSample(rawValue: arguments[i + 1])
     }()
 
+    /// `-kulisse <dunes|sky|none>` und `-ohneglas`: So ist es unter Appearance eingestellt.
+    static let scenery: Scenery = arguments.firstIndex(of: "-kulisse").flatMap { arguments.indices.contains($0 + 1) ? Scenery(rawValue: arguments[$0 + 1]) : nil } ?? .weather
+    static let usesGlass = !arguments.contains("-ohneglas")
+
     /// `-ladefehler`: Apple Health liefert nichts, sondern meldet einen Fehler. `-ohnehealth`: Das Gerät hat kein Apple Health.
     static let loadProblem: HealthProblem? = arguments.contains("-ohnehealth") ? .unavailable : arguments.contains("-ladefehler") ? .locked : nil
 
@@ -94,6 +102,9 @@ enum Pruefansicht: String, CaseIterable {
 
     /// `-puls`: Im Krafttraining liefert ein gedachtes Gerät einen Puls.
     static let hasPulse = arguments.contains("-puls")
+
+    /// `-uhr-da`: Eine Uhr ist gekoppelt und macht beim Krafttraining mit. `-uhr-stumm`: Sie ist gekoppelt, antwortet aber nicht.
+    static let watchAnswers: Bool? = arguments.contains("-uhr-da") ? true : arguments.contains("-uhr-stumm") ? false : nil
 
     /// `-seiten`: Beim Rollen vergleicht der Test Bilder vom Kopf jeder Seite, die Uhren im Krafttraining stehen dafür still.
     static let holdsClock = arguments.contains("-seiten")
@@ -132,6 +143,8 @@ enum Pruefansicht: String, CaseIterable {
     static let holdsPicture = arguments.contains("-bild-haelt")
     /// `-laden-haelt`: Der Start wartet zweimal auf `Halt.laden`, vor den eigenen Daten und vor Apple Health.
     static let holdsLoading = arguments.contains("-laden-haelt")
+    /// `-loeschen-haelt`: Das Löschen eines Trainings wartet auf `Halt.loeschen`, bevor es Apple Health, Uhr und Fotos anfasst.
+    static let holdsDeletion = arguments.contains("-loeschen-haelt")
 
     /// `-plan-wartet`: ein Vorschlag zu einem Plan, dessen Haken nur aus Apple Health kommt, siehe `Ladeprobe`.
     static let hasWaitingPlan = arguments.contains("-plan-wartet")
@@ -144,9 +157,9 @@ enum Pruefansicht: String, CaseIterable {
 
     /// `-funkeln`: Die Sterne bewegen sich auch im Simulator. Sonst stehen sie dort still, damit Bilder vergleichbar bleiben.
     static let twinkles = arguments.contains("-funkeln")
-    /// `-bewegung-reduziert`: als wäre „Bewegung reduzieren“ in iOS eingeschaltet, bisher nur für die Sterne.
+    /// `-bewegung-reduziert`: als wäre „Bewegung reduzieren“ in iOS eingeschaltet, für die Sterne und das Licht auf dem Glas (`ActiveGlass`).
     static let reducesMotion = arguments.contains("-bewegung-reduziert")
-    /// `-transparenz-reduziert`: als wäre „Transparenz reduzieren“ eingeschaltet, bisher nur für das Motiv unter dem Bild (`PagePatternLayer`).
+    /// `-transparenz-reduziert`: als wäre „Transparenz reduzieren“ eingeschaltet, für das Motiv unter dem Bild (`PagePatternLayer`) und alle Glasflächen (`ActiveGlass`).
     static let reducesTransparency = arguments.contains("-transparenz-reduziert")
 
     /// `-vortag`: Die App läuft seit gestern, als hätte iOS sie am Vorabend im Hintergrund gestartet.
@@ -243,6 +256,9 @@ enum Pruefansicht: String, CaseIterable {
         case .zyklusEintrag: ZyklusEintragBlatt(day: .today)
         case .essen: EssenEintragenView(day: .today)
         case .nachtragen: TrainingEintragenView()
+        case .fitnessBearbeiten: FitnessBearbeiten(home: model.data.settings.fitness)
+        case .trainingBearbeiten:
+            if let workout = model.trainingHistory.first(where: { model.strengthSession(for: $0) != nil }) { TrainingBearbeiten(workout: workout, session: model.strengthSession(for: workout)) }
         case .planBearbeiten: if let plan = model.data.plans.first { PlanEditor(plan: plan) }
         case .routineBearbeiten: if let routine = model.data.routines.first { RoutineEditor(routine: routine) }
         case .uebungen: UebungsAuswahl(title: "Übungen", allowsMany: true) { _ in }
@@ -250,10 +266,14 @@ enum Pruefansicht: String, CaseIterable {
         case .verwalten: TagebuchVerwaltenView()
         case .menge: if let tag = model.data.tags.first(where: { $0.id == "alcohol" }) { TagebuchMengeSheet(tag: tag, day: .today) }
         case .lebensmittel: EssenEigenesView(name: "Linsensuppe") { _ in }
-        case .ziele: ErnaehrungZieleSheet()
+        case .zielKalorien: KalorienSeite()
+        case .zielWasser: WasserSeite()
+        case .zielGewicht: GewichtSeite()
+        case .zielAuswahl: ZielAuswahl { _ in }
         case .mahlzeit: if let meal = model.data.meals.last { ErnaehrungMengeAendern(meal: meal, entry: model.report(DayKey(meal.date))?.nutrition?.entries[meal.id]) { _ in } }
         case .gericht: if let recipe = model.data.recipes.first { EssenGerichtView(recipe: recipe) { _ in } }
         case .schaetzung: EssenSchaetzungView(day: .today) { _ in }
+        case .trainingsfotos: TrainingsfotosBeispiel(showsDetail: false)
         case .scheiben: ScheibenRechner(weight: 92.5)
         case .barcode: EssenBarcodeView { _ in }
         case .einrichtung: ClaudeEinrichtung()
@@ -297,6 +317,11 @@ enum Pruefansicht: String, CaseIterable {
         case .koerperwerte: KoerperwerteView()
         case .trainingsdetail:
             if let workout = model.allWorkouts.first(where: { !$0.heartRate.isEmpty }) { TrainingDetailView(workout: workout) } else { Text.ganz("kein Training mit Puls") }
+        case .trainingMitFotos: TrainingsfotosBeispiel(showsDetail: true)
+        case .trainings: TrainingVerlauf()
+        case .trainingskalender: TrainingKalender(day: .constant(.today))
+        case .trainingKraft: if let workout = model.trainingHistory.first(where: { model.strengthSession(for: $0) != nil }) { TrainingDetailView(workout: workout) }
+        case .trainingTeilen: TrainingsfotosBeispiel(showsDetail: false, isShare: true)
         case .plaene: PlaeneView()
         case .plan: if let plan = model.data.plans.first { PlanDetailView(planID: plan.id) }
         case .plaeneAlle: PlanBeispiel(show: .all)

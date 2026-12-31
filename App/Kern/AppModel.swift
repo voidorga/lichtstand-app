@@ -77,6 +77,8 @@ final class AppModel {
     @ObservationIgnored private var observer: Task<Void, Never>?
     @ObservationIgnored private var refreshAgain = false
     @ObservationIgnored private var hasAskedForNewTypes = false
+    /// Trainings, deren Löschen gerade läuft. `finishDeletions` lässt sie in Ruhe.
+    @ObservationIgnored private var deleting: Set<UUID> = []
     /// Verweigerte Schreibrechte einmal je App-Start melden, nicht bei jedem Glas Wasser.
     /// Worüber schon ein Hinweis kam. Körperwerte melden sich je Art, sonst bliebe nach einem abgelehnten Getränk auch der Blutdruck stumm.
     @ObservationIgnored private var toldAboutDenial: Set<String> = []
@@ -139,6 +141,7 @@ final class AppModel {
         guard !isLoaded else { Gespraeche.shared.prune(self); await refresh(); return }
         isStarting = true; defer { isStarting = false }
         Mitteilungsdienst.finishErasing()
+        Teilausgang.clean()
         #if DEBUG
         _ = Zuruf.listens; _ = Zuruf.reportsTouches; _ = Zuruf.reportsHaptics
         if Pruefansicht.isFresh { saveNumber += 1; try? await store.erase(number: saveNumber) }
@@ -176,6 +179,7 @@ final class AppModel {
         if Pruefansicht.current != nil {
             if !Pruefansicht.usesOwnData { userData.useSamples() }
             userData.change(\.settings) { $0.onboardingDone = true; $0.weatherEnabled = Pruefansicht.hasWeather; $0.cycle.isOn = Pruefansicht.hasCycle }
+            userData.change(\.settings) { $0.scenery = Pruefansicht.scenery; $0.usesGlass = Pruefansicht.usesGlass; $0.lightFollowsTilt = true }
             if let peaks = Pruefansicht.pulsePeaks { userData.change(\.pulsePeaks) { $0 = peaks } }
             // Was ein früherer Test im Assistenten eingestellt hat, bliebe sonst liegen.
             userData.change(\.settings) { $0.usesMemory = !Pruefansicht.hasNoMemory; $0.persona = .calm; $0.toneWish = "" }
@@ -295,6 +299,7 @@ final class AppModel {
             if lacksValues { recalculation.beginReading() }
             await load()
         } while refreshAgain
+        writeMissingStrength()
         recalculation.endReading()
     }
 
@@ -319,6 +324,7 @@ final class AppModel {
             await handOverLocalValues()
             await body.handOver()
             await handOverCycle(reports: false)
+            await finishDeletions()
             guard cache.isCurrent(ticket) else { return }
             ticket = cache.ticket
             let cycleValues = await loadCycle()
@@ -333,7 +339,7 @@ final class AppModel {
                 #endif
                 // Ohne Zugriff kommt ein leeres Ergebnis: Dann zählen nur die eigenen Einträge.
                 let days = data.settings.historyDays
-                let read = try await health.loadRecords(days: days, profile: data.profile, nightRound: health.nightRound)
+                let read = try await health.loadRecords(days: days, profile: data.profile, nightRound: health.nightRound, hidden: hiddenEntries)
                 #if DEBUG
                 let loaded = Ladeprobe.completed(read)
                 #else
@@ -421,8 +427,12 @@ final class AppModel {
         }
     }
 
+    /// Einträge in Apple Health, die nicht mehr gelten. Gilt beim Lesen, bevor Doppelte wegfallen, und danach in jeder Rechnung.
+    var hiddenEntries: HiddenEntries { HiddenEntries(closed: PhoneLink.shared.closed, deletions: Loeschvermerk.open, sessions: data.sessions) }
+
     private var calculation: Calculation {
         var records = cache.records
+        if !showsSamples { records.hide(hiddenEntries) }
         #if DEBUG
         Pruefansicht.markBlood(&records); Pruefansicht.dropVariability(&records)
         #endif
@@ -450,7 +460,8 @@ final class AppModel {
         // Mit den Gewichten vom letzten Mal, sonst müsste man sie auf der Uhr jedes Mal neu eindrehen.
         let routines = data.routines.map { StrengthMath.filled($0, from: done.input.strength) { exercise($0) } }
         SnapshotPublisher.publish(snapshot, from: loaded, routines: routines, exercises: exercises,
-                                  maxHeartRate: HeartZones.maxHeartRate(profile: done.input.profile, peaks: pulsePeaks, on: done.now))
+                                  maxHeartRate: HeartZones.maxHeartRate(profile: done.input.profile, peaks: pulsePeaks, on: done.now),
+                                  plannedToday: plannedStrengthToday, fillsSets: data.settings.strength.fillsSets)
     }
 
     /// Wartet, bis geladen ist und alles Eingetragene in den Berichten steckt. Ohne diesen Beleg liest der Assistent keine Werte.
@@ -676,8 +687,28 @@ final class AppModel {
         Task { try? await health.deleteMeals([meal.id]) }
     }
 
-    func addManualWorkout(_ workout: Workout) { update(\.manualWorkouts) { $0.append(workout) } }
-    func deleteManualWorkout(_ id: UUID) { update(\.manualWorkouts) { $0.removeAll { $0.id == id } } }
+    /// `unit`: die Einheit im Plan, die es erledigt. Der Haken hängt am Training wie bei einem mit Sätzen.
+    func addManualWorkout(_ workout: Workout, for unit: PlanTick? = nil) {
+        var new = workout
+        if let unit { new.planTick = tickUnit(unit.unitID, in: unit.planID, on: DayKey(new.start)) }
+        let final = new
+        update(\.manualWorkouts) { $0.append(final) }
+    }
+    func deleteManualWorkout(_ id: UUID) {
+        guard let workout = data.manualWorkouts.first(where: { $0.id == id }) else { return }
+        untick(workout)
+        update(\.manualWorkouts) { $0.removeAll { $0.id == id } }
+    }
+    /// Der Haken eines gelöschten Trainings geht mit, der eines geänderten folgt seinem Tag. Beides gilt für jedes Training, mit und ohne Sätze.
+    private func untick(_ training: any PlanTicking) {
+        guard training.planTick != nil else { return }
+        let all: [any PlanTicking] = (data.sessions as [any PlanTicking]) + (data.manualWorkouts as [any PlanTicking])
+        update(\.plans, recompute: false) { $0.untick(training, among: all) }
+    }
+    private func moveTick(_ training: (any PlanTicking)?) {
+        guard let training, training.planTick != nil else { return }
+        update(\.plans, recompute: false) { $0.follow(training) }
+    }
     func setEffort(_ effort: Double, for workout: Workout) {
         if workout.isManual { update(\.manualWorkouts) { list in if let i = list.firstIndex(where: { $0.id == workout.id }) { list[i].effort = effort } } }
         else { update(\.efforts) { $0[workout.id] = effort } }
@@ -691,20 +722,203 @@ final class AppModel {
         let final = done
         update(\.sessions) { list in list.removeAll { $0.id == final.id }; list.append(final) }
         guard !showsSamples else { return }
+        // Hat die Uhr gemessen, trägt sie das Training ein, sonst stünde es dort zweimal. Bestätigt sie es nicht, holt es `writeMissingStrength` nach.
+        guard final.watchEntry == nil else { Task { await refresh() }; return }
+        writeStrength(final)
+    }
+    private func writeStrength(_ final: StrengthSession) {
         let saving = strengthBook.save(final, bodyWeightKg: latestWeightKg)
         Task {
             do { try await saving.value } catch { reportUnsynced("Das Training", error) }
             await refresh()
         }
     }
-    /// Der einzige Weg, ein beendetes Krafttraining zu löschen: samt Haken im Plan und Eintrag in Apple Health. Beispieldaten stehen dort nie, dann gibt es nichts zu tun.
-    func deleteSession(_ id: UUID) {
-        guard let session = data.sessions.first(where: { $0.id == id }) else { return }
-        let all = data.sessions
-        if session.planTick != nil { update(\.plans, recompute: false) { $0.untick(session, among: all) } }
-        update(\.sessions) { $0.removeAll { $0.id == id } }
+    /// Für ein Training, das die Uhr ohne Messung beendet hat. Steht es in Apple Health schon, kommt nichts dazu.
+    func writeStrengthIfNeeded(_ id: UUID) {
+        guard !showsSamples, let session = data.sessions.first(where: { $0.id == id && $0.end != nil }), session.watchEntry == nil else { return }
+        writeStrength(session)
+    }
+    /// Die Uhr hat das Training eingetragen. War das iPhone schneller, weil sie lange weg war, nimmt es seinen Eintrag zurück.
+    func watchRecorded(_ id: UUID) {
+        guard let session = data.sessions.first(where: { $0.id == id && $0.end != nil }) else { return }
+        // Inzwischen steht das Training hier woanders oder heißt anders. Dann weicht der Eintrag der Uhr, sonst käme der alte Stand zurück.
+        guard !session.keepsOwnEntry else { KraftUhr.shared.deleted(id); Task { await refresh() }; return }
+        var isDouble = false
+        update(\.sessions) { list in if let i = list.firstIndex(where: { $0.id == id }) { isDouble = list[i].watchDidRecord() } }
+        // Gelöscht wird er beim Laden gleich danach. Klappt es nicht, bleibt der Vermerk, und jedes weitere Laden versucht es wieder.
+        if isDouble { Loeschvermerk.change { $0.add(id, .entry, hasWatchEntry: true) } }
+        Task { await refresh() }
+    }
+    func watchDidNotRecord(_ id: UUID) {
+        guard let session = data.sessions.first(where: { $0.id == id && $0.end != nil }), !showsSamples else { return }
+        var writes = false
+        update(\.sessions) { list in if let i = list.firstIndex(where: { $0.id == id }) { writes = list[i].watchDidNotRecord() } }
+        if writes { writeStrength(session) }
+    }
+    /// Trainings, deren Eintrag die Uhr versprochen hat und die sie nicht mehr meldet. Steht es in Apple Health doch schon, kommt nichts dazu.
+    private func writeMissingStrength() { for session in data.sessions where session.waitsTooLongForWatch(at: Date()) { watchDidNotRecord(session.id) } }
+
+    /// Ein früheres Krafttraining mit seinen Sätzen nachtragen. `unit`: die Einheit im Plan, die es erledigt.
+    func addSession(_ session: StrengthSession, for unit: PlanTick? = nil) {
+        var new = session
+        if let unit { new.planTick = tickUnit(unit.unitID, in: unit.planID, on: DayKey(new.start)) }
+        finishSession(new)
+    }
+    /// Was sich an diesem Training ändern lässt, nach der Quelle, die beim Lesen aus Apple Health gemerkt wurde.
+    func rights(for workout: Workout) -> TrainingRights { TrainingRights(workout, session: strengthSession(for: workout)?.id, mayWrite: showsSamples || health.mayWriteWorkouts) }
+
+    /// Ändert ein beendetes Krafttraining auf seinem aktuellen Stand, `change` fasst nur an, was die Person geändert hat.
+    /// `moving`: neuer Name oder neue Zeit. Sie gelten erst, wenn der alte Eintrag in Apple Health weg ist, sonst stünde das Training an zwei Tagen.
+    func changeSession(_ id: UUID, _ change: (inout StrengthSession) -> Void, moving: (@MainActor (inout StrengthSession) -> Void)? = nil) {
+        guard let before = data.sessions.first(where: { $0.id == id && $0.end != nil }) else { return }
+        let entry = trainingActivities(on: DayKey(before.start)).first { strengthSession(for: $0)?.id == id }
+        let changesEntry = entry.map { rights(for: $0) == .full } ?? true, edit: TrainingEdit = changesEntry && moving != nil ? .moved : .content
+        // Sofort vermerkt: Meldet sich die Uhr, während der Eintrag gerade wandert, gilt schon die neue Stelle.
+        update(\.sessions) { list in if let i = list.firstIndex(where: { $0.id == id }) { change(&list[i]); list[i].markEdited(edit) } }
+        // Sätze stehen nicht in Apple Health. Gehört der Eintrag der Uhr oder ist er gesperrt, bleibt er, wie er ist.
+        guard changesEntry else {
+            // Das Recht kann wegfallen, während das Blatt offen ist.
+            if moving != nil { reportUnmoved("Lichtstand kann den Eintrag in Apple Health nicht ändern.") }
+            return
+        }
+        guard !showsSamples else { _ = move(id, moving); return }
+        let saving = strengthBook.replace(id, bodyWeightKg: latestWeightKg) { [self] in move(id, moving) }
         Task {
-            do { if try await strengthBook.delete(id) { await refresh() } } catch { notice = "Das Training steht noch in Apple Health. \(error.localizedDescription)" }
+            do { try await saving.value }
+            catch let error as NotReplaced where moving != nil { reportUnmoved(error.localizedDescription) }
+            catch { reportUnsynced("Das Training", error) }
+            await refresh()
+        }
+    }
+    private func reportUnmoved(_ reason: String) { notice = "Name und Zeit bleiben, wie sie waren. \(reason)" }
+    private func move(_ id: UUID, _ moving: (@MainActor (inout StrengthSession) -> Void)?) -> StrengthSession? {
+        guard let before = data.sessions.first(where: { $0.id == id }) else { return nil }
+        dropEntry(of: before)
+        guard let moving else { return before }
+        update(\.sessions) { list in if let i = list.firstIndex(where: { $0.id == id }) { moving(&list[i]) } }
+        let after = data.sessions.first { $0.id == id }
+        moveTick(after)
+        return after
+    }
+    /// Den eigenen Eintrag gibt es in Apple Health nicht mehr. Bis zum nächsten Lesen stünde das Training sonst an beiden Tagen.
+    /// `isDeleted`: Dann auch der Eintrag der Uhr, sie löscht ihn selbst.
+    private func dropEntry(of session: StrengthSession, isDeleted: Bool = false) {
+        let day = DayKey(session.start)
+        func isEntry(_ workout: Workout) -> Bool { workout.strengthSessionID == session.id && (isDeleted || workout.isFromThisPhone == true) }
+        guard records[day]?.workouts.contains(where: isEntry) == true else { return }
+        records[day]?.workouts.removeAll(where: isEntry)
+        let ticket = cache.beginWrite()
+        cache.endWrite(ticket) { $0[day]?.workouts.removeAll(where: isEntry) }
+    }
+    /// Ändert ein Training, das jemand von Hand eingetragen hat, auf seinem aktuellen Stand.
+    func changeManualWorkout(_ id: UUID, _ change: (inout Workout) -> Void) {
+        update(\.manualWorkouts) { list in if let i = list.firstIndex(where: { $0.id == id }) { change(&list[i]) } }
+        moveTick(data.manualWorkouts.first { $0.id == id })
+    }
+    /// Der einzige Weg, ein beendetes Krafttraining zu löschen: samt Haken im Plan und Eintrag in Apple Health. Beispieldaten stehen dort nie, dann gibt es nichts zu tun.
+    /// Bleibt der Eintrag dort stehen, kommt das Training zurück: Ohne seine Sätze ließe er sich hier nie wieder löschen.
+    /// `.sets`: Der Eintrag in Apple Health gehört nicht der App und bleibt. Das Training hat also stattgefunden, seine Fotos bleiben, und seine Einheit im Plan bleibt erledigt.
+    func deleteSession(_ id: UUID, _ removal: TrainingRemoval = .training) {
+        guard let session = data.sessions.first(where: { $0.id == id }) else { return }
+        guard removal == .training else {
+            let keepsPhotos = Trainingsfotos.shared.mayHave(of: id, self)
+            // Dann verschwindet das Training hier. Ohne den Merker legte ein spätes „beendet“ der Uhr es neu an. Der Eintrag in Apple Health bleibt zu Recht.
+            if !keepsPhotos, !showsSamples { PhoneLink.shared.remember(id, as: .empty) }
+            update(\.sessions) { $0.removeSets(of: id, keepsPhotos: keepsPhotos) }
+            return
+        }
+        guard !showsSamples else {
+            removeHere(session)
+            Trainingsfotos.shared.removeAll(of: id, self)
+            return
+        }
+        // Vor allem anderen: Endet die App ab hier, bringt `finishDeletions` es beim nächsten Laden zu Ende.
+        Loeschvermerk.change { $0.add(id, .training, hasWatchEntry: session.watchEntry != nil) }
+        // Immer gemerkt und vor dem Löschen: Auch ohne Eintrag dort brächte ein später Stand der Uhr es sonst zurück.
+        PhoneLink.shared.remember(id, as: .removed)
+        removeHere(session)
+        let generation = dataGeneration
+        deleting.insert(id)
+        Task {
+            defer { deleting.remove(id) }
+            #if DEBUG
+            if Pruefansicht.holdsDeletion { await Halt.loeschen.wait() }
+            #endif
+            do {
+                let wasThere = try await strengthBook.delete(id)
+                // Erst jetzt: Scheitert das Löschen, kommt das Training mit seinen Fotos zurück.
+                await completeDeletion(of: id, hasWatchEntry: session.watchEntry != nil, generation: generation, tells: true)
+                if wasThere { await refresh() }
+            } catch {
+                guard generation == dataGeneration else { return }
+                PhoneLink.shared.forget(id)
+                if !data.sessions.contains(where: { $0.id == id }) {
+                    var back = session
+                    if let tick = session.planTick { back.planTick = tickUnit(tick.unitID, in: tick.planID, on: DayKey(session.start)) }
+                    let restored = back
+                    update(\.sessions) { $0.append(restored) }
+                }
+                notice = "Das Training ließ sich nicht löschen. \(error.localizedDescription)"
+                // Erst wenn es wieder auf der Platte steht: Endete die App dazwischen, wären sonst nur seine Sätze weg.
+                try? await saveNow()
+                Loeschvermerk.change { $0.restore(id) }
+                await refresh()
+            }
+        }
+    }
+    /// Nimmt das Training hier weg, samt Haken im Plan. Apple Health, Uhr und Fotos kommen danach.
+    private func removeHere(_ session: StrengthSession) {
+        let id = session.id
+        untick(session)
+        update(\.sessions) { $0.removeAll { $0.id == id } }
+        dropEntry(of: session, isDeleted: true)
+    }
+    /// Uhr und Fotos, sobald sicher ist, dass das Training nicht zurückkommt. Den Eintrag der Uhr kann nur sie selbst löschen.
+    /// Der Vermerk geht zuletzt: erst wenn alles erledigt ist und auch die Trainingsdatei es nicht mehr kennt.
+    private func completeDeletion(of id: UUID, hasWatchEntry: Bool, generation: Int, tells: Bool) async {
+        let isTold = !hasWatchEntry || KraftUhr.shared.deleted(id)
+        guard generation == dataGeneration else { return }
+        forgetEntry(of: id)
+        let areGone = Trainingsfotos.shared.removeAll(of: id, self, tells: tells)
+        guard isTold, areGone, (try? await saveNow()) != nil else { return }
+        Loeschvermerk.change { $0.finish(id, .training) }
+    }
+    /// Der Eintrag des iPhones ist in Apple Health weg. Bliebe er im gelesenen Stand, käme er ohne den Vermerk bis zum nächsten gelungenen Lesen zurück.
+    private func forgetEntry(of id: UUID) {
+        func isEntry(_ workout: Workout) -> Bool { workout.strengthSessionID == id && workout.isFromThisPhone == true }
+        let days = cache.records.values.filter { $0.workouts.contains(where: isEntry) }.map(\.day)
+        guard !days.isEmpty else { return }
+        let ticket = cache.beginWrite()
+        cache.endWrite(ticket) { records in for day in days { records[day]?.workouts.removeAll(where: isEntry) } }
+    }
+    /// Vor jedem Lesen: bringt Löschungen zu Ende, bei denen die App mittendrin endete oder Apple Health ablehnte. Angefasst wird nur, was vermerkt ist.
+    /// Ein Training kommt dabei nicht mehr zurück, seine Sätze gibt es nach dem Neustart nicht mehr. Bis der Eintrag weg ist, blendet `hiddenEntries` ihn aus.
+    private func finishDeletions() async {
+        let generation = dataGeneration
+        for id in Loeschvermerk.open.orders.map(\.id) {
+            // Nach jedem Warten neu gefragt: Inzwischen kann die Person dasselbe Training gelöscht oder alles gelöscht haben.
+            guard isLoaded, !isErasing, generation == dataGeneration else { return }
+            guard !deleting.contains(id), let order = Loeschvermerk.open.order(for: id) else { continue }
+            guard order.applies(to: data.sessions) else { Loeschvermerk.change { $0.finish(id, order.scope) }; continue }
+            if order.scope == .training {
+                PhoneLink.shared.remember(id, as: .removed)
+                if let session = data.sessions.first(where: { $0.id == id }) { removeHere(session) }
+            }
+            do {
+                _ = try await strengthBook.delete(id)
+                if order.scope == .training { await completeDeletion(of: id, hasWatchEntry: order.hasWatchEntry, generation: generation, tells: false) }
+                else if generation == dataGeneration { forgetEntry(of: id); Loeschvermerk.change { $0.finish(id, .entry) } }
+            } catch {
+                // Je Vermerk einmal, und nicht im Hintergrund: Bei gesperrtem iPhone ist Apple Health zu, das nächste Öffnen erledigt es.
+                guard generation == dataGeneration, UIApplication.shared.applicationState != .background else { continue }
+                // Ohne Schreibrecht hilft kein neuer Versuch. Der Fehler nennt dann den Weg zum Recht.
+                let isDenied = if case HealthProblem.writeDenied = error { true } else { false }
+                var isNew = false
+                Loeschvermerk.change { isNew = $0.tell(id, isDenied ? .noPermission : .failed) }
+                guard isNew else { continue }
+                let next = isDenied ? "Danach löscht Lichtstand ihn von selbst." : "Lichtstand versucht es beim nächsten Öffnen noch einmal."
+                notice = "Ein alter Eintrag steht noch in Apple Health. \(error.localizedDescription) \(next)"
+            }
         }
     }
 
@@ -724,6 +938,7 @@ final class AppModel {
         isErasing = true; defer { isErasing = false }
         TrainingAblauf.shared.leave()
         dataGeneration += 1
+        Teilausgang.clean()
         // Zuerst: Endet die App mitten im Löschen, fände der nächste Start keinen Plan und nähme die Trainings aus dem Kalender.
         KalenderZugang.shared.forget()
         let before = userData
@@ -731,7 +946,7 @@ final class AppModel {
         observeHealth()      // ohne die Zyklusdaten weiter beobachten
         await health.forgetNights()
         saveNumber += 1
-        do { try await store.erase(number: saveNumber); WeatherService.shared.stop(); return true }
+        do { try await store.erase(number: saveNumber); Loeschvermerk.clear(); WeatherService.shared.stop(); return true }
         catch {
             userData = before; save(); recalculation.discard()
             TrainingAblauf.shared.follow(self)

@@ -14,7 +14,7 @@ enum Zuruf {
     /// Der nachgestellte Kalender nimmt wieder Einträge an.
     static var fixesCalendar: Bool { lock.withLock { isCalendarFixed } }
 
-    /// `lichtstand.kalender.geht`: Das Eintragen scheitert ab jetzt nicht mehr. `lichtstand.uhr.vor`: Die Uhr der Gespräche springt eine Viertelstunde vor, mit `lichtstand.uhr.morgen` fünf Stunden. `lichtstand.bewegungen`: Die App nennt, was sich gerade bewegt. `lichtstand.bist.du.da`: Sie antwortet, sobald sie Zeit hat. `lichtstand.aenderung.getippt`: Jemand hat die Mitteilung „Eine Änderung wartet auf dich“ angetippt.
+    /// `lichtstand.kalender.geht`: Das Eintragen scheitert ab jetzt nicht mehr. `lichtstand.uhr.vor`: Die Uhr der Gespräche springt eine Viertelstunde vor, mit `lichtstand.uhr.morgen` fünf Stunden. `lichtstand.bewegungen`: Die App nennt, was sich gerade bewegt. `lichtstand.bist.du.da`: Sie antwortet, sobald sie Zeit hat. `lichtstand.aenderung.getippt`: Jemand hat die Mitteilung „Eine Änderung wartet auf dich“ angetippt. `lichtstand.wiederholungen.getippt`: Jemand hat auf dem Sperrbildschirm „Wiederholungen eintragen“ angetippt.
     static let listens: Void = {
         let center = CFNotificationCenterGetDarwinNotifyCenter()
         CFNotificationCenterAddObserver(center, nil, { _, _, _, _, _ in
@@ -33,6 +33,9 @@ enum Zuruf {
         CFNotificationCenterAddObserver(center, nil, { _, _, _, _, _ in
             Task { @MainActor in Mitteilungsziel.shared.opensChanges = true }
         }, "lichtstand.aenderung.getippt" as CFString, nil, .deliverImmediately)
+        CFNotificationCenterAddObserver(center, nil, { _, _, _, _, _ in
+            Task { @MainActor in TrainingAblauf.shared.open(.amount) }
+        }, "lichtstand.wiederholungen.getippt" as CFString, nil, .deliverImmediately)
         for halt in Halt.allCases {
             CFNotificationCenterAddObserver(center, nil, { _, _, name, _, _ in
                 if let name { Halt.called(name.rawValue as String) }
@@ -54,6 +57,18 @@ enum Zuruf {
     @MainActor private static var trace: [String] = []
     /// Die letzten Berührungen: wo, worauf und wie sie endeten. Kam ein Tipp an und bewirkte nichts, steht hier, warum.
     @MainActor static var touches: String { trace.isEmpty ? "nichts" : trace.joined(separator: "; ") }
+    @MainActor private static var isRolling = false
+    @MainActor private static var began: TimeInterval = 0
+    /// Vor der Zustellung: Rollt die Seite unter dem Finger noch, hält iOS sie mit dem Tipp an, und danach wäre davon nichts mehr zu sehen.
+    @MainActor fileprivate static func look(_ event: UIEvent) {
+        guard event.type == .touches, let touch = event.allTouches?.first(where: { $0.phase == .began }) else { return }
+        began = touch.timestamp; isRolling = false
+        var view = touch.view ?? touch.window?.hitTest(touch.location(in: touch.window), with: nil)
+        while let current = view {
+            if let area = current as? UIScrollView, area.isDragging || area.isDecelerating { isRolling = true }
+            view = current.superview
+        }
+    }
     /// Nach der Zustellung, dann steht fest, welche Gesten sie genommen haben.
     @MainActor fileprivate static func follow(_ event: UIEvent) {
         guard event.type == .touches else { return }
@@ -61,7 +76,10 @@ enum Zuruf {
             let phase = switch touch.phase { case .began: "Beginn"; case .ended: "Ende"; default: "Abbruch" }
             let place = touch.location(in: nil), target = touch.view.map { String(describing: type(of: $0)).prefix(40) } ?? "nichts"
             let taken = (touch.gestureRecognizers ?? []).filter { [.began, .changed, .ended].contains($0.state) }.map { String(describing: type(of: $0)).prefix(40) }
-            trace.append("\(phase) \(Int(place.x)),\(Int(place.y)) auf \(target)" + (taken.isEmpty ? "" : " für \(taken.joined(separator: ", "))"))
+            let gestures = taken.isEmpty ? "" : " für \(taken.joined(separator: ", "))"
+            var note = " nach \(Int((touch.timestamp - began) * 1000)) ms"
+            if touch.phase == .began { note = isRolling ? ", Seite rollt" : "" }
+            trace.append("\(phase) \(Int(place.x)),\(Int(place.y)) auf \(target)\(gestures)\(note)")
         }
         trace = Array(trace.suffix(6))
     }
@@ -90,6 +108,7 @@ extension UIApplication {
     /// Nach dem Tausch in `Zuruf.reportsTouches` ist das hier `sendEvent`, und der Aufruf darin meint das Original von iOS.
     @objc fileprivate func sendEventWatched(_ event: UIEvent) {
         Zuruf.seen(event)
+        Zuruf.look(event)
         sendEventWatched(event)
         Zuruf.follow(event)
     }
@@ -104,8 +123,12 @@ enum Halt: String, CaseIterable, Sendable {
     case ki, netz, rueckzug
     /// Mit `-laden-haelt`: zuerst das Lesen der eigenen Daten, danach das Lesen aus Apple Health.
     case laden
-    /// Mit `-bild-haelt`: das Bild zum Teilen auf der Seite Biologie.
+    /// Mit `-bild-haelt`: das Bild zum Teilen auf der Seite Biologie. Mit `-sichern-haelt`: die Antwort der Fotos-App. Mit `-auswahl-haelt`: das Laden eines ausgewählten Fotos. Mit `-ausloeser-haelt`: das Foto der Kamera.
     case bild
+    /// Mit `-sichern-haelt`: Die Fotos-App hat zu lange nicht geantwortet.
+    case frist
+    /// Mit `-loeschen-haelt`: Das Training ist aus der Liste, der Rest seines Löschens steht noch aus.
+    case loeschen
     /// Eine Meldung, die sonst nach ein paar Sekunden von selbst verschwindet, siehe `Kurzmeldung`.
     case meldung
 
