@@ -106,7 +106,7 @@ App/Bereiche/Einstellungen/Getraenk*||Unterseiten/testStandardgetraenke Untersei
 App/Bereiche/Einstellungen/KoffeinSeite.swift||Unterseiten/testGetraenkeLeerUndVoll Unterseiten/testGetraenkeGross
 App/Bereiche/Tagebuch/TagebuchTrinken.swift||Unterseiten/testEintragsblaetter Unterseiten/testEintragsblaetterBedienen Unterseiten/testStandardgetraenke Ablauf/testWasserEintragenUndZuruecknehmen
 App/Bereiche/Einstellungen/Profil*||Ablauf/testEinstellungenUnterseiten Ablauf/testProfilZielwerte Ablauf/testMaximalpuls
-App/Bereiche/Einstellungen/AppearanceView.swift||Ablauf/testAppearance Ablauf/testAppearanceGesperrt Schrift/testAppearance
+App/Bereiche/Einstellungen/AppearanceView.swift||Ablauf/testAppearance Ablauf/testAppearanceGesperrt Ablauf/testSchalterTippen Schrift/testAppearance
 App/Bereiche/Einstellungen/*||Ablauf/testEinstellungenUnterseiten
 App/Bereiche/Heute/HeuteView.swift||Bilder/testHauptseiten Ablauf/testDetailsVonHeute
 App/Bereiche/Heute/HeuteKarten.swift||Bilder/testHauptseiten Ablauf/testDetailsVonHeute

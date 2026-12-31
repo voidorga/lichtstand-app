@@ -401,9 +401,12 @@ final class KraftTests: XCTestCase {
 
         user.app.activate()
         user.expect("Aufwärmsatz 2 läuft"); user.expect("Aufwärmsatz 1 wieder öffnen"); user.settle()
-        user.tap("Training ändern"); user.tap("Training verwerfen")
-        let discard = user.app.alerts["Training verwerfen?"]
-        XCTAssertTrue(discard.waitForExistence(timeout: 8)); user.settle()
+        // Einmal war „Training verwerfen“ hier verdeckt (Lauf 52962334306). Deshalb einzeln: Geht das Menü auf, bleibt es offen, während Uhr und Puls weiterlaufen, und liegt der Eintrag frei?
+        let entry = user.element("Training verwerfen", in: .button), discard = user.app.alerts["Training verwerfen?"]
+        user.tap(user.app.buttons["Training ändern"].firstMatch) { entry.waitForExistence(timeout: 10) }
+        if entry.waitForNonExistence(timeout: 4) { picture("insel-menue-zu"); return XCTFail("Das offene Menü geht nach der Rückkehr aus der Insel von selbst zu") }
+        guard user.isReachable(entry) else { picture("insel-menue-verdeckt"); return XCTFail("Das Menü ist offen, aber „Training verwerfen“ liegt nicht frei: \(entry.frame)") }
+        user.tap(entry) { discard.waitForExistence(timeout: 8) }; user.settle()
         user.tap(discard.buttons["Verwerfen"]) { discard.waitForNonExistence(timeout: 8) }
         XCUIDevice.shared.press(.home); user.settle(); picture("insel-weg")
         openIsland()

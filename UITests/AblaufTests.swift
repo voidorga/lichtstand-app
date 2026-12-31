@@ -1049,6 +1049,34 @@ final class AblaufTests: XCTestCase {
         user.tap("Erneut versuchen"); user.expect("Bedeckt in Hamburg"); user.expect("Apple Weather")
     }
 
+    /// Ein kurzer Tipp legt einen Schalter in einer Liste um, auf dem Knauf und auf der freien Bahn, in Ruhe und nachdem die Seite gerollt ist.
+    /// Gemessen wird mehrmals: Im Lauf 52962334306 blieb der Tipp beide Male ohne Wirkung, in früheren Läufen nicht. Gleich nach dem Wischen darf iOS mit dem Tipp auch nur die rollende Seite anhalten, dann nennt die App es.
+    func testSchalterTippen() {
+        let user = Bediener("einstellungen", options: ["-wetter"]), name = "Wetter anzeigen", control = user.element(name, in: .switch)
+        user.tap("Appearance"); user.expect(name, timeout: 20); user.expect("Quellen der Wetterdaten"); user.settle()
+        var missed: [String] = [], caught = 0
+        for round in 1...4 {
+            for situation in ["in Ruhe", "nach dem Rollen", "gleich nach dem Wischen"] {
+                // Im Wechsel, sonst träfe der Knauf immer nur das Ausschalten und die Bahn immer nur das Einschalten.
+                for onKnob in [round % 2 == 1, round % 2 == 0] {
+                    if situation != "in Ruhe" {
+                        user.app.swipeUp(); user.app.swipeDown(velocity: .fast)
+                        for _ in 0..<4 where !user.isReachable(control) { user.app.swipeDown(velocity: .fast) }
+                    }
+                    if situation != "gleich nach dem Wischen" { user.settle() }
+                    guard user.isReachable(control) else { return XCTFail("Der Schalter ist nicht zu erreichen, so prüft der Test nichts") }
+                    let isOn = control.value as? String == "1", share: CGFloat = onKnob == isOn ? 0.75 : 0.2
+                    guard let report = user.missedFlip(name, at: share) else { continue }
+                    let start = report.components(separatedBy: "; ").last { $0.contains("Beginn") } ?? ""
+                    if situation == "gleich nach dem Wischen", start.contains("Seite rollt") { caught += 1; continue }
+                    missed.append("Runde \(round) \(situation), \(onKnob ? "Knauf" : "Bahn"), \(isOn ? "aus" : "ein")schalten")
+                }
+            }
+        }
+        XCTContext.runActivity(named: "SCHALTER \(missed.count) von 24 ohne Wirkung, dazu \(caught) auf der rollenden Seite") { _ in }
+        XCTAssertTrue(missed.isEmpty, "Ein Tipp auf den Schalter bewirkte nichts: \(missed.joined(separator: "; "))")
+    }
+
     /// Alle vier Abschnitte unter Appearance: Jede Wahl wirkt sofort, spielt genau eine Haptik und steht nach dem Zurückkommen noch da.
     func testAppearance() {
         let user = Bediener("einstellungen", options: ["-wetter"])

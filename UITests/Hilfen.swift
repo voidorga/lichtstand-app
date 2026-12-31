@@ -200,11 +200,13 @@ struct Bediener {
     }
 
     /// Schreibt ins Protokoll, was sich in der App gerade bewegt. `Scripts/ruhe.sh` und die Bilder nennen sonst nur, dass etwas hing, nicht was.
-    private func noteMovement(_ occasion: String) {
+    @discardableResult
+    private func noteMovement(_ occasion: String) -> String {
         Self.call("lichtstand.bewegungen")
         let field = app.descendants(matching: .any)["bewegungen"].firstMatch
         let text = field.waitForExistence(timeout: 5) ? field.label : "Die App antwortet nicht"
         XCTContext.runActivity(named: "UNRUHE \(occasion): \(text)") { _ in }
+        return text
     }
 
     /// Kommt die App nicht zur Ruhe, wartet XCTest in einem einzigen Schritt 60 Sekunden. So lange braucht sonst keiner.
@@ -378,7 +380,7 @@ struct Bediener {
         touch(target)
     }
 
-    /// Legt einen Schalter um. Getippt wird auf den Schalter selbst, die Beschriftung daneben reagiert nicht, siehe `track`.
+    /// Legt einen Schalter um. Getippt wird wie von einem Menschen mitten auf den Schalter, die Beschriftung daneben reagiert nicht, siehe `spot`.
     /// `isLarge`: In sehr großer Schrift steht der Schalter unten rechts unter dem Text.
     /// `edge`: So weit endet der Schalter vor dem rechten Rand des Bildschirms, wenn in der Zeile rechts davon noch etwas steht, etwa ein Griff.
     /// `turnsOn` und `turnsOff`: So muss der Schalter danach stehen, sonst ist der Test rot. Ein zweites Mal tippt er nicht, das verdeckte einen Fehler der App.
@@ -389,25 +391,35 @@ struct Bediener {
         let height = target.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: isLarge ? 1 : 0.5)).withOffset(CGVector(dx: 0, dy: isLarge ? -22 : 0))
         _ = target.waitForExistence(timeout: 8)
         guard reach(target, at: height) else { XCTFail("Schalter „\(text)“ fehlt", file: file, line: line); return }
-        if isLarge { settle() }
-        let place = track(of: target, height: height, edge: edge)
+        // Rollt die Seite noch nach, hält iOS sie mit dem Tipp nur an, und der Schalter bleibt, wie er ist.
+        settle()
+        let place = spot(on: target, height: height, edge: edge)
         if let sentence { tap(target, at: place, file: file, line: line) { element(sentence).waitForExistence(timeout: 20) }; return }
         guard turnsOn || turnsOff else { touch(target, at: place); return }
         let wanted = turnsOn ? "1" : "0"
         tap(target, at: place, file: file, line: line) { XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", wanted), object: target)], timeout: 15) == .completed }
     }
 
-    /// Die freie Bahn des Schalters neben dem Knauf. In einer Liste ist der Rahmen des Schalters die ganze Zeile, ein Anteil davon traf den Knauf oder einen Griff rechts daneben.
-    /// Auf dem Knauf blieb ein kurzer Tipp in Listen schon ohne Wirkung („auf _UILiquidLensView“, Lauf 52962334306), warum, ist offen.
-    private func track(of target: XCUIElement, height: XCUICoordinate, edge: CGFloat?) -> XCUICoordinate {
-        let isOn = target.value as? String == "1"
+    /// Eine Stelle auf dem Schalter selbst, sonst seine Mitte, dort liegt immer der Knauf. In einer Liste ist der Rahmen des Schalters die ganze Zeile, ein Anteil davon traf auch schon einen Griff rechts daneben.
+    /// `share`: Anteil der Breite des Schalters.
+    private func spot(on target: XCUIElement, height: XCUICoordinate? = nil, edge: CGFloat? = nil, share: CGFloat = 0.5) -> XCUICoordinate {
         // In der Zeile steckt meist der Schalter von iOS als eigenes Element. Er ist rund 63 Punkt breit, alles Breitere ist wieder die Zeile.
         for found in [target, target.descendants(matching: .switch).firstMatch] {
-            if let frame = place(of: found), frame.width < 90 { return found.coordinate(withNormalizedOffset: CGVector(dx: isOn ? 0.2 : 0.8, dy: 0.5)) }
+            if let frame = place(of: found), frame.width < 90 { return found.coordinate(withNormalizedOffset: CGVector(dx: share, dy: 0.5)) }
         }
-        // Ohne dieses Element, gemessen an den Bildern: Der Schalter endet mit der Zeile oder 14 Punkt davor. Beides trifft eingeschaltet 58 und ausgeschaltet 19 Punkt vor ihrem Ende.
-        guard let edge else { return height.withOffset(CGVector(dx: isOn ? -58 : -19, dy: 0)) }
-        return height.withOffset(CGVector(dx: app.frame.maxX - edge - (isOn ? 51 : 12) - target.frame.maxX, dy: 0))
+        // Ohne dieses Element, gemessen an den Bildern: Der Schalter endet mit der Zeile oder 14 Punkt davor. 38 Punkt vor ihrem Ende treffen in beiden Fällen seine mittlere Hälfte.
+        let end = height ?? target.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5)), shift = (0.5 - share) * 63
+        guard let edge else { return end.withOffset(CGVector(dx: -38 - shift, dy: 0)) }
+        return end.withOffset(CGVector(dx: app.frame.maxX - edge - 32 - shift - target.frame.maxX, dy: 0))
+    }
+
+    /// Nur zum Messen: tippt genau einmal auf den Schalter, `share` als Anteil seiner Breite. `nil`: Er steht danach anders. Sonst, was die App von der Berührung sah.
+    func missedFlip(_ text: String, at share: CGFloat) -> String? {
+        let target = element(text, in: .switch), before = target.value as? String ?? ""
+        touch(target, at: spot(on: target, share: share))
+        guard XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value != %@", before), object: target)], timeout: 5) != .completed else { return nil }
+        note("TIPP OHNE WIRKUNG \(described(target))")
+        return noteMovement("nach wirkungslosem Tipp")
     }
 
     /// Zieht die Seite am linken Rand, dort liegt kein Knopf, und hält am Ende an. Höhen und Abstand vom Rand als Anteil des Bildschirms.

@@ -57,6 +57,18 @@ enum Zuruf {
     @MainActor private static var trace: [String] = []
     /// Die letzten Berührungen: wo, worauf und wie sie endeten. Kam ein Tipp an und bewirkte nichts, steht hier, warum.
     @MainActor static var touches: String { trace.isEmpty ? "nichts" : trace.joined(separator: "; ") }
+    @MainActor private static var isRolling = false
+    @MainActor private static var began: TimeInterval = 0
+    /// Vor der Zustellung: Rollt die Seite unter dem Finger noch, hält iOS sie mit dem Tipp an, und danach wäre davon nichts mehr zu sehen.
+    @MainActor fileprivate static func look(_ event: UIEvent) {
+        guard event.type == .touches, let touch = event.allTouches?.first(where: { $0.phase == .began }) else { return }
+        began = touch.timestamp; isRolling = false
+        var view = touch.view ?? touch.window?.hitTest(touch.location(in: touch.window), with: nil)
+        while let current = view {
+            if let area = current as? UIScrollView, area.isDragging || area.isDecelerating { isRolling = true }
+            view = current.superview
+        }
+    }
     /// Nach der Zustellung, dann steht fest, welche Gesten sie genommen haben.
     @MainActor fileprivate static func follow(_ event: UIEvent) {
         guard event.type == .touches else { return }
@@ -64,7 +76,10 @@ enum Zuruf {
             let phase = switch touch.phase { case .began: "Beginn"; case .ended: "Ende"; default: "Abbruch" }
             let place = touch.location(in: nil), target = touch.view.map { String(describing: type(of: $0)).prefix(40) } ?? "nichts"
             let taken = (touch.gestureRecognizers ?? []).filter { [.began, .changed, .ended].contains($0.state) }.map { String(describing: type(of: $0)).prefix(40) }
-            trace.append("\(phase) \(Int(place.x)),\(Int(place.y)) auf \(target)" + (taken.isEmpty ? "" : " für \(taken.joined(separator: ", "))"))
+            let gestures = taken.isEmpty ? "" : " für \(taken.joined(separator: ", "))"
+            var note = " nach \(Int((touch.timestamp - began) * 1000)) ms"
+            if touch.phase == .began { note = isRolling ? ", Seite rollt" : "" }
+            trace.append("\(phase) \(Int(place.x)),\(Int(place.y)) auf \(target)\(gestures)\(note)")
         }
         trace = Array(trace.suffix(6))
     }
@@ -93,6 +108,7 @@ extension UIApplication {
     /// Nach dem Tausch in `Zuruf.reportsTouches` ist das hier `sendEvent`, und der Aufruf darin meint das Original von iOS.
     @objc fileprivate func sendEventWatched(_ event: UIEvent) {
         Zuruf.seen(event)
+        Zuruf.look(event)
         sendEventWatched(event)
         Zuruf.follow(event)
     }
