@@ -24,8 +24,8 @@ struct KraftAbschluss: View {
 private struct KraftAnstrengung: View {
     @Environment(\.dismiss) private var dismiss
     let control: KraftSteuerung
-    /// Mitte der Skala, wie im Entwurf.
-    @State private var value = 6
+    /// Beginnt in der Mitte der Skala, wie im Entwurf. Hat eine Mitteilung die Seite geschlossen, hält `keptEffort` die Wahl.
+    @State private var value: Int
     /// Gilt ab dem Öffnen: Wer hier überlegt, trainiert nicht mehr.
     @State private var end: Date
     /// Kleines iPhone: engere Abstände, damit alles ohne Rollen zu sehen ist.
@@ -33,7 +33,11 @@ private struct KraftAnstrengung: View {
     @State private var hasHomeBar = true
     @State private var isTurning = false
 
-    init(control: KraftSteuerung) { self.control = control; _end = State(initialValue: control.suggestedEnd) }
+    init(control: KraftSteuerung) {
+        self.control = control
+        _value = State(initialValue: control.keptEffort ?? 6)
+        _end = State(initialValue: control.suggestedEnd)
+    }
 
     private var detail: String {
         TrainingText.joined([TrainingText.length(control.session.activeSeconds(from: control.session.start, to: end))])
@@ -53,11 +57,12 @@ private struct KraftAnstrengung: View {
         .onGeometryChange(for: Bool.self) { $0.safeAreaInsets.bottom > 0 } action: { hasHomeBar = $0 }
         // Beim Drehen zieht der Finger auch nach unten, das Blatt soll dabei stehen bleiben.
         .interactiveDismissDisabled(isTurning)
+        .onChange(of: value) { control.keptEffort = value }
     }
 
     private var back: some View {
         HStack {
-            Button { dismiss() } label: { FitnessKreis("chevron.left", size: 45) }.buttonStyle(.tap).accessibilityLabel("Zurück zum Training")
+            Button { control.keptEffort = nil; dismiss() } label: { FitnessKreis("chevron.left", size: 45) }.buttonStyle(.tap).accessibilityLabel("Zurück zum Training")
             Spacer(minLength: 0)
         }
         .padding(.horizontal, Theme.Space.l).padding(.top, isTight ? 10 : Theme.Space.l)

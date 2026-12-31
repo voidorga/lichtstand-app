@@ -7,6 +7,8 @@ struct RoutinenView: View {
     @Environment(AppModel.self) private var model
     @Environment(TrainingAblauf.self) private var flow
     @State private var sheet: RoutinenBlatt?
+    /// Vor dem Start steht erst da, was dran ist.
+    @State private var starting: UUID?
     @State private var toDelete: Routine?
     @State private var category: String?
 
@@ -32,6 +34,7 @@ struct RoutinenView: View {
                 ToolbarItem(placement: .primaryAction) { Button { sheet = .edit(Routine(name: "")) } label: { Image(systemName: "plus") }.accessibilityLabel("Neue Routine") }
             }
         }
+        .navigationDestination(item: $starting) { RoutineVorDemStart(routineID: $0) }
         .sheet(item: $sheet) { sheet in
             switch sheet {
             case .edit(let routine): RoutineEditor(routine: routine)
@@ -74,7 +77,7 @@ struct RoutinenView: View {
 
     private func card(_ routine: Routine) -> some View {
         RoutineKarte(routine: routine, detail: detail(routine), open: { sheet = .edit(routine) },
-                     start: { flow.start(TrainingStart(title: routine.name, routineID: routine.id), model: model) }, menu: menu(routine))
+                     start: { starting = routine.id }, menu: menu(routine))
     }
 
     private func menu(_ routine: Routine) -> some View {

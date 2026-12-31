@@ -6,20 +6,16 @@ import SwiftUI
 struct EigeneUebungView: View {
     /// Womit eine neue Übung beginnt. Das Blatt bekommt es als Ziel mit (`.sheet(item:)`): Hinter einem Schalter baute iOS es mit dem Stand vor der Suche.
     struct Beginn: Identifiable { let id = UUID(); var name = "", filter = ExerciseFilter() }
-    /// Wie ein Satz dieser Übung zählt.
-    private enum Unit: Hashable { case weight, repsOnly, seconds }
-    private struct Draft: Equatable {
-        var name = "", roles = MuscleRoles(), equipment = Equipment.barbell, unit = Unit.weight, hint = ""
-        var cleanName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
-    }
 
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
-    private let existing: Exercise?, original: Draft, isAdded: Bool, saved: (Exercise) -> Void
+    private let existing: Exercise?, original: ExerciseDraft, isAdded: Bool, saved: (Exercise) -> Void
     /// Das gewählte Gerät steht beim Öffnen vorn, sonst läge es vielleicht außerhalb des Bildes.
-    private let devices: [Equipment]
-    @State private var draft: Draft
+    @State private var devices: [Equipment]
+    @State private var draft: ExerciseDraft
+    /// Gesichert oder verworfen. Danach ändert höchstens noch die Autokorrektur etwas, das wäre kein Entwurf.
+    @State private var isDone = false
     /// Was fehlt, steht erst da, wenn jemand sichern wollte.
     @State private var hasTried = false
     @State private var asksDiscard = false
@@ -28,7 +24,7 @@ struct EigeneUebungView: View {
 
     /// `isAdded`: Danach kommt sie gleich in die Auswahl.
     init(_ beginning: Beginn, isAdded: Bool = false, saved: @escaping (Exercise) -> Void = { _ in }) {
-        var draft = Draft()
+        var draft = ExerciseDraft()
         draft.name = beginning.name.trimmingCharacters(in: .whitespaces)
         let filter = beginning.filter
         if filter.muscles.count == 1 { draft.roles = MuscleRoles(primary: Array(filter.muscles)) }
@@ -36,22 +32,25 @@ struct EigeneUebungView: View {
         self.init(nil, draft, isAdded: isAdded, saved: saved)
     }
     init(editing exercise: Exercise) {
-        let unit: Unit = exercise.isTimed ? .seconds : exercise.countsRepsOnly == true ? .repsOnly : .weight
+        let unit: ExerciseDraft.Unit = exercise.isTimed ? .seconds : exercise.countsRepsOnly == true ? .repsOnly : .weight
         let roles = MuscleRoles(primary: exercise.primary, secondary: exercise.secondary)
-        self.init(exercise, Draft(name: exercise.name, roles: roles, equipment: exercise.equipment, unit: unit, hint: exercise.hint), isAdded: false) { _ in }
+        self.init(exercise, ExerciseDraft(name: exercise.name, roles: roles, equipment: exercise.equipment, unit: unit, hint: exercise.hint), isAdded: false) { _ in }
     }
-    private init(_ existing: Exercise?, _ draft: Draft, isAdded: Bool, saved: @escaping (Exercise) -> Void) {
+    private init(_ existing: Exercise?, _ draft: ExerciseDraft, isAdded: Bool, saved: @escaping (Exercise) -> Void) {
         self.existing = existing; original = draft; self.isAdded = isAdded; self.saved = saved
-        devices = [draft.equipment] + Equipment.choices.filter { $0 != draft.equipment }
+        _devices = State(initialValue: Self.devices(first: draft.equipment))
         _draft = State(initialValue: draft)
     }
+    private static func devices(first: Equipment) -> [Equipment] { [first] + Equipment.choices.filter { $0 != first } }
+
+    private var cleanName: String { draft.name.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     /// Ein unveränderter Name bleibt erlaubt, auch wenn der Katalog inzwischen eine gleichnamige Übung mitbringt.
     private var isTaken: Bool {
-        draft.cleanName != existing?.name && model.exercises.contains { $0.id != existing?.id && $0.name.localizedCaseInsensitiveCompare(draft.cleanName) == .orderedSame }
+        cleanName != existing?.name && model.exercises.contains { $0.id != existing?.id && $0.name.localizedCaseInsensitiveCompare(cleanName) == .orderedSame }
     }
     private var problem: String? {
-        if draft.cleanName.isEmpty { return "Gib der Übung einen Namen." }
+        if cleanName.isEmpty { return "Gib der Übung einen Namen." }
         if isTaken { return "Eine Übung mit diesem Namen gibt es schon." }
         return draft.roles.primary.isEmpty ? "Wähle einen Hauptmuskel." : nil
     }
@@ -65,13 +64,24 @@ struct EigeneUebungView: View {
                 .navigationTitle(existing == nil ? "Eigene Übung" : "Übung bearbeiten").navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button("Abbrechen", systemImage: "xmark") { focus = nil; if draft == original { dismiss() } else { asksDiscard = true } }
-                            .confirmationDialog("Änderungen verwerfen?", isPresented: $asksDiscard, titleVisibility: .visible) { Button("Verwerfen", role: .destructive) { dismiss() } }
+                        Button("Abbrechen", systemImage: "xmark") { focus = nil; if draft == original { end(); dismiss() } else { asksDiscard = true } }
+                            .confirmationDialog("Änderungen verwerfen?", isPresented: $asksDiscard, titleVisibility: .visible) { Button("Verwerfen", role: .destructive) { end(); dismiss() } }
                     }
                 }
         }
         .interactiveDismissDisabled(draft != original)
+        .onAppear(perform: resume)
+        .onChange(of: draft) { if !isDone { TrainingAblauf.shared.exerciseDrafts.keep(draft, before: original, for: existing?.id) } }
     }
+
+    /// Hat zuletzt etwas anderes das Blatt geschlossen, etwa eine Mitteilung, steht wieder da, was schon eingetragen war.
+    private func resume() {
+        let kept = TrainingAblauf.shared.exerciseDrafts.draft(for: existing?.id, start: original)
+        guard draft == original, kept != original else { return }
+        draft = kept
+        devices = Self.devices(first: kept.equipment)
+    }
+    private func end() { isDone = true; TrainingAblauf.shared.exerciseDrafts.drop(existing?.id) }
 
     @ViewBuilder private var actions: some View {
         if let problem, hasTried || isTaken { Text.ganz(problem).font(.footnote).foregroundStyle(Theme.attention).multilineTextAlignment(.center).padding(.bottom, Theme.Space.xs) }
@@ -153,13 +163,14 @@ struct EigeneUebungView: View {
     private func save() {
         guard problem == nil else { hasTried = true; return }
         var exercise = Exercise(
-            id: existing?.id ?? "eigen-\(UUID().uuidString)", name: draft.cleanName, primary: draft.roles.primary, secondary: draft.roles.secondary,
+            id: existing?.id ?? "eigen-\(UUID().uuidString)", name: cleanName, primary: draft.roles.primary, secondary: draft.roles.secondary,
             equipment: draft.equipment, isTimed: draft.unit == .seconds, hint: draft.hint.trimmingCharacters(in: .whitespacesAndNewlines))
         exercise.countsRepsOnly = draft.unit == .repsOnly ? true : nil
         let new = exercise
         model.update(\.customExercises) { list in
             if let i = list.firstIndex(where: { $0.id == new.id }) { list[i] = new } else { list.append(new) }
         }
+        end()
         dismiss()
         saved(new)
     }

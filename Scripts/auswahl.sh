@@ -106,6 +106,7 @@ App/Bereiche/Training/TrainingMuskelnView.swift||Auswertungen/testSeiten Auswert
 App/Bereiche/Training/TrainingAusdauerView.swift||Auswertungen/testSeiten Auswertungen/testUmschalten
 App/Bereiche/Training/TrainingKraftverlaufView.swift||Auswertungen/testSeiten Auswertungen/testUmschalten
 App/Bereiche/Training/TrainingStand.swift||Auswertungen/testWege Bilder/testHauptseiten
+App/Bereiche/Training/UebungEigene.swift||Uebungen/testEigeneUebung KraftLeiste/testEntwuerfe Uebungen/testGrosseSchrift
 App/Bereiche/Training/Uebung*||Uebungen/testListeSucheFilterUndDetail Uebungen/testFilterUndKeinTreffer Uebungen/testUebungsseite Uebungen/testEigeneUebung Uebungen/testGrosseSchrift
 App/Bereiche/Training/MuskelKarte.swift||Uebungen/testUebungsseite Uebungen/testEigeneUebung
 App/Bereiche/Training/PlanBeispiel.swift||Plaene/testSeiten PlanErstellen/testSeiten
@@ -116,11 +117,11 @@ App/Bereiche/Training/PlanVorschau.swift||PlanErstellen/testVorlage PlanErstelle
 App/Bereiche/Training/PlanVorlagen.swift||PlanErstellen/testVorlage PlanErstellen/testSeiten
 App/Bereiche/Training/PlanSelbst.swift||PlanErstellen/testSelbstBauen PlanErstellen/testVorlage PlanErstellen/testSeiten
 App/Bereiche/Training/Plan*||Plaene/testSeiten Plaene/testGrosseSchrift Plaene/testPausierenUndVerschieben Plaene/testVerpasstesVerschieben Ablauf/testPlanBearbeiten
-App/Bereiche/Training/VorDemStart.swift||Plaene/testSeiten Plaene/testGrosseSchrift Plaene/testAuslassenUndStarten Plaene/testVerpasstesVerschieben
+App/Bereiche/Training/VorDemStart.swift||Uebungen/testStartAusDerListe Plaene/testSeiten Plaene/testGrosseSchrift Plaene/testAuslassenUndStarten Plaene/testVerpasstesVerschieben
 App/Bereiche/Training/Routine*||Uebungen/testRoutineBearbeiten Uebungen/testRoutinenOrdnen Uebungen/testLeer Uebungen/testStartAusDerListe Uebungen/testNeueUebungInRoutine Uebungen/testGrosseSchrift KIServer/testRoutineOeffnenUndZurueck
 App/Bereiche/Training/KraftKlein.swift||KraftLeiste/testZustaende KraftLeiste/testAndereBlaetter KraftLeiste/testDoppeltipp KraftLeiste/testNeustartUndLoeschen KraftLeiste/testDatenwechsel KraftLeiste/testGrosseSchrift
-App/Bereiche/Training/TrainingAblauf.swift||KraftLeiste/testZustaende KraftLeiste/testAndereBlaetter KraftLeiste/testDoppeltipp KraftLeiste/testNeustartUndLoeschen KraftLeiste/testDatenwechsel KraftLeiste/testZweiterStart
-App/Bereiche/Training/KraftAbschluss.swift||Kraft/testAbschluss Kraft/testRoutineAnpassen Kraft/testAbschlussOhneRoutine Kraft/testAbschlussGross Ablauf/testKrafttrainingVonAnfangBisEnde
+App/Bereiche/Training/TrainingAblauf.swift||KraftLeiste/testZustaende KraftLeiste/testAndereBlaetter KraftLeiste/testEntwuerfe KraftLeiste/testDoppeltipp KraftLeiste/testNeustartUndLoeschen KraftLeiste/testDatenwechsel KraftLeiste/testZweiterStart
+App/Bereiche/Training/KraftAbschluss.swift||KraftLeiste/testEntwuerfe Kraft/testAbschluss Kraft/testRoutineAnpassen Kraft/testAbschlussOhneRoutine Kraft/testAbschlussGross Ablauf/testKrafttrainingVonAnfangBisEnde
 App/Bereiche/Training/KraftErgebnis.swift||Kraft/testAbschluss Kraft/testRoutineAnpassen Kraft/testAbschlussOhneRoutine Kraft/testAbschlussGross Ablauf/testKrafttrainingVonAnfangBisEnde
 App/Bereiche/Training/KraftKonfetti.swift||Kraft/testAbschluss Kraft/testAbschlussGross
 App/Bereiche/Training/TrainingDetailView.swift||Kraft/testRoutineAnpassen Unterseiten/testTrainingsseiten

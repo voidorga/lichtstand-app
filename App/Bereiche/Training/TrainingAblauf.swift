@@ -30,6 +30,8 @@ final class TrainingAblauf {
     /// die Wurzel nicht immer.
     private(set) var bar: KraftSteuerung?
     var entry: TrainingEintragVorgabe?
+    /// Angefangene eigene Übungen, deren Blatt ein anderes verdrängt hat. Nur im Speicher. Hier und nicht am Training, weil es das Blatt auch ohne eines gibt.
+    @ObservationIgnored var exerciseDrafts = ExerciseDrafts()
     @ObservationIgnored private weak var router: AppRouter?
 
     /// Hält sich an die gespeicherten Daten: Nach einem Neustart steht das offene Training als Leiste da, ein gelöschtes verschwindet.
@@ -61,6 +63,7 @@ final class TrainingAblauf {
         closeSheet()
         control?.leave()
         control = nil; bar = nil
+        exerciseDrafts = ExerciseDrafts()
         KraftMitteilung.cancel(); KraftAnzeige.end(except: nil)
     }
 

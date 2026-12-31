@@ -109,6 +109,36 @@ final class KraftLeisteTests: XCTestCase {
         user.tap(user.app.buttons["Abbrechen"].firstMatch) { user.sheetTitle("Rückblick").waitForNonExistence(timeout: 8) }
     }
 
+    /// Mitten im Eintragen kommt eine Mitteilung: Die eigene Übung und die gewählte Anstrengung stehen danach wieder da. Erst „Verwerfen“ und „Zurück“ vergessen sie.
+    func testEntwuerfe() {
+        let user = begin(), name = user.app.textFields["Name der Übung"].firstMatch
+        openOwnExercise(user)
+        user.type("Handtuchrudern xy", into: name); user.settle()
+        interrupt(user)
+        open(user); openOwnExercise(user)
+        XCTAssertEqual(name.value as? String, "Handtuchrudern xy", "Die angefangene Übung ist weg"); user.photograph("kraftleiste-entwurf-uebung", in: self)
+        user.tap(close(user)) { user.app.buttons["Verwerfen"].firstMatch.waitForExistence(timeout: 8) }
+        user.tap(user.app.buttons["Verwerfen"].firstMatch) { user.sheetTitle("Eigene Übung").waitForNonExistence(timeout: 8) }
+        user.settle(); user.tap("Eigene Übung anlegen")
+        XCTAssertTrue(user.sheetTitle("Eigene Übung").waitForExistence(timeout: 10)); user.settle()
+        XCTAssertNotEqual(name.value as? String, "Handtuchrudern xy", "Eine verworfene Übung kommt zurück")
+        user.tap(close(user)) { user.sheetTitle("Eigene Übung").waitForNonExistence(timeout: 8) }
+        user.settle(); user.tap("Abbrechen"); XCTAssertTrue(user.sheetTitle("Übungen").waitForNonExistence(timeout: 8)); grown(user)
+
+        user.tap("Aufwärmsatz 1 starten"); user.tap("Satz abhaken"); user.expect("Pause läuft"); user.settle()
+        let dial = user.app.descendants(matching: .any)["anstrengung"].firstMatch
+        end(user); XCTAssertEqual(dial.value as? String, "6 von 10, Fordernd")
+        user.tap(dial, at: dial.coordinate(withNormalizedOffset: CGVector(dx: 0.897, dy: 0.393))) {
+            XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value BEGINSWITH '8 von 10'"), object: dial)], timeout: 8) == .completed
+        }
+        user.settle()
+        interrupt(user)
+        open(user); end(user); XCTAssertEqual(dial.value as? String, "8 von 10, Sehr hart", "Die gewählte Anstrengung ist weg")
+        user.photograph("kraftleiste-entwurf-anstrengung", in: self)
+        user.tap("Zurück zum Training"); XCTAssertTrue(dial.waitForNonExistence(timeout: 8)); user.settle()
+        end(user); XCTAssertEqual(dial.value as? String, "6 von 10, Fordernd", "Nach „Zurück zum Training“ bleibt die alte Wahl")
+    }
+
     /// Läuft schon ein Training, öffnet jeder Start dieses, und kein zweites beginnt.
     func testZweiterStart() {
         let user = begin()
@@ -265,6 +295,23 @@ final class KraftLeisteTests: XCTestCase {
         if let picture { user.photograph(picture, in: self) }
         user.tap("Schließen")
         XCTAssertTrue(user.sheetTitle("Änderungen").waitForNonExistence(timeout: 8), "Das Blatt der Mitteilung bleibt offen", file: file, line: line)
+        user.settle()
+    }
+    /// Aus dem laufenden Training in die Auswahl und dort zu „Eigene Übung“.
+    private func openOwnExercise(_ user: Bediener, file: StaticString = #filePath, line: UInt = #line) {
+        user.tap("Training ändern", file: file, line: line); user.tap("Übung hinzufügen", file: file, line: line)
+        XCTAssertTrue(user.sheetTitle("Übungen").waitForExistence(timeout: 10), file: file, line: line); user.settle()
+        user.tap("Eigene Übung anlegen", file: file, line: line)
+        XCTAssertTrue(user.sheetTitle("Eigene Übung").waitForExistence(timeout: 10), file: file, line: line); user.settle()
+    }
+    /// Das X von „Eigene Übung“, dahinter hat die Auswahl auch eines.
+    private func close(_ user: Bediener) -> XCUIElement { user.app.navigationBars["Eigene Übung"].buttons["Abbrechen"].firstMatch }
+    /// „Fertig“ mit offenen Sätzen, bis zur Frage nach der Anstrengung.
+    private func end(_ user: Bediener, file: StaticString = #filePath, line: UInt = #line) {
+        user.tap("Fertig", file: file, line: line)
+        let question = user.app.alerts["Training beenden?"]
+        XCTAssertTrue(question.waitForExistence(timeout: 8), "Die Rückfrage fehlt", file: file, line: line); user.settle()
+        user.tap(question.buttons["Beenden und sichern"], file: file, line: line) { user.element("Wie anstrengend war es?").waitForExistence(timeout: 10) }
         user.settle()
     }
     private func reflection(_ user: Bediener) -> XCUIElement {

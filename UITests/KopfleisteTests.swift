@@ -49,7 +49,7 @@ final class KopfleisteTests: XCTestCase {
     func testTraining() {
         roll(["plaene", "plan", "planVorlagen", "planVorschau", "planSelbst", "routinen", "uebung", "eigeneUebung", "muskeln", "trainingsbelastung", "ausdauer", "krafttraining", "katalog", "planBearbeiten", "routineBearbeiten", "uebungen", "scheiben", "nachtragen", "reihenfolge", "kraft", "kraftLeer",
               // „planPausiert“ ändert den Beispielplan und steht deshalb am Ende.
-              "zeitplan", "vorDemStart", "planPausiert"])
+              "zeitplan", "vorDemStart", "routineVorDemStart", "planPausiert"])
     }
     func testTagebuch() { roll(["ernaehrung", "essen", "verwalten", "lebensmittel", "ziele", "mahlzeit", "gericht", "naehrwerte", "qualitaet", "mengeEssen", "trinken", "eintragNeu"]) }
     /// „laborgeburt“ löscht das Geburtsdatum und steht deshalb am Ende.

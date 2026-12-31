@@ -179,7 +179,12 @@ final class UebungenTests: XCTestCase {
         let empty = Bediener("training", options: ["-eigene", "-frisch"])
         openRoutines(empty); empty.tap("Ohne Routine starten"); empty.expect("Training ändern", timeout: 15)
         let user = Bediener("training")
-        openRoutines(user); user.settle(); user.tap(user.app.buttons["Ganzkörper A starten"]); user.expect("Training ändern", timeout: 15); user.settle()
+        openRoutines(user); user.settle(); user.tap(user.app.buttons["Ganzkörper A starten"])
+        // Erst steht da, was dran ist, der Knopf unten beginnt es.
+        user.expect("Trainingsroutine", timeout: 15); user.settle(); see(small: user, "vor dem Start einer Routine")
+        XCTAssertFalse(user.element("Training ändern").exists, "Das Training beginnt schon in der Liste")
+        user.photograph("routinen-vor-dem-start", pages: 2, in: self)
+        user.tap(user.app.buttons["Starten"].firstMatch); user.expect("Training ändern", timeout: 15); user.settle()
         user.photograph("routinen-gestartet", in: self)
     }
 

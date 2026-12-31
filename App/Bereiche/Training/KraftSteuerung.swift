@@ -86,6 +86,8 @@ final class KraftSteuerung {
     @ObservationIgnored var missingField: SatzFeld?
     /// Angefangene Notizen, deren Blatt ein anderes verdrängt hat. Nur im Speicher, mit dem Training sind sie weg.
     @ObservationIgnored var noteDrafts = NoteDrafts<KraftNotiz>()
+    /// Die gewählte Anstrengung, solange der Abschluss noch nicht gesichert ist.
+    @ObservationIgnored var keptEffort: Int?
     /// Der Satz, dessen Rekord noch nicht zu sehen war.
     @ObservationIgnored private var freshRecord: UUID?
     @ObservationIgnored private let taps = TapGuard<SatzKnopf>()
@@ -425,7 +427,7 @@ final class KraftSteuerung {
 
     private func close() {
         isClosed = true
-        noteDrafts = NoteDrafts()
+        noteDrafts = NoteDrafts(); keptEffort = nil
         closed()
         saveTask?.cancel(); displayTask?.cancel()
         restTask?.cancel(); noticeTask?.cancel()

@@ -15,7 +15,6 @@ struct VorDemStart: View {
     @Environment(AppModel.self) private var model
     @Environment(TrainingAblauf.self) private var flow: TrainingAblauf?
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.dynamicTypeSize) private var typeSize
     let planID: UUID, unitID: UUID
     @State private var device = KraftGeraet.phone
     @State private var sheet: Blatt?
@@ -36,7 +35,7 @@ struct VorDemStart: View {
             VStack(spacing: 0) {
                 head(plan, item, routine, canMove: days != nil)
                 if unit.kind.isStrength {
-                    if let routine { exercises(routine) } else if item.state != .done { noRoutine }
+                    if let routine { RoutineVorschau(routine: routine) { sheet = .edit } } else if item.state != .done { noRoutine }
                 }
             }
             .padding(.horizontal, Theme.Space.l).padding(.bottom, Theme.Space.xl)
@@ -96,20 +95,6 @@ struct VorDemStart: View {
 
     // MARK: Übungen
 
-    private func exercises(_ routine: Routine) -> some View {
-        VStack(alignment: .leading, spacing: 11) {
-            HStack(spacing: Theme.Space.s) {
-                Text.ganz("Trainingsroutine").font(.headline).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).accessibilityAddTraits(.isHeader)
-                Button { sheet = .edit } label: {
-                    Text("Bearbeiten").font(.footnote.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7).foregroundStyle(Theme.text)
-                        .padding(.horizontal, 13).frame(minHeight: 30).background(Theme.Fitness.chip, in: .capsule).tapArea()
-                }
-                .buttonStyle(.tap).accessibilityLabel("Routine bearbeiten").padding(.vertical, -7)
-            }
-            ForEach(routine.blocks) { block in UebungVorschau(block: model.prefilled(block), exercise: model.exercise(block.exerciseID), name: model.exerciseName(block.exerciseID)) }
-        }
-    }
-
     private var noRoutine: some View {
         Button { sheet = .routine } label: { PlanKnopftext(title: "Routine wählen", symbol: "plus") }.buttonStyle(.fitness(.second)).disabled(model.data.routines.isEmpty)
     }
@@ -128,7 +113,7 @@ struct VorDemStart: View {
                 } else if item.state == .skipped {
                     TrainingHauptknopf("Doch machen") { model.changeUnit(unit.id, in: plan) { $0.isSkipped = nil } }.disabled(model.isWaiting(plan))
                 } else if unit.kind.isStrength {
-                    devices
+                    GeraetWahl(device: $device)
                     TrainingHauptknopf("Starten", symbol: "play.fill") { flow.start(unit, plan: plan, day: item.day, model: model) }
                 } else {
                     TrainingHauptknopf("Eintragen", symbol: "plus") { flow.start(unit, plan: plan, day: item.day, model: model) }
@@ -136,24 +121,6 @@ struct VorDemStart: View {
             }
             .padding(.horizontal, Theme.Space.l).padding(.vertical, Theme.Space.s)
         }
-    }
-
-    private var devices: some View {
-        Menu {
-            // Ein `Picker` ließe den zweiten Text weg. Im Menü macht iOS daraus nur bei `Button` und `Toggle` einen Untertitel.
-            ForEach(KraftGeraet.allCases, id: \.self) { item in
-                Toggle(isOn: Binding(get: { device == item }, set: { _ in device = item })) { Text(item.title); Text(item.detail); Image(systemName: item.symbol) }
-            }
-        } label: {
-            HStack(spacing: 6) {
-                Text.ganz("Gerät").foregroundStyle(Theme.Fitness.bright).frame(maxWidth: .infinity, alignment: .leading)
-                Text.ganz(device.title).fontWeight(.semibold).foregroundStyle(Theme.text)
-                FitnessPfeil()
-            }
-            .font(.subheadline).padding(.horizontal, 18).tapArea(maxWidth: .infinity).frame(minHeight: 50)
-            .background(Theme.Plan.device, in: .capsule).overlay { Capsule().strokeBorder(Theme.Fitness.buttonRim, lineWidth: 1) }.contentShape(.capsule)
-        }
-        .buttonStyle(.tap).accessibilityLabel("Gerät").accessibilityValue(device.title)
     }
 
     // MARK: Menü
@@ -177,6 +144,115 @@ struct VorDemStart: View {
                 }
             }
         }
+    }
+}
+
+/// Eine Routine ohne Plan, bevor sie beginnt: was dran ist und womit.
+struct RoutineVorDemStart: View {
+    @Environment(AppModel.self) private var model
+    @Environment(TrainingAblauf.self) private var flow: TrainingAblauf?
+    @Environment(\.dismiss) private var dismiss
+    let routineID: UUID
+    @State private var device = KraftGeraet.phone
+    @State private var sheet: Blatt?
+
+    private enum Blatt: String, Identifiable { case edit, settings; var id: String { rawValue } }
+
+    var body: some View {
+        if let routine = model.data.routines.first(where: { $0.id == routineID }) { page(routine) } else {
+            Theme.page.ignoresSafeArea().onAppear { dismiss() }
+        }
+    }
+
+    private func page(_ routine: Routine) -> some View {
+        ScrollView {
+            VStack(spacing: 0) {
+                head(routine)
+                RoutineVorschau(routine: routine) { sheet = .edit }
+            }
+            .padding(.horizontal, Theme.Space.l).padding(.bottom, Theme.Space.xl)
+        }
+        .unterLeisteAusblenden()
+        .untenFest(ground: Theme.Plan.unitGround) {
+            VStack(spacing: 9) {
+                GeraetWahl(device: $device)
+                TrainingHauptknopf("Starten", symbol: "play.fill") { flow?.start(TrainingStart(title: routine.name, routineID: routine.id), model: model) }
+            }
+            .padding(.horizontal, Theme.Space.l).padding(.vertical, Theme.Space.s)
+        }
+        .planGrund(Theme.Plan.unit, to: Theme.Plan.unitGround, reach: 0.26)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu("Mehr", systemImage: "ellipsis") {
+                    Button("Routine bearbeiten", systemImage: "pencil") { sheet = .edit }
+                    Button("Einstellungen", systemImage: "gearshape") { sheet = .settings }
+                }
+            }
+        }
+        .sheet(item: $sheet) { sheet in
+            switch sheet {
+            case .edit: RoutineEditor(routine: routine)
+            case .settings: KraftEinstellungen()
+            }
+        }
+    }
+
+    private func head(_ routine: Routine) -> some View {
+        let kind = WorkoutKind.strength
+        return VStack(spacing: 0) {
+            PlanKreis(kind: kind, look: .open, size: 46)
+            VStack(spacing: 5) {
+                Text.ganz(kind.name).font(.headline).foregroundStyle(kind.planColor)
+                Text.ganz(routine.name).planSchrift(25).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
+                Text.ganz(TrainingText.joined(PlanWorte.amount(routine))).font(.subheadline).foregroundStyle(Theme.Fitness.mid)
+            }
+            .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).padding(.top, 10)
+        }
+        .frame(maxWidth: .infinity).padding(.bottom, Theme.Space.xl)
+    }
+}
+
+/// Die Übungen einer Routine mit dem Weg zum Bearbeiten.
+private struct RoutineVorschau: View {
+    @Environment(AppModel.self) private var model
+    let routine: Routine, edit: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 11) {
+            HStack(spacing: Theme.Space.s) {
+                Text.ganz("Trainingsroutine").font(.headline).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).accessibilityAddTraits(.isHeader)
+                Button(action: edit) {
+                    Text("Bearbeiten").font(.footnote.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7).foregroundStyle(Theme.text)
+                        .padding(.horizontal, 13).frame(minHeight: 30).background(Theme.Fitness.chip, in: .capsule).tapArea()
+                }
+                .buttonStyle(.tap).accessibilityLabel("Routine bearbeiten").padding(.vertical, -7)
+            }
+            ForEach(routine.blocks) { block in UebungVorschau(block: model.prefilled(block), exercise: model.exercise(block.exerciseID), name: model.exerciseName(block.exerciseID)) }
+        }
+    }
+}
+
+/// Womit trainiert wird.
+private struct GeraetWahl: View {
+    @Binding var device: KraftGeraet
+
+    var body: some View {
+        Menu {
+            // Ein `Picker` ließe den zweiten Text weg. Im Menü macht iOS daraus nur bei `Button` und `Toggle` einen Untertitel.
+            ForEach(KraftGeraet.allCases, id: \.self) { item in
+                Toggle(isOn: Binding(get: { device == item }, set: { _ in device = item })) { Text(item.title); Text(item.detail); Image(systemName: item.symbol) }
+            }
+        } label: {
+            HStack(spacing: 6) {
+                Text.ganz("Gerät").foregroundStyle(Theme.Fitness.bright).frame(maxWidth: .infinity, alignment: .leading)
+                Text.ganz(device.title).fontWeight(.semibold).foregroundStyle(Theme.text)
+                FitnessPfeil()
+            }
+            .font(.subheadline).padding(.horizontal, 18).tapArea(maxWidth: .infinity).frame(minHeight: 50)
+            .background(Theme.Plan.device, in: .capsule).overlay { Capsule().strokeBorder(Theme.Fitness.buttonRim, lineWidth: 1) }.contentShape(.capsule)
+        }
+        .buttonStyle(.tap).accessibilityLabel("Gerät").accessibilityValue(device.title)
     }
 }
 

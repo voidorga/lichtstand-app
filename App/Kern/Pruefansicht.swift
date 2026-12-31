@@ -11,7 +11,7 @@ enum Pruefansicht: String, CaseIterable {
     case schlaf, erholung, belastung, stress, energie, vitalwerte, hrvMessung, hrvMessnacht, hrvEineMessung, ernaehrung, einblicke, verlauf, verlaufGewicht, trainingsdetail, essen, nachtragen
     case plaene, plan, planBearbeiten, routinen, routineBearbeiten, uebungen, uebung, eigeneUebung, muskeln, muskelnSaetze, trainingsbelastung, trainingsbelastungCardio, ausdauer, krafttraining, kraftMaximum, marker, katalog, puls, altersverlauf
     /// Planseiten in anderen Zuständen, siehe `PlanBeispiel`.
-    case plaeneAlle, plaeneLeer, planPausiert, planGeschafft, planRuhewochen, zeitplan, vorDemStart, einheitVerpasst
+    case plaeneAlle, plaeneLeer, planPausiert, planGeschafft, planRuhewochen, zeitplan, vorDemStart, routineVorDemStart, einheitVerpasst
     /// Seiten von „Plan erstellen“.
     case planVorlagen, planVorschau, planSelbst
     case startEnde, startZiele, gemischt, verwalten, menge, lebensmittel, ziele, mahlzeit, gericht, schaetzung, scheiben, barcode
@@ -288,6 +288,7 @@ enum Pruefansicht: String, CaseIterable {
         case .planRuhewochen: PlanBeispiel(show: .rested)
         case .zeitplan: PlanBeispiel(show: .schedule)
         case .vorDemStart: PlanBeispiel(show: .unit)
+        case .routineVorDemStart: if let routine = model.data.routines.first { RoutineVorDemStart(routineID: routine.id) }
         case .einheitVerpasst: PlanBeispiel(show: .missed)
         case .planVorlagen: PlanBeispiel(show: .templates)
         case .planVorschau: PlanBeispiel(show: .preview)
