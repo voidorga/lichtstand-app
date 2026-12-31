@@ -48,14 +48,15 @@ struct StartView: View {
 
     /// In großer Schrift, auf kurzen Bildschirmen schon früher, stehen die Angaben untereinander statt um die Kugel.
     private var isList: Bool { typeSize.isAccessibilitySize || height < 740 && typeSize > .xLarge }
-    private var isLeaving: Bool { flight.isOn && flight.flies }
+    /// Erst mit dem Flug. Vorher entsteht dahinter die Übersicht, und das Ausblenden bliebe mittendrin stehen.
+    private var isLeaving: Bool { flight.phase == .flying }
 
     private var suggestion: GoalSuggestion { answers.suggestion(records: values.records ?? [:]) }
     private var steps: GoalSteps? { GoalSteps(suggestion.plan) }
 
     var body: some View {
         ZStack {
-            StartHimmel(step: step).opacity(isLeaving && flight.phase != .waiting ? 0 : 1).animation(.easeInOut(duration: 1.1).delay(0.3), value: flight.phase)
+            StartHimmel(step: step).opacity(isLeaving ? 0 : 1).animation(.easeInOut(duration: 1.1).delay(0.3), value: flight.phase)
                 .onGeometryChange(for: CGFloat.self, of: { $0.size.height + $0.safeAreaInsets.top + $0.safeAreaInsets.bottom }) { height = $0 }
             if step == .calculate || step == .goals && run.phase == .done && run.isVisible, let steps {
                 StartBerechnen(run: run, steps: steps, goal: suggestion.plan.goal, title: suggestion.usesHealth ? "Deine Daten sind da" : "Deine Angaben sind da", isCalm: reducesMotion, isList: isList,
@@ -68,7 +69,8 @@ struct StartView: View {
                 footer.padding(.horizontal, Theme.Space.xl).padding(.top, Theme.Space.s).padding(.bottom, Theme.Space.m)
                     .onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .global).minY }) { buttons = $0 }.abgang(isLeaving)
             }
-            .allowsHitTesting(run.phase != .done || run.isOpen)
+            // Solange die Übersicht entsteht, gälte ein Tipp auf „Wetter anzeigen“ nicht mehr.
+            .allowsHitTesting((run.phase != .done || run.isOpen) && !isBusy)
         }
         // Weiß wäre die Uhrzeit auf der goldenen Seite kaum zu lesen.
         .statusBarHidden(run.coversHeader)
