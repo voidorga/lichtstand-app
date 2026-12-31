@@ -272,18 +272,19 @@ import Testing
         let read = try JSONDecoder().decode(PlanBuild.self, from: JSONEncoder().encode(own))
         #expect(read == own, "Nach dem Neustart wüsste der Entwurf nicht mehr, was geändert ist")
 
-        var data = EditableData(plans: [], routines: [old])
+        var data = EditableData(routines: [old])
         data.save(read, isRunning: false, completed: [], on: monday)
         #expect(data.routines.count == 2 && data.routines.first { $0.id == old.id } == new, "Genau einmal, mit der Änderung")
 
         // Inzwischen auch in der Liste geändert: Keine der beiden Änderungen geht verloren.
         var later = old
         later.name = "In der Liste geändert"
-        data = EditableData(plans: [], routines: [later])
+        data = EditableData(routines: [later])
         data.save(read, isRunning: false, completed: [], on: monday)
         let copy = try #require(data.routines.first { $0.name == "Neuer Name" })
         #expect(data.routines.first == later && copy.id != old.id && copy.note == "Zweite Änderung")
-        #expect(data.plans.flatMap(\.trainingUnits).allSatisfy { $0.routineID != old.id })
+        let saved: [PlannedWorkout] = data.plans.flatMap { $0.trainingUnits }
+        #expect(saved.allSatisfy { $0.routineID != old.id })
     }
 
     /// Ohne Änderung im Entwurf bleibt eine gesicherte Routine, wie sie ist.
@@ -291,7 +292,7 @@ import Testing
         let build = try template("kurz").build(start: monday, sessions: [])
         var mine = build.routines[0]
         mine.name = "Meine"
-        var data = EditableData(plans: [], routines: [mine])
+        var data = EditableData(routines: [mine])
         data.save(build, isRunning: false, completed: [], on: monday)
         #expect(data.routines.first == mine)
     }
