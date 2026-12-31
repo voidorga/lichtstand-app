@@ -5,6 +5,8 @@ struct DayLoad {
     var cardio = 0.0, muscular = 0.0, everyday = 0.0
     var zoneMinutes = [0.0, 0.0, 0.0, 0.0, 0.0]
     var hasData = false
+    /// Puls, Schritte oder Energie vom Tag sind gemessen. Sonst zählen nur Trainings, und der Alltag fehlt.
+    var knowsEveryday = false
     /// Rohpunkte je Viertelstunde des Tages.
     var bins: [Double] = []
     /// Ausdauerminuten nach Intensität (locker, zügig, sehr hart), auch aus gefühlter Anstrengung.
@@ -130,10 +132,32 @@ struct DayLoad {
                 walking = [LoadEvent(start: min(from, day.limit), end: max(to, min(from, day.limit)), points: points)]
             }
         }
-        hasData = hasData || !r.heartRate.isEmpty || r.steps != nil || r.stepSamples != nil || r.activeKcal != nil
+        knowsEveryday = r.steps != nil || r.stepSamples != nil || Self.knowsPulse(day, previous, nextSleep) || Self.knowsEnergy(day, previous)
+        hasData = hasData || knowsEveryday || !r.heartRate.isEmpty || r.activeKcal != nil
         let a = pulse.reduce(0) { $0 + $1.points }, b = walking.reduce(0) { $0 + $1.points }
         everyday = max(a, b)
         for e in a >= b ? pulse : walking { add(e, to: day) }
+    }
+
+    /// Puls nur aus einem Training, samt der Minuten danach, oder nur aus dem Schlaf sagt nichts über den übrigen Tag.
+    /// Wer die Uhr nur nachts trägt, hat sie kurz vor dem Einschlafen und nach dem Aufwachen noch an, deshalb zählt je eine halbe Stunde zum Schlaf.
+    private static func knowsPulse(_ day: DayContext, _ previous: DayContext?, _ nextSleep: SleepSession?) -> Bool {
+        var blocked: [Span] = day.trainingSpans(tail: 600)
+        if let previous { blocked += previous.trainingSpans(tail: 600) }
+        var asleep: [Span] = day.sleepSpans
+        if let nextSleep { asleep.append(Span(nextSleep)) }
+        blocked += asleep.map { Span(start: $0.start.addingTimeInterval(-1800), end: $0.end.addingTimeInterval(1800)) }
+        return day.record.heartRate.contains { sample in !blocked.contains { $0.contains(sample.date) } }
+    }
+    /// Aktive Energie, die über die der Trainings hinausgeht. Nennt ein Training keine, lässt sich das nicht trennen.
+    private static func knowsEnergy(_ day: DayContext, _ previous: DayContext?) -> Bool {
+        guard let kcal = day.record.activeKcal else { return false }
+        let trainings = ((previous?.workouts ?? []) + day.workouts).filter { day.share(of: $0) > 0 }
+        guard !trainings.isEmpty || !day.sessions.isEmpty else { return true }
+        guard !trainings.isEmpty, trainings.allSatisfy({ $0.energyKcal != nil }) else { return false }
+        var trained = 0.0
+        for workout in trainings { trained += (workout.energyKcal ?? 0) * day.share(of: workout) }
+        return kcal - trained >= 10
     }
 
     /// Verteilt die Punkte eines Zeitraums auf die Viertelstunden. Was über den Tag hinausragt, landet am Rand.
@@ -149,6 +173,13 @@ struct DayLoad {
             bins[b] += share; left -= share
         }
         bins[last] += left
+    }
+
+    /// Geschätzt wird nur aus einem gezählten Training. Ohne Puls und Anstrengung ergibt es keine 0, sondern keinen Wert, und Puls rund um den Schlaf ist keins.
+    func rated(_ report: LoadReport) -> Rated<LoadReport> {
+        if knowsEveryday { return .sure(report) }
+        guard training > 0 else { return .missing(unrated.isEmpty ? .movement : .effort) }
+        return .estimated(Estimated(report, .trainingOnly))
     }
 
     func curve(_ day: DayContext) -> [Sample] {

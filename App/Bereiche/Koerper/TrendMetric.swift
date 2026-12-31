@@ -200,7 +200,15 @@ enum TrendMetric: String, CaseIterable, Identifiable, Hashable {
     }
 
     /// Was nötig ist, damit Werte entstehen.
-    var missingHint: String {
+    func missingHint(_ source: HealthSource) -> String {
+        guard source == .unavailable else { return hintWithHealth }
+        return switch self {
+        case .weight, .bodyFat, .leanMass, .bloodPressure, .bloodGlucose: "Trag deine Messungen hier ein, dann erscheint der Verlauf."
+        case .load: "Trag Trainings mit ihrer Anstrengung ein, dann erscheint der Verlauf."
+        default: HealthSource.noHealth
+        }
+    }
+    private var hintWithHealth: String {
         switch self {
         case .weight, .bodyFat, .leanMass: "Trag den Wert hier ein oder verbinde eine Waage mit Apple Health, dann erscheint er hier."
         case .vo2Max: "Die Apple Watch schätzt den Wert bei Läufen, Wanderungen und zügigem Gehen im Freien."
@@ -248,6 +256,13 @@ enum TrendMetric: String, CaseIterable, Identifiable, Hashable {
         case .daylight: return record?.daylightMinutes
         case .bloodGlucose: return record?.bloodGlucose
         }
+    }
+
+    /// Belastung, Erholung und Schlaf gibt es auch geschätzt.
+    private var ring: RingKind? { switch self { case .sleepScore: .sleep; case .recovery: .recovery; case .load: .load; default: nil } }
+    /// Für die Anzeige, mit den geschätzten Tagen. Einordnung, üblicher Bereich und Assistent nehmen `value`.
+    func reading(report: DayReport?, record: DayRecord?) -> ScoreReading? {
+        ring.map { report?.reading($0) } ?? value(report: report, record: record).map { ScoreReading($0) }
     }
 
     /// Zweiter, unterer Wert. Nur der Blutdruck hat einen.
@@ -417,6 +432,8 @@ struct TrendPoint: Identifiable, Hashable {
     var average: Double
     /// Unterer Wert und sein Mittel, nur beim Blutdruck.
     var lower: Double?, lowerAverage: Double?
+    /// Ob der Wert und ob sein Mittel nur geschätzt ist.
+    var isEstimated = false, isAverageEstimated = false
     var id: DayKey { day }
     /// Mittag, damit Punkte mittig über ihrem Tag stehen.
     var date: Date { day.start().addingTimeInterval(43_200) }
@@ -428,6 +445,10 @@ struct TrendSeries {
     /// Alle Werte des Zeitraums und der sechs Tage davor.
     let known: [DayKey: Double]
     let mean: Double?, previousMean: Double?
+    /// Zu wenige sichere Tage: Auch das Mittel ist dann geschätzt.
+    let isMeanEstimated: Bool
+    /// Ob im Diagramm etwas Geschätztes zu sehen ist. `showsMeans`: Dort steht das 7-Tage-Mittel, und in das zählen auch die sechs Tage vor dem Zeitraum.
+    func hasEstimates(showsMeans: Bool) -> Bool { points.contains { $0.isEstimated || showsMeans && $0.isAverageEstimated } }
     let lowerMean: Double?, previousLowerMean: Double?
     let highest: TrendPoint?, lowest: TrendPoint?
 
@@ -435,25 +456,31 @@ struct TrendSeries {
     static let minimumForComparison = 3
 
     /// `until`: letzter Tag des Zeitraums, sonst heute oder bei Tagessummen gestern.
-    @MainActor init(_ metric: TrendMetric, days: Int, until: DayKey? = nil, model: AppModel) {
+    /// `withEstimates`: nur für Seiten, die jeden geschätzten Tag auch so zeichnen. Der Assistent lässt es weg.
+    @MainActor init(_ metric: TrendMetric, days: Int, until: DayKey? = nil, withEstimates: Bool = false, model: AppModel) {
+        func reading(_ day: DayKey, _ record: DayRecord?) -> ScoreReading? {
+            withEstimates ? metric.reading(report: model.report(day), record: record) : metric.value(report: model.report(day), record: record).map { ScoreReading($0) }
+        }
         let last = until ?? (metric.needsFullDay ? DayKey.today.adding(-1) : DayKey.today)
-        var raw: [(day: DayKey, value: Double, lower: Double?)] = []
+        var raw: [(day: DayKey, value: ScoreReading, lower: Double?)] = []
         for offset in (0..<(days + 6)).reversed() {
             let day = last.adding(-offset)
             let record = model.record(day)
-            if let value = metric.value(report: model.report(day), record: record) { raw.append((day, value, metric.lowerValue(record: record))) }
+            if let value = reading(day, record) { raw.append((day, value, metric.lowerValue(record: record))) }
         }
         let first = last.adding(-(days - 1))
         var result: [TrendPoint] = []
         for item in raw where item.day >= first {
             let from = item.day.adding(-6)
             let window = raw.filter { $0.day >= from && $0.day <= item.day }
-            let average = Self.average(window.map { $0.value }) ?? item.value
-            result.append(TrendPoint(day: item.day, value: item.value, average: average, lower: item.lower, lowerAverage: Self.average(window.compactMap { $0.lower })))
+            let average = ScoreReading.mean(window.map { $0.value }) ?? item.value
+            result.append(TrendPoint(day: item.day, value: item.value.value, average: average.value, lower: item.lower, lowerAverage: Self.average(window.compactMap { $0.lower }),
+                                     isEstimated: item.value.isEstimated, isAverageEstimated: average.isEstimated))
         }
         points = result
-        known = Dictionary(raw.map { ($0.day, $0.value) }) { $1 }
-        mean = Self.average(result.map(\.value))
+        known = Dictionary(raw.map { ($0.day, $0.value.value) }) { $1 }
+        let whole = ScoreReading.mean(result.map { ScoreReading($0.value, isEstimated: $0.isEstimated) })
+        mean = whole?.value; isMeanEstimated = whole?.isEstimated == true
         lowerMean = Self.average(result.compactMap(\.lower))
         highest = result.max { $0.value < $1.value }
         lowest = result.min { $0.value < $1.value }
@@ -473,7 +500,8 @@ struct TrendSeries {
     private static func average(_ values: [Double]) -> Double? { values.isEmpty ? nil : values.reduce(0, +) / Double(values.count) }
 
     var change: Double? {
-        guard points.count >= Self.minimumForComparison, let mean, let previousMean else { return nil }
+        // Davor zählen nur sichere Werte, ein geschätztes Mittel ist damit nicht zu vergleichen.
+        guard points.count >= Self.minimumForComparison, !isMeanEstimated, let mean, let previousMean else { return nil }
         return mean - previousMean
     }
     var lowerChange: Double? {

@@ -22,15 +22,23 @@ public struct ScorePart: Codable, Sendable, Identifiable, Hashable {
     }
 }
 
+/// Schlafwert, für den nur die Dauer bekannt ist.
+public struct SleepEstimate: Codable, Sendable {
+    package let score: Double, parts: [ScorePart]
+}
+
 public struct SleepReport: Codable, Sendable {
-    public var score: Double             // 0…100
+    /// 0…100. `nil`: Der Wert ist nur geschätzt, siehe `estimate`. Dauer, Bedarf und Bettzeit gelten trotzdem.
+    public var score: Double?
+    /// Ohne sicheren Wert `.unknown`, und die Überschrift nennt nur die gemessene Dauer.
     public var standing: Standing, headline: String
-    /// Ohne die Regelmäßigkeit. Ihr Gewicht fehlt dann in der Summe.
+    public var estimate: Estimated<SleepEstimate>?
+    /// Ohne die Regelmäßigkeit. Ihr Gewicht fehlt dann in der Summe. Leer, wenn der Wert nur geschätzt ist.
     public var parts: [ScorePart]
     /// Zählt im Wert mit, steht aber nur auf der Schlafseite: Sie erzählt von den üblichen Schlafzeiten und geht an keine KI.
     public var regularity: ScorePart?
     /// Für die Schlafseite, Summe der Gewichte = 1.
-    public var allParts: [ScorePart] { parts + [regularity].compactMap { $0 } }
+    public var allParts: [ScorePart] { (estimate?.report.parts ?? parts) + [regularity].compactMap { $0 } }
     public var asleepMinutes: Double, inBedMinutes: Double, needMinutes: Double
     public var goalMinutes: Double       // Schlafziel, ohne Wahl die Empfehlung für das Alter
     public var accountMinutes: Double    // gewichtetes Schlafkonto der letzten 7 Tage, unter 0 fehlt Schlaf
@@ -68,12 +76,14 @@ public struct RecoveryReport: Codable, Sendable {
 /// Was für die Erholung fehlt. Ohne HRV oder ohne Puls gibt es keinen Wert, die übrigen Teile allein sagen zu wenig.
 public enum RecoveryGap: Error, Codable, Sendable, Equatable {
     case night, variability, pulse, heart
+    /// Die Wachzeit fehlt, deshalb ist der Wert nur geschätzt.
+    case wake
     /// So viele Nächte fehlen noch zum Vergleich.
     case comparison(Int)
 
     /// Für VoiceOver am Ring auf der Übersicht.
     public var short: String {
-        switch self { case .night: "keine Daten"; case .variability: "HRV fehlt"; case .pulse: "Puls fehlt"; case .heart: "Werte fehlen"; case .comparison: "noch unklar" }
+        switch self { case .night: "keine Daten"; case .variability: "HRV fehlt"; case .pulse: "Puls fehlt"; case .heart: "Werte fehlen"; case .wake: "Wachzeit fehlt"; case .comparison: "noch unklar" }
     }
     public var text: String {
         switch self {
@@ -81,6 +91,7 @@ public enum RecoveryGap: Error, Codable, Sendable, Equatable {
         case .variability: "Für diese Nacht fehlt eine gute Messung der HRV. Ohne sie gibt es keinen Wert."
         case .pulse: "Für diese Nacht fehlt der Puls. Ohne ihn gibt es keinen Wert."
         case .heart: "Für diese Nacht fehlen HRV und Puls. Trage deine Apple Watch beim Schlafen."
+        case .wake: "Für diese Nacht fehlt die Wachzeit, deshalb gibt es keinen sicheren Wert."
         case .comparison(1): "Zum Vergleich fehlt noch eine Nacht mit HRV und Puls."
         case .comparison(let nights): "Zum Vergleich fehlen noch \(nights) Nächte mit HRV und Puls."
         }
@@ -291,9 +302,22 @@ public struct Briefing: Codable, Sendable, Identifiable {
 public struct DayReport: Codable, Sendable, Identifiable {
     public var id: DayKey { day }
     public var day: DayKey
-    public var sleep: SleepReport?, recovery: RecoveryReport?, load: LoadReport?
-    /// Warum es keine Erholung gibt.
-    public var recoveryGap: RecoveryGap?
+    public var sleep: SleepReport?
+    public var ratedRecovery = Rated<RecoveryReport>.missing(.recovery(.night)), ratedLoad = Rated<LoadReport>.missing(.movement)
+    /// Nur sichere Werte. Geschätzte stehen am Ring und in `reading(_:)`, siehe `Ringe.swift`.
+    public var recovery: RecoveryReport? { ratedRecovery.sureReport }
+    public var load: LoadReport? { ratedLoad.sureReport }
+    /// Warum es keinen sicheren Wert für die Erholung gibt.
+    public var recoveryGap: RecoveryGap? {
+        switch ratedRecovery {
+        case .sure: nil
+        case .estimated(let estimate): switch estimate.reason { case .nights(let count), .fewNights(let count): .comparison(count); default: .wake }
+        // Am leeren Ring zählt die Nacht bis zur ersten Schätzung, hier zählen die bis zum sicheren Wert.
+        case .missing(.recovery(.comparison)): .comparison(RecoveryModel.sureNights)
+        case .missing(.recovery(let gap)): gap
+        case .missing: .night
+        }
+    }
     public var stress: StressReport?, energy: EnergyReport?
     /// Der ganze Tag fürs Stressdiagramm, auch Schlaf und Training. Nur für die Anzeige: Kennzahlen, Assistent und Widgets nehmen `stress`.
     public var stressCourse: StressCourse?
@@ -319,6 +343,9 @@ public struct Snapshot: Codable, Sendable, Equatable {
     public var tonightNeedMinutes: Double?
     /// `stress` ist das Tagesmittel, weil es keine frische Messung gibt.
     public var stressIsAverage = false
+    /// Nur geschätzte Werte, zu lesen allein mit `reading(_:)`.
+    struct Estimates: Codable, Sendable, Equatable { var load: Double?, recovery: Double?, sleep: Double? }
+    var estimates = Estimates()
     public init(day: DayKey, updated: Date = Date(), sleep: Double? = nil, recovery: Double? = nil, load: Double? = nil, targetLow: Double? = nil, targetHigh: Double? = nil, stress: Double? = nil, energy: Double? = nil, sleepMinutes: Double? = nil, needMinutes: Double? = nil, energyCurve: [Sample] = [], stressCurve: [Sample] = [], headline: String = "", waterMl: Double = 0, waterGoalMl: Double = 2500, bedtime: Date? = nil, tonightNeedMinutes: Double? = nil) {
         self.day = day; self.updated = updated; self.sleep = sleep; self.recovery = recovery; self.load = load; self.targetLow = targetLow; self.targetHigh = targetHigh; self.stress = stress; self.energy = energy; self.sleepMinutes = sleepMinutes; self.needMinutes = needMinutes; self.energyCurve = energyCurve; self.stressCurve = stressCurve; self.headline = headline; self.waterMl = waterMl; self.waterGoalMl = waterGoalMl; self.bedtime = bedtime; self.tonightNeedMinutes = tonightNeedMinutes
     }
@@ -338,6 +365,7 @@ public struct Snapshot: Codable, Sendable, Equatable {
         waterMl = try number(.waterMl) ?? 0; waterGoalMl = try number(.waterGoalMl) ?? 2500
         bedtime = try c.decodeIfPresent(Date.self, forKey: .bedtime)
         stressIsAverage = try c.decodeIfPresent(Bool.self, forKey: .stressIsAverage) ?? false
+        estimates = try c.decodeIfPresent(Estimates.self, forKey: .estimates) ?? Estimates()
         // Bis 1.1 konnten hier erfundene Werte stehen. Davon bleibt nichts, der nächste Stand bringt die eigenen.
         if Self.wasInvented(decoder) { self = Snapshot(day: day, updated: updated) }
     }
@@ -350,6 +378,8 @@ public struct Snapshot: Codable, Sendable, Equatable {
 }
 
 public extension SleepReport {
+    /// Ohne Wachzeit gibt es weder Effizienz noch Wachphasen. `efficiency` und `awakenings` stehen dann auf 100 % und 0 und dürfen nirgends stehen.
+    var knowsWake: Bool { estimate == nil }
     /// Phasen in fester Reihenfolge. Misst die Uhr Phasen, steht auch eine ohne Minuten da, sonst nur, was es wirklich gibt.
     var shownStages: [SleepStage] {
         func minutes(_ stage: SleepStage) -> Double { stageMinutes[stage] ?? 0 }

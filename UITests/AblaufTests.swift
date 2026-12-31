@@ -752,6 +752,43 @@ final class AblaufTests: XCTestCase {
         page.photograph("erholung-ohne-hrv", pages: 3, in: self)
     }
 
+    /// Jeder Ring ist sicher, geschätzt oder leer. „geschätzt“ steht am Ring und auf seiner Seite, und wer einen leeren sieht, liest warum.
+    func testRingzustaende() {
+        let cases: [(name: String, load: String, recovery: String, sleep: String, text: String?)] = [
+            ("wenige", "Prozent", "geschätzt", "Prozent", nil),
+            ("dauer", "Prozent", "geschätzt", "geschätzt", nil),
+            ("training", "geschätzt", "keine Daten", "keine Daten", "Schlaf und Erholung brauchen Apple Health."),
+            ("leer", "keine Daten", "keine Daten", "keine Daten", "Noch keine Messwerte"),
+            ("nacht", "keine Daten", "keine Daten", "keine Daten", "Für heute gibt es noch keine Werte"),
+            ("frueher", "keine Daten", "keine Daten", "keine Daten", "Heute noch keine Belastung"),
+        ]
+        for item in cases {
+            let user = Bediener("heute", options: ["-ringfall", item.name]); user.expect("Erholung", timeout: 20); user.settle()
+            for (ring, state) in [("Belastung", item.load), ("Erholung", item.recovery), ("Schlaf", item.sleep)] {
+                let shown = user.app.buttons.matching(NSPredicate(format: "label == %@", ring)).allElementsBoundByIndex.first { user.app.frame.contains($0.frame) }?.value as? String ?? "fehlt"
+                XCTAssertTrue(shown.contains(state) && shown.contains("geschätzt") == (state == "geschätzt"), "\(item.name): \(ring) sagt „\(shown)“ statt „\(state)“")
+            }
+            if let text = item.text { user.expect(text) }
+            user.photograph("ringe-" + item.name, in: self)
+        }
+        // Ohne Apple Health bleibt auch ein früherer Tag ohne Training nicht stumm.
+        let past = Bediener("heute", options: ["-ringfall", "frueher"])
+        openRing("Belastung", past); past.settle(); past.tap("Vorheriger Tag"); past.settle(); past.photograph("ringe-seite-frueher", in: self)
+        closeSheet("Belastung", past); past.expect("Keine Belastung an diesem Tag"); past.settle(); past.photograph("ringe-frueherer-tag", in: self)
+        for (page, item, text) in [("erholung", "wenige", "Geschätzt aus wenigen Nächten."), ("schlaf", "dauer", "nur die Schlafdauer bekannt"), ("belastung", "training", "Geschätzt nur aus deinem Training.")] {
+            let user = Bediener(page, options: ["-ringfall", item]); user.expect(text, timeout: 20); user.settle()
+            user.photograph("ringe-seite-" + page, pages: 3, in: self)
+        }
+    }
+
+    /// Fehlt nur die Anstrengung, bittet der Assistent darum, statt nach Pulswerten zu fragen.
+    func testAssistentBittetUmAnstrengung() {
+        let user = Bediener("assistent", options: ["-ringfall", "ohneanstrengung"])
+        user.tap("Wie hart darf ich heute trainieren?"); user.expect("wie anstrengend"); user.settle()
+        XCTAssertFalse(user.element("sobald Pulswerte").exists, "Der Assistent verlangt Pulswerte")
+        user.photograph("ringe-assistent-anstrengung", in: self)
+    }
+
     /// Die drei Werte kommen als Blatt von unten. Dahinter geht alles wie auf einer Seite, und nach dem Schließen steht wieder die Übersicht da.
     func testDetailsVonHeute() {
         let user = Bediener("heute")

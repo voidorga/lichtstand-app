@@ -65,7 +65,7 @@ public enum Engine {
             let isToday = days[i].key == today
             let age = HeartZones.plausibleAge(profile, on: days[i].start, calendar: calendar)
             weight = days[i].record.weightKg ?? weight
-            days[i].night = Night(day: days[i], previous: previous, basis: basis)
+            days[i].night = Night(day: days[i], previous: previous, basis: basis, sourceShowsWake: sleep.showsWake(before: days[i].number))
 
             // Schlaf: Bedarf dieser Nacht aus dem Vortag.
             let need = sleep.need(for: days[i].number, age: age, loadBefore: previous?.load?.score)
@@ -75,14 +75,15 @@ public enum Engine {
             }
 
             days[i].report.vitals = vitals.report(days[i])
-            switch recovery.report(days[i], sleep: parts ?? [], vitals: days[i].report.vitals) {
-            case .success(let report): days[i].report.recovery = report
-            case .failure(let gap): days[i].report.recoveryGap = gap
-            }
+            days[i].report.ratedRecovery = recovery.report(days[i], sleep: parts ?? [], vitals: days[i].report.vitals, isToday: isToday)
             recovery.add(days[i])
 
+            // Eine nur geschätzte Erholung verschiebt weder Ziel noch Obergrenze der Belastung.
             let hasUnusualVitals = days[i].report.unusualVitals.count > 1, isTired = days[i].report.recovery?.standing == .attention
-            if hasUnusualVitals, days[i].report.recovery?.standing == .good { days[i].report.recovery?.headline = "Gut erholt, aber auffällige Werte" }
+            if hasUnusualVitals, case .sure(var rested) = days[i].report.ratedRecovery, rested.standing == .good {
+                rested.headline = "Gut erholt, aber auffällige Werte"
+                days[i].report.ratedRecovery = .sure(rested)
+            }
             // Für Belastung und Stress zählt weiter der Ruhepuls aus Apple Health, unabhängig von `NightBasis`.
             resting.add(days[i].number, days[i].record.restingHeartRate ?? days[i].night?.heartRate)
             let rest = resting.stats(before: days[i].number + 1)?.mean ?? 60
@@ -97,7 +98,7 @@ public enum Engine {
             if load.hasData {
                 let target = LoadScore.target(recentScores: scores.values(before: days[i].number, window: 14), recovery: days[i].report.recovery?.score,
                                               isCautious: isTired || hasUnusualVitals)
-                days[i].report.load = LoadScore.report(load, day: days[i], target: target, isToday: isToday)
+                days[i].report.ratedLoad = load.rated(LoadScore.report(load, day: days[i], target: target, isToday: isToday))
                 scores.add(days[i].number, load.score)
             }
 

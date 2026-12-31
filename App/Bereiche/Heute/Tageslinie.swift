@@ -7,18 +7,24 @@ import SwiftUI
 struct DaySeries {
     struct Point: Identifiable {
         let day: DayKey, value: Double?, band: ClosedRange<Double>?
+        /// Nur bei Belastung, Erholung und Schlaf.
+        var isEstimated = false
         var id: DayKey { day }
         /// Mittag, damit Punkte mittig über ihrem Tag stehen.
         var date: Date { day.start().addingTimeInterval(43_200) }
     }
-    struct Known: Identifiable { let day: DayKey, date: Date, value: Double; var id: DayKey { day } }
+    struct Known: Identifiable { let day: DayKey, date: Date, value: Double, isEstimated: Bool; var id: DayKey { day } }
 
     let points: [Point]
     /// Mittel der gezeigten Tage. Wächst der Wert über den Tag, zählt der laufende Tag nicht mit.
     let average: Double?
+    /// Zu wenige sichere Tage: Auch das Mittel ist dann geschätzt.
+    var isAverageEstimated = false
 
-    var known: [Known] { points.compactMap { (p: Point) -> Known? in p.value.map { Known(day: p.day, date: p.date, value: $0) } } }
+    var known: [Known] { points.compactMap { (p: Point) -> Known? in p.value.map { Known(day: p.day, date: p.date, value: $0, isEstimated: p.isEstimated) } } }
     var count: Int { points.filter { $0.value != nil }.count }
+    var estimatedCount: Int { points.filter(\.isEstimated).count }
+    func averageText(_ text: (Double) -> String) -> String? { average.map { ScoreReading($0, isEstimated: isAverageEstimated).full(text($0)) } }
 
     func point(at date: Date?) -> Point? {
         guard let date else { return nil }
@@ -77,6 +83,16 @@ extension AppModel {
     }
 }
 
+extension AppModel {
+    /// Belastung, Erholung oder Schlaf mit den geschätzten Tagen, sie sind im Diagramm gestrichelt. Der Bereich `band` kennt nur sichere Werte.
+    func series(_ count: Int = 14, grows: Bool = false, of kind: RingKind, band: (DayKey) -> ClosedRange<Double>? = { _ in nil }) -> DaySeries {
+        let days = (0..<count).reversed().map { selectedDay.adding(-$0) }, readings = days.map { report($0)?.reading(kind) }
+        let points = zip(days, readings).map { day, reading in DaySeries.Point(day: day, value: reading?.value, band: band(day), isEstimated: reading?.isEstimated == true) }
+        let mean = ScoreReading.mean(zip(days, readings).compactMap { day, reading in grows && day == .today ? nil : reading })
+        return DaySeries(points: points, average: mean?.value, isAverageEstimated: mean?.isEstimated == true)
+    }
+}
+
 /// Linie im Farbverlauf mit Punkten, Bereich als Band und gestricheltem Durchschnitt.
 struct DayLine: View {
     let name: String, series: DaySeries, ramp: Ramp
@@ -125,6 +141,7 @@ struct DayLine: View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
             if namesMean { caption(place == .caption ? mean : nil) }
             chart(known, pick, selection == nil ? place.spot : nil)
+            if series.estimatedCount > 0 { EstimateKey() }
         }
     }
 
@@ -132,7 +149,7 @@ struct DayLine: View {
     private func caption(_ mean: Double?) -> some View {
         ZStack(alignment: .leading) {
             Color.clear.frame(height: ScrubPoint.labelRoom - Theme.Space.s)
-            if let mean { Text.ganz("Durchschnitt \(text(mean))").font(.footnote.monospacedDigit()).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true) }
+            if mean != nil, let average = series.averageText(text) { Text.ganz("Durchschnitt \(average)").font(.footnote.monospacedDigit()).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true) }
         }
         .opacity(selection == nil ? 1 : 0)
     }
@@ -152,16 +169,16 @@ struct DayLine: View {
         }
         .chartYScale(domain: bounds)
         .dayAxis(domain, every: 4).valueAxis(marks)
-        .measuresMean(mean.map(text), $measure)
+        .measuresMean(mean.map { shortMean($0) }, $measure)
         .frame(height: height)
         .modifier(DaySelection(selection: $selection, point: isRich ? touched : nil, scrubs: isRich, day: series.point(at: selection)?.day))
-        .chartSummary("\(name), \(known.count) von \(series.points.count) Tagen mit Werten\(series.average.map { ", Durchschnitt \(text($0))" } ?? "")")
+        .chartSummary("\(name), \(known.count) von \(series.points.count) Tagen mit Werten\(series.estimatedCount > 0 ? ", davon \(series.estimatedCount) geschätzt" : "")\(series.averageText(text).map { ", Durchschnitt \($0)" } ?? "")")
     }
 
     /// Was am Finger steht: der Tag mit seinem Wert oder eine Lücke.
     private var touched: ScrubPoint? {
         guard let point = series.point(at: selection) else { return nil }
-        let caption = HeuteText.shortDay(point.date)
+        let caption = HeuteText.shortDay(point.date) + (point.isEstimated ? ", \(Ring.mark)" : "")
         guard let value = point.value else { return .missing(at: point.date, caption: caption, value: "Keine Daten") }
         return ScrubPoint(x: point.date, y: value, value: text(value), caption: caption, color: tone(value))
     }
@@ -183,24 +200,27 @@ struct DayLine: View {
     }
 
     @ChartContentBuilder private func line(_ known: [DaySeries.Known]) -> some ChartContent {
-        ForEach(known) { (point: DaySeries.Known) in
-            LineMark(x: .value("Tag", point.date), y: .value(name, point.value))
-                .foregroundStyle(gradient())
-                .lineStyle(StrokeStyle(lineWidth: isRich ? 3 : 2.4, lineCap: .round, lineJoin: .round))
-                .alignsMarkStylesWithPlotArea()
+        ForEach(ScoreReading.stretches(known.map(\.isEstimated))) { (stretch: ScoreReading.Stretch) in
+            ForEach(known[stretch.range]) { (point: DaySeries.Known) in
+                LineMark(x: .value("Tag", point.date), y: .value(name, point.value), series: .value("Reihe", "Linie \(stretch.id)"))
+                    .foregroundStyle(gradient())
+                    .lineStyle(StrokeStyle(lineWidth: isRich ? 3 : 2.4, lineCap: .round, lineJoin: .round, dash: EstimateKey.dash(stretch.isEstimated)))
+                    .alignsMarkStylesWithPlotArea()
+                    .opacity(EstimateKey.fade(stretch.isEstimated))
+            }
         }
     }
 
     @ChartContentBuilder private func dots(_ known: [DaySeries.Known]) -> some ChartContent {
         ForEach(known) { (point: DaySeries.Known) in
             PointMark(x: .value("Tag", point.date), y: .value(name, point.value))
-                .symbol { Circle().fill(surface).overlay { Circle().strokeBorder(tone(point.value), lineWidth: isRich ? 2.4 : 1.8) }.frame(width: isRich ? 10 : 8, height: isRich ? 10 : 8) }
+                .symbol { Circle().fill(surface).overlay { Circle().strokeBorder(tone(point.value).opacity(EstimateKey.fade(point.isEstimated)), lineWidth: isRich ? 2.4 : 1.8) }.frame(width: isRich ? 10 : 8, height: isRich ? 10 : 8) }
         }
     }
 
     private func bigDot(_ point: DaySeries.Known) -> some ChartContent {
         PointMark(x: .value("Tag", point.date), y: .value(name, point.value))
-            .symbol { Circle().fill(tone(point.value)).overlay { Circle().strokeBorder(Theme.text, lineWidth: 2) }.frame(width: 13, height: 13) }
+            .symbol { Circle().fill(surface).overlay { Circle().fill(tone(point.value).opacity(point.isEstimated ? 0.35 : 1)) }.overlay { Circle().strokeBorder(Theme.text, lineWidth: 2) }.frame(width: 13, height: 13) }
     }
 
     @ChartContentBuilder private var averageLine: some ChartContent {
@@ -211,7 +231,24 @@ struct DayLine: View {
 
     /// Eigene Marke ganz vorn, damit Linie und Punkte die Kapsel nicht schneiden.
     @ChartContentBuilder private func averageLabel(_ spot: LabelSpot?) -> some ChartContent {
-        if let average = mean { RuleMark(y: .value("Durchschnitt", average)).foregroundStyle(Color.clear).meanCapsule(spot, text(average), tone(average)) }
+        if let average = mean { RuleMark(y: .value("Durchschnitt", average)).foregroundStyle(Color.clear).meanCapsule(spot, shortMean(average), tone(average)) }
+    }
+    /// In der Kapsel ist für „geschätzt“ kein Platz, dort steht „~“.
+    private func shortMean(_ mean: Double) -> String { ScoreReading(mean, isEstimated: series.isAverageEstimated).short(text(mean)) }
+}
+
+/// Erklärt unter einem Diagramm die gestrichelten Stücke. VoiceOver hört es schon in der Zusammenfassung.
+struct EstimateKey: View {
+    static let opacity = 0.55
+    static func dash(_ isEstimated: Bool) -> [CGFloat] { isEstimated ? [2, 6] : [] }
+    static func fade(_ isEstimated: Bool) -> Double { isEstimated ? opacity : 1 }
+    var body: some View {
+        HStack(spacing: 6) {
+            Path { path in path.move(to: CGPoint(x: 1, y: 2)); path.addLine(to: CGPoint(x: 21, y: 2)) }
+                .stroke(Theme.textSoft, style: StrokeStyle(lineWidth: 2.4, lineCap: .round, dash: [1, 5])).frame(width: 22, height: 4)
+            Text.ganz("geschätzt")
+        }
+        .font(.caption).foregroundStyle(Theme.textSoft).accessibilityHidden(true)
     }
 }
 
@@ -231,6 +268,8 @@ struct TwoWeekSection: View {
     let title: String, ramp: Ramp
     /// Ohne Angabe gibt es keinen langen Verlauf, etwa beim Essen-Score.
     var metric: TrendMetric?
+    /// Für die drei Ringe statt `value`: Dann sind auch die geschätzten Tage zu sehen.
+    var ring: RingKind?
     /// Wächst der Wert über den Tag, zählt der laufende Tag nicht zum Durchschnitt.
     var grows = false
     /// Skala eng um die eigenen Werte statt 0 bis 100. Die Farbe gehört weiter zum Wert selbst.
@@ -243,14 +282,14 @@ struct TwoWeekSection: View {
 
     var body: some View {
         // Ohne Band: Der übliche Bereich steht im langen Verlauf.
-        let series = model.series(grows: grows, value: { (day: DayKey) in model.report(day).flatMap(value) }, band: { _ in nil })
+        let series = ring.map { model.series(grows: grows, of: $0) } ?? model.series(grows: grows, value: { (day: DayKey) in model.report(day).flatMap(value) }, band: { _ in nil })
         VStack(alignment: .leading, spacing: Abstand.header) {
             SectionHeader(title)
             TrendCard(metric: metric) {
                 if series.count < 2 {
                     Text.ganz("Ab dem zweiten Tag mit Werten siehst du hier deinen Verlauf.").font(.subheadline).foregroundStyle(Theme.textSoft)
                 } else {
-                    TrendCardHead(caption: "Durchschnitt", value: series.average.map(text) ?? "–", opens: metric != nil, isHidden: selection != nil)
+                    TrendCardHead(caption: series.isAverageEstimated ? "Durchschnitt, \(Ring.mark)" : "Durchschnitt", value: series.average.map(text) ?? "–", opens: metric != nil, isHidden: selection != nil)
                     let bounds = isClose ? close(series) : 0...100
                     DayLine(name: title, series: series, ramp: ramp, bounds: bounds, marks: isClose ? DaySeries.marks(bounds) : [0, 50, 100],
                             surface: surface.fill, height: 230, isRich: true, text: text, selection: $selection)
@@ -265,6 +304,13 @@ struct TwoWeekSection: View {
     private func close(_ series: DaySeries) -> ClosedRange<Double> {
         let own = series.bounds(fromZero: false), low = max(0, min(own.lowerBound, own.upperBound - 20))
         return low...max(min(own.upperBound, 100), low + 1)
+    }
+}
+
+extension TwoWeekSection {
+    /// Belastung, Erholung oder Schlaf, mit den geschätzten Tagen.
+    init(title: String, ramp: Ramp, metric: TrendMetric, ring: RingKind, isClose: Bool = false, text: @escaping (Double) -> String) {
+        self.init(title: title, ramp: ramp, metric: metric, ring: ring, isClose: isClose, text: text, value: { _ in nil })
     }
 }
 

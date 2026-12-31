@@ -89,7 +89,8 @@ enum Briefings {
         }
 
         if let sleep = r.sleep {
-            add(.sleep, sleep.headline, .sleep(facts(sleep, isToday: isToday, now: now, calendar: calendar)), at: morning, isWarning: sleep.standing == .attention)
+            add(.sleep, sleep.headline, .sleep(facts(sleep, isToday: isToday, now: now, calendar: calendar)), at: morning,
+                isWarning: sleep.standing == .attention || sleep.score == nil && SleepScore.isTooShort(sleep.asleepMinutes, need: sleep.needMinutes))
         }
 
         if let open = day.load?.unrated.first {

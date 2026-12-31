@@ -105,9 +105,9 @@ enum Reminders {
             } else if now.timeIntervalSince(sleep.wakeTime) < 5 * 3600 {
                 let content = UNMutableNotificationContent()
                 content.title = "Deine Nacht ist ausgewertet"
-                var text = "Schlaf \(Int(sleep.score.rounded()))"
-                if let recovery = today.recovery { text += ", Erholung \(Int(recovery.score.rounded()))" }
-                content.body = "\(text). \(sleep.headline)"
+                // Nur sichere Werte. Geschätzte stehen allein am Ring.
+                let scores = [("Schlaf", sleep.score), ("Erholung", today.recovery?.score)].compactMap { name, score in score.map { "\(name) \(Int($0.rounded()))" } }
+                content.body = scores.isEmpty ? sleep.headline : "\(scores.joined(separator: ", ")). \(sleep.headline)"
                 // Lag die schlichte Erinnerung schon da, ersetzt der Bericht sie leise.
                 if let reminder, reminder < now { content.interruptionLevel = .passive } else { content.sound = .default }
                 reporting = day

@@ -8,6 +8,8 @@ public struct CoachValues: Sendable {
         public var sleep: ShareableSleep?, recovery: RecoveryReport?, load: LoadReport?, stress: StressReport?, energy: EnergyReport?
         public var vitals: [VitalReport] = [], nutrition: NutritionReport?
         public var hrv: Double?, restingHeartRate: Double?
+        /// Diese Werte sind nur geschätzt. Die Zahl bleibt in der App, der Assistent sagt „nur geschätzt“.
+        public var onlyEstimated: Set<RingKind> = []
     }
     public let needsHealthAccess: Bool
     public let age: Double?, sex: Sex

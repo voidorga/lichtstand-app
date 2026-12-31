@@ -407,6 +407,15 @@ guarded "Anzahl der HRV-Messungen" \
   "Sie steht nur bei der HRV und unter „So wurde gemessen“, darf die HRV in der Erholung gewichten und geht nie an Assistent, Aktionen, Export für die KI oder Server." \
   "$kit"/Modelle/Koerperdaten.swift "$kit"/Rechnung/{Vitalwerte,Erholung}.swift "$kit"/Daten/Nachtspeicher.swift "$health"/HealthRead.swift \
   App/Bereiche/Heute/Vitaldiagramm.swift Packages/LichtstandKit/Sources/LichtstandAktionen/Aktionen/Fuellung.swift
+guarded "Geschätzter Wert eines Rings" \
+  'rated(Load|Recovery)|(load|recovery|sleep)Ring([^A-Za-z]|$)|EstimatedScore|SleepEstimate|RingSet|ScoreReading|withEstimates|Snapshot\.Estimates|[^A-Za-z]estimates\.' \
+  "Er steht nur mit „geschätzt“ da: am Ring (RingTile und RingSet), in Verlauf, Widgets und Uhr (ScoreReading). Assistent, eigene KI, Export für die KI und Mitteilungen bekommen ihn nie und lesen DayReport.load, .recovery und SleepReport.score, dort gibt es nur sichere Werte." \
+  "$kit"/Berichte/{Berichte,Ringe,Verlaufswerte}.swift "$kit"/Rechnung/{Belastung,Energie,Engine,Erholung,Kurzstand,Schlaf}.swift \
+  App/Bereiche/Heute/{HeuteView,ErholungView,SchlafView,BelastungView,Tageslinie}.swift App/Bereiche/Koerper/{TrendMetric,VerlaufView,KoerperView}.swift App/Bereiche/Start/ \
+  WidgetsGemeinsam/Stand.swift Watch/Seiten/StandSeiten.swift
+# Eine Zahl ließe sich auch ohne den Typ lesen: `reading(.sleep)`.
+hits=$(grep -rnE '\.reading\(\.|(report|snapshot)[^ ]*\.reading\(' App/Bereiche/Assistent App/Kern Packages/LichtstandKit/Sources/LichtstandAktionen --include='*.swift')
+[ -n "$hits" ] && report "Geschätzter Wert bei Assistent, Export oder Mitteilungen. Lösung: DayReport.load, .recovery und SleepReport.score lesen. Dass ein Wert geschätzt ist, sagt DayReport.onlyEstimated ohne Zahl." "$hits"
 guarded "Regelmäßigkeit des Schlafs" \
   '(\.|var |let |static let )(regularity|allParts|regularityID)([^A-Za-z0-9_]|$)' \
   "Sie erzählt von den üblichen Schlafzeiten und steht nur auf der Schlafseite, nie bei Assistent, Aktionen, Export oder Server. Sonst SleepReport.parts nehmen." \
