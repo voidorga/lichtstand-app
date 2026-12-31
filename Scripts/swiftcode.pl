@@ -1,4 +1,4 @@
-# Gemeinsames Lesen von Swift für `mehrzeilig.pl` und `haptik.pl`.
+# Gemeinsames Lesen von Swift für `mehrzeilig.pl`, `haptik.pl` und `importe.pl`.
 use strict; use warnings; use utf8;
 
 # Gleich langer Text, in dem Zeichenketten samt Einsetzungen und Kommentare leer sind. So zählt keine Klammer darin mit.

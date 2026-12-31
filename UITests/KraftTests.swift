@@ -369,8 +369,10 @@ final class KraftTests: XCTestCase {
             XCTAssertGreaterThan(left, 0, "Die Pause läuft nicht mehr")
             return before.addingTimeInterval(left - 1)...Date().addingTimeInterval(left + 1)
         }
-        func shift(_ name: String) {
-            XCUIDevice.shared.press(.home); user.settle(); openIsland()
+        func shift(_ name: String, small: String? = nil) {
+            XCUIDevice.shared.press(.home); user.settle()
+            if let small { XCTAssertFalse(system.buttons[name].firstMatch.exists, "Die Insel ist schon offen, das Bild zeigte nicht die kleine"); picture(small) }
+            openIsland()
             press(name, until: name); user.settle()
             user.app.activate(); user.expect("Pause läuft"); user.settle()
         }
@@ -378,7 +380,8 @@ final class KraftTests: XCTestCase {
         // Reserve, damit die Pause auf einem langsamen Mac nicht mittendrin endet.
         for _ in 0..<8 { user.tap("15 Sekunden länger") }
         let first = restEnd()
-        shift("15 Sekunden länger")
+        // Den ablaufenden Ring zeichnet nur iOS selbst, im Prüfbild der App steht an seiner Stelle ein Verbotszeichen.
+        shift("15 Sekunden länger", small: "insel-kompakt-pause")
         let later = restEnd()
         XCTAssertGreaterThan(later.lowerBound, first.lowerBound.addingTimeInterval(7), "+15 in der Insel verlängert die Pause nicht")
         shift("15 Sekunden kürzer")
