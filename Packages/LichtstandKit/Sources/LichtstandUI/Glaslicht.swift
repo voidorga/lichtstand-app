@@ -13,6 +13,35 @@ final class GlassLight {
     @ObservationIgnored fileprivate(set) var place = 0.0
     /// 0 ist mattes Graphit, 1 volles Glas.
     fileprivate(set) var glow = 1.0
+    /// Die beiden Schalter unter Appearance. Nur `livingGlass` setzt sie, lesen lassen sie sich über `ActiveGlass`.
+    fileprivate(set) var usesGlass = true
+    fileprivate(set) var followsTilt = true
+}
+
+/// Einzige Quelle dafür, ob eine Fläche aus Glas ist: `@ActiveGlass private var glass`, dann `glass.isOn`. Uhr und Widgets kennen die Schalter nicht, dort zählt nur iOS.
+@propertyWrapper public struct ActiveGlass: DynamicProperty {
+    @Environment(\.accessibilityReduceTransparency) private var reducesTransparency
+    @Environment(\.accessibilityReduceMotion) private var reducesMotion
+    @Environment(\.glassSample) private var sample
+    public init() {}
+    @MainActor public var wrappedValue: GlassLook {
+        if let sample { return GlassLook(usesGlass: sample, reducesMotion: true) }
+        return GlassLook(usesGlass: GlassLight.shared.usesGlass, followsTilt: GlassLight.shared.followsTilt,
+                         reducesTransparency: reducesTransparency || Self.pretendsTransparency, reducesMotion: reducesMotion || Self.pretendsMotion)
+    }
+
+    #if DEBUG && targetEnvironment(simulator)
+    /// Dieselben Startzeichen wie in `Pruefansicht`: Im Simulator lassen sich die Einstellungen von iOS im Test nicht umlegen.
+    private static let pretendsTransparency = ProcessInfo.processInfo.arguments.contains("-transparenz-reduziert")
+    private static let pretendsMotion = ProcessInfo.processInfo.arguments.contains("-bewegung-reduziert")
+    #else
+    private static let pretendsTransparency = false, pretendsMotion = false
+    #endif
+}
+
+public extension EnvironmentValues {
+    /// Nur für die beiden Vorschauen unter Appearance: mit oder ohne Glas, egal was gerade gilt.
+    @Entry var glassSample: Bool?
 }
 
 /// Das Licht einer einzelnen Kante. SwiftUI malt eine Kante bei jedem neuen Platz mit dem Prozessor auf dem Hauptthread, deshalb bekommt ihn nur, wer zu sehen ist.
@@ -32,15 +61,18 @@ private final class EdgeLight {
 }
 
 /// Kante aus Glas: eine ruhige Linie rundherum, darauf Licht, das von oben kommt und nach unten ausläuft.
-/// Mit „Transparenz reduzieren“ bleibt eine klare, gleichmäßige Linie.
+/// Ohne Glas gibt es keine Kante, außer `keepsLine`: Dann hat die Linie eine Bedeutung. Mit „Transparenz reduzieren“ bleibt eine klare, gleichmäßige Linie.
 struct GlassRim<Outline: InsettableShape>: View {
     let shape: Outline, line: Color, strength: Double
-    @Environment(\.accessibilityReduceTransparency) private var isPlain
+    var keepsLine = false
+    @ActiveGlass private var glass
     @State private var edge = EdgeLight()
 
     var body: some View {
-        if isPlain {
+        if glass.reducesTransparency {
             shape.strokeBorder(.white.opacity(0.24), lineWidth: 1)
+        } else if !glass.isOn {
+            if keepsLine { shape.strokeBorder(line, lineWidth: 1) }
         } else {
             shape.strokeBorder(line, lineWidth: 1).overlay { LitRim(shape: shape, strength: strength, edge: edge) }
                 #if os(iOS)
@@ -78,9 +110,9 @@ private struct LitRim<Outline: InsettableShape>: View {
 /// Feiner Schein auf der oberen Fläche. Er liegt fast ganz im Rand über der ersten Zeile, damit blasse Schrift darauf bei 4,5 zu 1 bleibt.
 struct GlassSheen<Outline: Shape>: View {
     let shape: Outline
-    @Environment(\.accessibilityReduceTransparency) private var isPlain
+    @ActiveGlass private var glass
     var body: some View {
-        if !isPlain {
+        if glass.isOn {
             shape.fill(LinearGradient(stops: [.init(color: .white.opacity(0.05), location: 0), .init(color: .white.opacity(0.025), location: 0.2),
                                               .init(color: .white.opacity(0.01), location: 0.36), .init(color: .white.opacity(0), location: 1)], startPoint: .top, endPoint: .bottom))
                 .opacity(GlassLight.shared.glow).allowsHitTesting(false)
@@ -97,7 +129,7 @@ extension GlassSheen where Outline == UnevenRoundedRectangle {
 
 #if os(iOS)
 /// Bewegt das Licht: einmal beim Öffnen der App und danach mit der Neigung. Solange eine Seite rollt, ruht es: Die Hand kippt dabei immer ein wenig, und jede neu gemalte Kante hielte das Rollen auf. Arbeitet nur, solange die App vorn ist und eine Glaskante zu sehen ist.
-/// Ohne `livingGlass()` an der Wurzel, also in Widgets, tut es nichts und legt auch keinen `CMMotionManager` an.
+/// Ohne `livingGlass` an der Wurzel, also in Widgets, tut es nichts und legt auch keinen `CMMotionManager` an.
 @MainActor
 private final class GlassMotion {
     static let shared = GlassMotion()
@@ -116,7 +148,16 @@ private final class GlassMotion {
         edges[ObjectIdentifier(edge)] = edge; update()
     }
     func hide(_ edge: EdgeLight) { edges[ObjectIdentifier(edge)] = nil; update() }
-    func adapt(_ stage: LivingGlass.Stage) { self.stage = stage; update() }
+    func adapt(_ stage: LivingGlass.Stage) {
+        let before = self.stage
+        self.stage = stage
+        if let before, before.followsTilt != stage.followsTilt {
+            // Hält auch den Sensor an. `update` beginnt danach neu, ohne Neigung bleibt es beim Aufleuchten.
+            stop()
+            if !stage.followsTilt { tilt = GlassTilt(); withAnimation(stage.isCalm ? nil : .smooth(duration: 0.4)) { turn(to: 0) } }
+        }
+        update()
+    }
 
     private func update() {
         guard let stage else { return }
@@ -140,7 +181,7 @@ private final class GlassMotion {
                 // Die Neigung kommt erst danach, sonst bräche sie die Bewegung ab.
                 try? await Task.sleep(for: .seconds(0.7))
             }
-            if !Task.isCancelled { follow() }
+            if !Task.isCancelled, self.stage?.followsTilt == true { follow() }
         }
     }
 
@@ -165,8 +206,8 @@ private final class GlassMotion {
     }
 
     private func take(_ gravityX: Double) {
-        // Nach dem Anhalten kann noch eine Messung unterwegs sein.
-        guard work != nil else { return }
+        // Nach dem Anhalten kann noch eine Messung unterwegs sein, auch wenn der Schalter gerade erst aus ist.
+        guard work != nil, stage?.followsTilt == true else { return }
         // In dieser Betriebsart läuft die Hauptschleife vom ersten Rollen bis zum Stillstand, in jeder rollenden Fläche.
         if RunLoop.main.currentMode == .tracking {
             #if DEBUG
@@ -191,7 +232,7 @@ private final class GlassMotion {
     private func wobble() {
         Task {
             var time = 0.0
-            while work != nil { time += 1 / GlassTilt.rate; take(0.12 * sin(time * 4)); try? await Task.sleep(for: .seconds(1 / GlassTilt.rate)) }
+            while work != nil, stage?.followsTilt == true { time += 1 / GlassTilt.rate; take(0.12 * sin(time * 4)); try? await Task.sleep(for: .seconds(1 / GlassTilt.rate)) }
         }
     }
 
@@ -205,23 +246,27 @@ private final class GlassMotion {
 }
 
 private struct LivingGlass: ViewModifier {
-    /// `isCalm`: „Bewegung reduzieren“, „Transparenz reduzieren“ oder Energiesparmodus. Dann steht das Licht ruhig oben.
-    struct Stage: Equatable { let phase: ScenePhase, isCalm: Bool }
+    /// `isCalm`: „Bewegung reduzieren“, „Transparenz reduzieren“, Energiesparmodus oder ohne Glas. Dann steht das Licht ruhig oben.
+    /// Ohne `followsTilt` leuchtet es noch auf, folgt aber nicht der Neigung.
+    struct Stage: Equatable { let phase: ScenePhase, isCalm: Bool, followsTilt: Bool }
+    let usesGlass: Bool, followsTilt: Bool
     @Environment(\.scenePhase) private var phase
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @ActiveGlass private var glass
     @State private var savesPower = ProcessInfo.processInfo.isLowPowerModeEnabled
 
     func body(content: Content) -> some View {
         content
             .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange).receive(on: DispatchQueue.main)) { _ in savesPower = ProcessInfo.processInfo.isLowPowerModeEnabled }
-            .onChange(of: Stage(phase: phase, isCalm: reduceMotion || reduceTransparency || savesPower), initial: true) { _, stage in GlassMotion.shared.adapt(stage) }
+            .onChange(of: usesGlass, initial: true) { _, isOn in GlassLight.shared.usesGlass = isOn }
+            .onChange(of: followsTilt, initial: true) { _, isOn in GlassLight.shared.followsTilt = isOn }
+            .onChange(of: Stage(phase: phase, isCalm: !glass.isOn || glass.reducesMotion || savesPower, followsTilt: glass.followsTilt), initial: true) { _, stage in GlassMotion.shared.adapt(stage) }
     }
 }
 
 public extension View {
     /// Einmal an der Wurzel der iPhone-App: Die Glaskanten leuchten beim Öffnen auf und folgen danach der Neigung.
-    func livingGlass() -> some View { modifier(LivingGlass()) }
+    /// `usesGlass` und `followsTilt` sind die Schalter unter Appearance.
+    func livingGlass(usesGlass: Bool, followsTilt: Bool) -> some View { modifier(LivingGlass(usesGlass: usesGlass, followsTilt: followsTilt)) }
 }
 #endif
 #endif

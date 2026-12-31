@@ -69,6 +69,10 @@ enum Pruefansicht: String, CaseIterable {
         return WeatherSample(rawValue: arguments[i + 1])
     }()
 
+    /// `-kulisse <dunes|sky|none>` und `-ohneglas`: So ist es unter Appearance eingestellt.
+    static let scenery: Scenery = arguments.firstIndex(of: "-kulisse").flatMap { arguments.indices.contains($0 + 1) ? Scenery(rawValue: arguments[$0 + 1]) : nil } ?? .weather
+    static let usesGlass = !arguments.contains("-ohneglas")
+
     /// `-ladefehler`: Apple Health liefert nichts, sondern meldet einen Fehler. `-ohnehealth`: Das Gerät hat kein Apple Health.
     static let loadProblem: HealthProblem? = arguments.contains("-ohnehealth") ? .unavailable : arguments.contains("-ladefehler") ? .locked : nil
 
@@ -134,9 +138,9 @@ enum Pruefansicht: String, CaseIterable {
 
     /// `-funkeln`: Die Sterne bewegen sich auch im Simulator. Sonst stehen sie dort still, damit Bilder vergleichbar bleiben.
     static let twinkles = arguments.contains("-funkeln")
-    /// `-bewegung-reduziert`: als wäre „Bewegung reduzieren“ in iOS eingeschaltet, bisher nur für die Sterne.
+    /// `-bewegung-reduziert`: als wäre „Bewegung reduzieren“ in iOS eingeschaltet, für die Sterne und das Licht auf dem Glas (`ActiveGlass`).
     static let reducesMotion = arguments.contains("-bewegung-reduziert")
-    /// `-transparenz-reduziert`: als wäre „Transparenz reduzieren“ eingeschaltet, bisher nur für das Motiv unter dem Bild (`PagePatternLayer`).
+    /// `-transparenz-reduziert`: als wäre „Transparenz reduzieren“ eingeschaltet, für das Motiv unter dem Bild (`PagePatternLayer`) und alle Glasflächen (`ActiveGlass`).
     static let reducesTransparency = arguments.contains("-transparenz-reduziert")
 
     /// `-vortag`: Die App läuft seit gestern, als hätte iOS sie am Vorabend im Hintergrund gestartet.

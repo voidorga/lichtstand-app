@@ -86,7 +86,7 @@ struct DokumentView: View {
 
     private func examine(_ document: HealthDocument) -> some View {
         Button(ganz: "Werte auslesen", systemImage: "text.viewfinder") { isNaming = false; rename(); Haptic.tap.play(); examined = document }
-            .buttonStyle(.glass).controlSize(.large).frame(maxWidth: .infinity)
+            .glassButton().controlSize(.large).frame(maxWidth: .infinity)
     }
 
     private func row(_ name: String, @ViewBuilder _ value: () -> some View) -> some View {

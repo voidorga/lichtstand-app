@@ -255,7 +255,7 @@ private struct TagebuchHinweisModifier: ViewModifier {
         .padding(.horizontal, Theme.Space.l)
         // Durch Glas allein schiene der Titel mitten in den Text.
         .background(coversTitle ? Theme.raised : .clear, in: .rect(cornerRadius: Theme.Radius.card))
-        .glassEffect(.regular.tint(Theme.raised), in: .rect(cornerRadius: Theme.Radius.card))
+        .glassSurface(.regular.tint(Theme.raised), in: .rect(cornerRadius: Theme.Radius.card), solid: Theme.raised)
         .padding(margins)
         .transition(reduceMotion ? AnyTransition.opacity : AnyTransition.move(edge: coversTitle ? .top : .bottom).combined(with: .opacity))
     }

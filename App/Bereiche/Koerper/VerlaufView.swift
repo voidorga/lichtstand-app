@@ -54,7 +54,7 @@ struct VerlaufView: View {
     @ViewBuilder private var own: some View {
         if let kind = metric.bodyKind {
             VStack(spacing: Theme.Space.s) {
-                Button(ganz: "Eintragen", systemImage: "plus") { Haptic.tap.play(); enters = true }.buttonStyle(.glass).controlSize(.large).frame(maxWidth: .infinity)
+                Button(ganz: "Eintragen", systemImage: "plus") { Haptic.tap.play(); enters = true }.glassButton().controlSize(.large).frame(maxWidth: .infinity)
                 NavigationLink { KoerperwerteView(kind: kind) } label: { LinkText("Eigene Einträge").tapArea(isWide: true) }.buttonStyle(.tap)
             }
         }

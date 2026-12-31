@@ -115,16 +115,16 @@ public struct InfoButton: View {
 }
 
 public extension View {
-    /// Grund eines Blatts: ein Hauch Graphit über dem Glas, das iOS einem niedrigen Blatt von selbst gibt. Mit „Transparenz reduzieren“ und in voller Höhe deckend.
+    /// Grund eines Blatts: ein Hauch Graphit über dem Glas, das iOS einem niedrigen Blatt von selbst gibt. Ohne Glas und in voller Höhe deckend.
     func sheetGlass(isFull: Bool = false) -> some View { modifier(SheetGlass(isFull: isFull)) }
 }
 
 private struct SheetGlass: ViewModifier {
     let isFull: Bool
-    @Environment(\.accessibilityReduceTransparency) private var isOpaque
+    @ActiveGlass private var glass
     func body(content: Content) -> some View {
         content.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .background { Theme.page.opacity(isFull || isOpaque ? 1 : 0.6).ignoresSafeArea() }
+            .background { Theme.page.opacity(isFull || !glass.isOn ? 1 : 0.6).ignoresSafeArea() }
     }
 }
 #endif
