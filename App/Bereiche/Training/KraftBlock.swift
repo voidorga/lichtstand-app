@@ -2,15 +2,31 @@ import LichtstandKit
 import LichtstandUI
 import SwiftUI
 
-/// Was man an einer Übung tun kann. Laufendes Training und Routine reagieren selbst darauf.
+// Übungen einer Routine bearbeiten. Das laufende Training hat eigene Karten, siehe `KraftUebung.swift`.
+
+/// Was man an einer Übung der Routine tun kann.
 enum KraftAktion {
-    case toggle(UUID), addSet, moveUp, moveDown, reorder, linkNext, unlink, replace, remove, detail, plates(Double)
+    case addSet, moveUp, moveDown, reorder, linkNext, unlink, replace, remove, detail, plates(Double)
 }
 
-/// Karte einer Übung mit allen Sätzen. `isLive` zeigt Haken und Werte vom letzten Mal.
+/// Blätter über der Routine.
+enum KraftSheet: Identifiable {
+    case add, replace(UUID), detail(String), plates(Double), reorder
+    var id: String {
+        switch self {
+        case .add: "add"
+        case .replace(let id): "replace-\(id)"
+        case .detail(let id): "detail-\(id)"
+        case .plates: "plates"
+        case .reorder: "reorder"
+        }
+    }
+}
+
+/// Karte einer Übung mit allen Sätzen.
 struct KraftBlockKarte: View {
     @Binding var block: ExerciseBlock
-    let exercise: Exercise?, last: [StrengthSet], isLive: Bool, position: Int, count: Int
+    let exercise: Exercise?, position: Int, count: Int
     let focus: FocusState<SatzFeld?>.Binding
     let perform: (KraftAktion) -> Void
     @State private var showsNote = false
@@ -87,28 +103,19 @@ struct KraftBlockKarte: View {
             Text("Satz").frame(width: 44)
             Text.ganz(weightTitle).frame(maxWidth: .infinity)
             Text.ganz(isTimed ? "Sekunden" : "Wdh.").frame(maxWidth: .infinity)
-            if isLive { Color.clear.frame(width: 44, height: 1) }
         }
         .font(.caption.weight(.medium)).foregroundStyle(Theme.textFaint).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, Theme.Space.xs).padding(.bottom, -Theme.Space.xs).accessibilityHidden(true)
     }
 
     private func row(_ set: StrengthSet) -> some View {
         KraftSatzZeile(
-            set: binding(set), number: number(of: set), previous: StrengthMath.previous(for: set, in: block.sets, last: last),
-            isTimed: isTimed, isLive: isLive, focus: focus,
-            toggle: { perform(.toggle(set.id)) },
+            set: binding(set), number: block.sets.number(of: set), isTimed: isTimed, focus: focus,
             remove: { block.sets.removeAll { $0.id == set.id } })
     }
 
     private func binding(_ set: StrengthSet) -> Binding<StrengthSet> {
         Binding(get: { block.sets.first { $0.id == set.id } ?? set },
                 set: { new in if let i = block.sets.firstIndex(where: { $0.id == set.id }) { block.sets[i] = new } })
-    }
-
-    /// Laufende Nummer ohne Aufwärmen und Abkühlen.
-    private func number(of set: StrengthSet) -> Int {
-        let counted = block.sets.filter { $0.kind.countsAsWork }
-        return (counted.firstIndex { $0.id == set.id } ?? 0) + 1
     }
 
     private var footer: some View {
@@ -143,27 +150,20 @@ struct KraftBlockKarte: View {
 
 struct KraftSatzZeile: View {
     @Binding var set: StrengthSet
-    let number: Int, previous: StrengthSet?, isTimed: Bool, isLive: Bool
+    let number: Int, isTimed: Bool
     let focus: FocusState<SatzFeld?>.Binding
-    let toggle: () -> Void, remove: () -> Void
+    let remove: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            HStack(spacing: Theme.Space.s) {
-                kindMenu
-                TrainingZahlenfeld(value: $set.weightKg, decimals: true, maximum: 999, label: "Satz \(number), Gewicht in Kilogramm",
-                                   focus: focus, field: SatzFeld(setID: set.id, part: .weight))
-                TrainingZahlenfeld(value: amount, decimals: false, maximum: isTimed ? 3600 : 999, label: "Satz \(number), \(isTimed ? "Sekunden" : "Wiederholungen")",
-                                   focus: focus, field: SatzFeld(setID: set.id, part: .amount))
-                if isLive { check }
-            }
-            if isLive, let previous {
-                Text.ganz("Letztes Mal \(TrainingText.result(previous))").font(.caption.monospacedDigit()).foregroundStyle(set.done ? Theme.textSoft : Theme.textFaint).padding(.leading, 52).padding(.bottom, 3)
-            }
+        HStack(spacing: Theme.Space.s) {
+            kindMenu
+            TrainingZahlenfeld(value: $set.weightKg, decimals: true, maximum: 999, label: "Satz \(number), Gewicht in Kilogramm",
+                               focus: focus, field: SatzFeld(setID: set.id, part: .weight))
+            TrainingZahlenfeld(value: amount, decimals: false, maximum: isTimed ? 3600 : 999, label: "Satz \(number), \(isTimed ? "Sekunden" : "Wiederholungen")",
+                               focus: focus, field: SatzFeld(setID: set.id, part: .amount))
         }
         .padding(Theme.Space.xs)
-        .background(set.done ? Theme.good.opacity(0.20) : Theme.cardStrong.opacity(0.55), in: .rect(cornerRadius: 16, style: .continuous))
-        .animation(.smooth(duration: 0.2), value: set.done)
+        .background(Theme.cardStrong.opacity(0.55), in: .rect(cornerRadius: 16, style: .continuous))
     }
 
     private var amount: Binding<Double> {
@@ -180,16 +180,5 @@ struct KraftSatzZeile: View {
                 .tapSquare()
         }
         .accessibilityLabel("Satz \(number), \(set.kind.trainingName)").accessibilityHint("Satzart ändern oder Satz löschen")
-    }
-
-    private var check: some View {
-        Button(action: toggle) {
-            Image(systemName: "checkmark").font(.system(size: 16, weight: .bold)).foregroundStyle(set.done ? Theme.onAccent : Theme.textSoft)
-                .frame(width: 34, height: 34).background(set.done ? Theme.good : Color.clear, in: .circle)
-                .overlay { Circle().strokeBorder(set.done ? Color.clear : Theme.textFaint, lineWidth: 1.5) }
-                .tapSquare()
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Satz \(number) erledigt").accessibilityAddTraits(set.done ? .isSelected : [])
     }
 }

@@ -66,14 +66,17 @@ final class AblaufTests: XCTestCase {
         user.expect("250 ml Wasser eingetragen")
     }
 
-    /// Dasselbe beim Training: Pause beginnen, überspringen und beenden.
+    /// Dasselbe beim Training: Pause beginnen, verkürzen, mit dem nächsten Satz beenden und danach die Rückfrage öffnen.
     func testTrainingspauseOhneMitteilungsdienst() {
         let user = Bediener("training", options: ["-mitteilungen-haengen", "-meldung-steht"])
         user.tap("Ganzkörper A starten")
-        user.tap("Satz 1 erledigt")
-        user.tap("Pause überspringen")
-        XCTAssertTrue(user.element("Pause überspringen").waitForNonExistence(timeout: 8), "Die Pause läuft weiter")
-        user.tap("Beenden")
+        user.tap("Nächsten Satz starten"); user.tap("Satz abhaken")
+        user.expect("Pause läuft"); user.tap("15 Sekunden kürzer")
+        user.tap("Nächsten Satz starten")
+        XCTAssertTrue(user.element("Pause läuft").waitForNonExistence(timeout: 8), "Die Pause läuft weiter")
+        user.expect("Aufwärmsatz 2 läuft")
+        user.tap("Fertig")
+        XCTAssertTrue(user.app.alerts["Training beenden?"].waitForExistence(timeout: 8), "„Fertig“ reagiert nicht"); user.settle()
         user.photograph("ablauf-kraft-ohne-mitteilungen", in: self)
     }
 
@@ -517,14 +520,20 @@ final class AblaufTests: XCTestCase {
     func testKrafttrainingVonAnfangBisEnde() {
         let user = Bediener("training", options: ["-meldung-steht"])
         user.tap("Ganzkörper A starten")
-        user.expect("Beenden")
-        user.photograph("ablauf-kraft-start", pages: 2, in: self)
-        user.app.swipeDown(velocity: .fast)
-        user.tap("Satz 1 erledigt")
+        user.expect("Training ändern"); user.settle()
+        user.photograph("ablauf-kraft-start", in: self)
+        user.tap("Nächsten Satz starten"); user.expect("Satz abhaken"); user.settle()
+        user.photograph("ablauf-kraft-satz", in: self)
+        user.tap("Satz abhaken"); user.expect("Pause läuft"); user.settle()
         user.photograph("ablauf-kraft-pause", in: self)
-        user.tap("Pause überspringen")
-        user.tap("Beenden")
-        user.photograph("ablauf-kraft-ende", pages: 2, in: self)
+        user.tap("Fertig")
+        let question = user.app.alerts["Training beenden?"]
+        XCTAssertTrue(question.waitForExistence(timeout: 8), "Mit offenen Sätzen endet das Training ohne Rückfrage"); user.settle()
+        user.photograph("ablauf-kraft-beenden", in: self)
+        user.tap(question.buttons["Beenden und sichern"]) { user.app.navigationBars["Geschafft"].waitForExistence(timeout: 10) }
+        user.settle(); user.photograph("ablauf-kraft-ende", pages: 2, in: self)
+        user.tap("Training sichern")
+        XCTAssertTrue(user.app.navigationBars["Geschafft"].waitForNonExistence(timeout: 10) && user.element("Training ändern").waitForNonExistence(timeout: 10), "Nach dem Sichern bleibt das Training offen")
     }
 
     func testAssistentAntwortet() {

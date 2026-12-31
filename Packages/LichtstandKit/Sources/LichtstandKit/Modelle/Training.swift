@@ -40,7 +40,7 @@ public enum SetKind: String, Codable, Sendable, CaseIterable {
 
 public struct StrengthSet: Codable, Sendable, Identifiable, Hashable {
     public var id: UUID, kind: SetKind, weightKg: Double, reps: Int, seconds: Int?
-    /// Außerhalb des Pakets nicht zu setzen: Abgehakt wird mit `StrengthSession.check`, dort stehen Zeiten, Pause und nächster Schritt.
+    /// Außerhalb des Pakets nicht zu setzen: Abgehakt wird mit `StrengthSession.finishSet`, dort stehen Zeiten, Pause und nächster Schritt.
     public internal(set) var done: Bool
     /// Eigene Pause nach diesem Satz. Leer: die der Übung.
     public var restSeconds: Int?
@@ -55,6 +55,9 @@ public struct StrengthSet: Codable, Sendable, Identifiable, Hashable {
     public var fresh: StrengthSet { StrengthSet(kind: kind, weightKg: weightKg, reps: reps, seconds: seconds, restSeconds: restSeconds) }
     /// Nur für die Uhr, die bis zur gemeinsamen Trainingsseite ihren eigenen Ablauf hat (`StrengthFlow`).
     public mutating func markDone() { done = true }
+
+    /// Zählt nach Zeit statt nach Wiederholungen.
+    public var isTimed: Bool { seconds != nil }
 
     var withoutTimes: StrengthSet { var copy = self; copy.startedAt = nil; copy.finishedAt = nil; return copy }
     /// Wieder offen, ohne die alten Zeiten.
@@ -79,7 +82,9 @@ public struct Routine: Codable, Sendable, Identifiable, Hashable {
 }
 
 public struct StrengthSession: Codable, Sendable, Identifiable, Hashable {
-    public var id: UUID, routineID: UUID?, title: String, start: Date, end: Date?, blocks: [ExerciseBlock], effort: Double?, note: String
+    public var id: UUID, routineID: UUID?, title: String, start: Date, end: Date?, effort: Double?, note: String
+    /// Mit einem Satz geht auch, was an ihm hing: ein begonnener Satz oder die Pause danach.
+    public var blocks: [ExerciseBlock] { didSet { settle() } }
     public var textsFromAI: [String]?
     /// Rückblick der Person auf das Training. Bleibt wie jede Notiz und jede Satzzeit auf dem iPhone.
     public var reflection: String?

@@ -132,6 +132,13 @@ extension HealthGateway {
                 let sample = HKQuantitySample(type: energy, quantity: HKQuantity(unit: .kilocalorie(), doubleValue: kcal), start: session.start, end: end)
                 try await finish { builder.add([sample], completion: $0) }
             }
+            // Nur wann das Training angehalten war, damit Dauer und Kalorien in Apple Health stimmen. Beides bleibt auf dem iPhone der Person.
+            let events: [HKWorkoutEvent] = (session.interruptions ?? []).flatMap { part -> [HKWorkoutEvent] in
+                guard let until = part.end, until > part.start else { return [] }
+                return [HKWorkoutEvent(type: .pause, dateInterval: DateInterval(start: part.start, duration: 0), metadata: nil),
+                        HKWorkoutEvent(type: .resume, dateInterval: DateInterval(start: until, duration: 0), metadata: nil)]
+            }
+            if !events.isEmpty { try await finish { builder.addWorkoutEvents(events, completion: $0) } }
             var metadata: [String: Any] = [Self.strengthSessionKey: session.id.uuidString, HKMetadataKeyIndoorWorkout: true]
             if !session.title.isEmpty { metadata[HKMetadataKeyWorkoutBrandName] = session.title }
             if let effort = session.effort { metadata[Self.effortKey] = effort }
@@ -162,7 +169,7 @@ extension HealthGateway {
         guard let weight = bodyWeightKg, weight > 0 else { return nil }
         let met: Double
         switch session.effort { case .some(let e) where e >= 8: met = 6; case .some(let e) where e <= 4: met = 3.5; default: met = 5 }
-        let hours = min(end.timeIntervalSince(session.start) / 3600, 4)
+        let hours = min(session.activeSeconds(from: session.start, to: end) / 3600, 4)
         return (met - 1) * weight * hours
     }
 

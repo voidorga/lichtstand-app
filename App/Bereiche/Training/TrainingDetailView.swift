@@ -19,7 +19,7 @@ struct TrainingDetailView: View {
     var body: some View {
         let workout = self.workout, session = model.strengthSession(for: workout)
         return TrainingSeite {
-            TrainingKopf(workout: workout)
+            TrainingKopf(workout: workout, minutes: workout.activeMinutes(in: session))
             TrainingKennzahlen(workout: workout, volume: session?.volumeKg)
             if let maximum { TrainingPuls(workout: workout, maximum: maximum) }
             TrainingAbschnitt("Anstrengung") { TrainingAnstrengung(value: effortBinding).glassCard() }
@@ -47,8 +47,16 @@ struct TrainingDetailView: View {
                 NavigationLink { UebungDetailView(exerciseID: block.exerciseID) } label: { blockCard(block) }.buttonStyle(.card)
             }
             if session.blocks.isEmpty { Text.ganz("Zu dieser Einheit sind keine Sätze gespeichert.").font(.subheadline).foregroundStyle(Theme.textSoft) }
-            if !session.note.isEmpty { Text.ganz(session.note).font(.subheadline).foregroundStyle(Theme.text).glassCard() }
+            if let reflection = session.reflection, !reflection.isEmpty { noteCard("Rückblick", reflection) }
+            if !session.note.isEmpty { noteCard("Notiz", session.note) }
         }
+    }
+    private func noteCard(_ title: String, _ text: String) -> some View {
+        VStack(alignment: .leading, spacing: Theme.Space.xs) {
+            Text(title).lineLimit(1).font(.footnote.weight(.semibold)).foregroundStyle(Theme.textSoft)
+            Text.ganz(text).font(.subheadline).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading).glassCard().accessibilityElement(children: .combine)
     }
 
     private func blockCard(_ block: ExerciseBlock) -> some View {
@@ -92,10 +100,10 @@ extension Workout {
 
 /// Kopf in der Mitte: Zeichen im gestrichelten Ring, Sportart, Titel, Dauer und Strecke, Zeitpunkt.
 private struct TrainingKopf: View {
-    let workout: Workout
+    let workout: Workout, minutes: Double
 
     private var facts: String {
-        var parts = [Format.duration(workout.minutes)]
+        var parts = [Format.duration(minutes)]
         if let km = workout.trainingKilometers { parts.append("\(Format.number(km, digits: 1)) km") }
         return TrainingText.joined(parts)
     }

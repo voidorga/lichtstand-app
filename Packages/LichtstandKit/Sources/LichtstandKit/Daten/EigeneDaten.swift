@@ -207,6 +207,24 @@ public extension [Food] {
     }
 }
 
+/// Vorgaben für das laufende Krafttraining.
+public struct StrengthSettings: Codable, Sendable, Equatable {
+    /// Geänderte Werte gelten auch für die nächsten gleichen Sätze, siehe `StrengthSession.fillOpenSets`.
+    public var fillsSets = true
+    /// Pause für neu hinzugefügte Übungen, in Sekunden.
+    public var defaultRest = 120
+    /// Kurzer Ton am Ende der Pause, wenn das Training offen ist.
+    public var playsSound = true
+
+    public init() {}
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self); let d = StrengthSettings()
+        fillsSets = try c.decodeIfPresent(Bool.self, forKey: .fillsSets) ?? d.fillsSets
+        defaultRest = try c.decodeIfPresent(Int.self, forKey: .defaultRest) ?? d.defaultRest
+        playsSound = try c.decodeIfPresent(Bool.self, forKey: .playsSound) ?? d.playsSound
+    }
+}
+
 public struct AppSettings: Codable, Sendable, Equatable {
     public var onboardingDone = false
     public var demoMode = false
@@ -235,6 +253,7 @@ public struct AppSettings: Codable, Sendable, Equatable {
     var hasNewJournal = true
     /// „Nicht jetzt“ auf die Frage nach dem Namen. Die Übersicht fragt dann nicht mehr.
     public var skipsNameQuestion = false
+    public var strength = StrengthSettings()
 
     public enum CoachProvider: String, Codable, Sendable, CaseIterable { case rules, onDevice, claude }
 
@@ -260,6 +279,7 @@ public struct AppSettings: Codable, Sendable, Equatable {
         assistantCards = try c.decodeIfPresent(Bool.self, forKey: .assistantCards) ?? d.assistantCards
         hasNewJournal = try c.decodeIfPresent(Bool.self, forKey: .hasNewJournal) ?? false
         skipsNameQuestion = try c.decodeIfPresent(Bool.self, forKey: .skipsNameQuestion) ?? d.skipsNameQuestion
+        strength = try c.decodeIfPresent(StrengthSettings.self, forKey: .strength) ?? d.strength
     }
 
     /// Ob die Übersicht nach dem Namen fragt. Mit Beispieldaten nie, dort gehört das Profil zum Beispiel.

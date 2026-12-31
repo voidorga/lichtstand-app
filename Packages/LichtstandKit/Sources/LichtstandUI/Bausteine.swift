@@ -68,6 +68,32 @@ public extension ButtonStyle where Self == MainButtonStyle {
     static func main(_ haptic: Haptic?) -> MainButtonStyle { MainButtonStyle(haptic: haptic) }
 }
 
+/// Knöpfe im Bereich Fitness, 54 Punkt hoch und grau. Außerhalb von `App/Bereiche/Training` meldet sie `Scripts/pruefe.sh`.
+public struct FitnessButtonStyle: ButtonStyle {
+    /// `main`: die eine Haupthandlung. `second`: der Knopf darunter auf einer Seite, `quiet` in einem Blatt. `remove`: wie `quiet`, löscht aber etwas.
+    public enum Kind: Sendable { case main, second, quiet, remove }
+    let kind: Kind
+    @Environment(\.isEnabled) private var isEnabled
+    public init(_ kind: Kind = .main) { self.kind = kind }
+
+    private var fill: Color {
+        guard isEnabled else { return Theme.cardStrong }
+        switch kind { case .main: return Theme.Fitness.button; case .second: return Theme.Fitness.second; case .quiet, .remove: return Theme.Fitness.chip }
+    }
+    public func makeBody(configuration: Configuration) -> some View {
+        configuration.label.font(.headline).foregroundStyle(!isEnabled ? Theme.textSoft : kind == .remove ? Theme.Fitness.danger : Theme.text).multilineTextAlignment(.center)
+            .padding(.horizontal, Theme.Space.l).padding(.vertical, Theme.Space.s)
+            .frame(maxWidth: .infinity, minHeight: 54).background(fill, in: MainButtonStyle.shape)
+            .overlay { MainButtonStyle.shape.strokeBorder(Theme.Fitness.buttonRim) }.contentShape(MainButtonStyle.shape)
+            .opacity(configuration.isPressed ? 0.75 : 1)
+            .pressHaptic(isPressed: configuration.isPressed)
+    }
+}
+public extension ButtonStyle where Self == FitnessButtonStyle {
+    static var fitness: FitnessButtonStyle { FitnessButtonStyle() }
+    static func fitness(_ kind: FitnessButtonStyle.Kind) -> FitnessButtonStyle { FitnessButtonStyle(kind) }
+}
+
 // MARK: Überschriften
 
 /// Titel einer Hauptseite mit grauer Zeile darunter.

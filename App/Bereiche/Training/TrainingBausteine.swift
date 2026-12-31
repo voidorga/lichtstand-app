@@ -5,7 +5,7 @@ import SwiftUI
 
 // MARK: Knöpfe
 
-/// Haupthandlung einer Seite als helle Kapsel.
+/// Haupthandlung einer Seite. Im Bereich Fitness grau statt weiß, so hat es der Nutzer entschieden.
 struct TrainingHauptknopf: View {
     let title: String, symbol: String?, action: () -> Void
     init(_ title: String, symbol: String? = nil, action: @escaping () -> Void) {
@@ -18,7 +18,7 @@ struct TrainingHauptknopf: View {
                 Text.ganz(title)
             }
         }
-        .buttonStyle(.main)
+        .buttonStyle(.fitness)
     }
 }
 
@@ -214,24 +214,39 @@ struct TrainingWahl: View {
     }
 }
 
-/// Zahlenfeld mit deutschem Komma. Hält den getippten Text, solange er zum Wert passt.
+/// Zahlenfeld im eigenen Kasten.
 struct TrainingZahlenfeld: View {
     @Binding var value: Double
     let decimals: Bool, maximum: Double, label: String
     let focus: FocusState<SatzFeld?>.Binding, field: SatzFeld
-    @State private var text = ""
 
     var body: some View {
-        TextField(leise: "0", text: $text)
-            .keyboardType(decimals ? .decimalPad : .numberPad)
+        TrainingZahl(value: $value, decimals: decimals, maximum: maximum, label: label, empty: "0", focus: focus, field: field)
             .font(.system(.title2, weight: .semibold).monospacedDigit())
             .multilineTextAlignment(.center)
             .foregroundStyle(Theme.text)
             .frame(maxWidth: .infinity, minHeight: 44)
             .background(RoundedRectangle(cornerRadius: Theme.Radius.small, style: .continuous).fill(Theme.track))
             .overlay(RoundedRectangle(cornerRadius: Theme.Radius.small, style: .continuous).strokeBorder(isFocused ? Theme.strength : Color.clear, lineWidth: 1.5))
-            .focused(focus, equals: field)
             .contentShape(.rect).onTapGesture { focus.wrappedValue = field }
+    }
+
+    private var isFocused: Bool { focus.wrappedValue == field }
+}
+
+/// Zahl zum Tippen mit deutschem Komma, ohne Kasten und eigene Schrift. Hält den getippten Text, solange er zum Wert passt.
+struct TrainingZahl: View {
+    @Binding var value: Double
+    /// `empty`: was ohne Wert dasteht, in `emptyColor`.
+    let decimals: Bool, maximum: Double, label: String, empty: String
+    var emptyColor = Theme.textSoft
+    let focus: FocusState<SatzFeld?>.Binding, field: SatzFeld
+    @State private var text = ""
+
+    var body: some View {
+        TextField(leise: empty, text: $text, color: emptyColor)
+            .keyboardType(decimals ? .decimalPad : .numberPad)
+            .focused(focus, equals: field)
             .accessibilityLabel(label)
             .onAppear { text = shown(value) }
             .onChange(of: text) { _, new in read(new) }

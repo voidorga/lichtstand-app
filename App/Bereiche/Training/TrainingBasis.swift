@@ -56,6 +56,17 @@ enum TrainingText {
     static func sets(_ value: Double) -> String { Format.number(value, digits: value.rounded() == value ? 0 : 1) }
 
     static func clock(_ seconds: Int) -> String { String(format: "%d:%02d", max(0, seconds) / 60, max(0, seconds) % 60) }
+    /// Laufende Zeit wie auf einer Stoppuhr: „08:52“, ab einer Stunde „1:02:09“.
+    static func running(_ seconds: Int) -> String {
+        let s = max(0, seconds)
+        return s < 3600 ? String(format: "%02d:%02d", s / 60, s % 60) : String(format: "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60)
+    }
+    /// Dasselbe zum Vorlesen: „2 Minuten, 4 Sekunden“.
+    static func spokenTime(_ seconds: Int) -> String {
+        let s = max(0, seconds), parts = [(s / 3600, "Stunde", "Stunden"), (s / 60 % 60, "Minute", "Minuten"), (s % 60, "Sekunde", "Sekunden")]
+        let named = parts.filter { $0.0 > 0 }.map { count($0.0, $0.1, $0.2) }
+        return named.isEmpty ? "0 Sekunden" : named.joined(separator: ", ")
+    }
     static func rest(_ seconds: Int) -> String { seconds == 0 ? "Keine Pause" : "\(clock(seconds)) Min. Pause" }
 
     static func result(_ set: StrengthSet) -> String {
@@ -64,23 +75,36 @@ enum TrainingText {
         if set.weightKg > 0 { return "\(weight(set.weightKg)) kg × \(amount)" }
         return set.seconds == nil ? "\(set.reps) Wdh." : amount
     }
+    /// Arbeitssätze vom letzten Mal: „60 kg × 8, 8 · 62,5 kg × 6“, ohne Gewicht „20, 18 Wdh.“, nach Zeit „45, 40 Sek.“. `nil` ohne solche Sätze.
+    static func lastTime(_ sets: [StrengthSet]) -> String? {
+        let runs = StrengthMath.runs(sets).map { run in
+            let isTimed = run[0].isTimed, amounts = run.map { "\($0.seconds ?? $0.reps)" }.joined(separator: ", ")
+            guard run[0].weightKg > 0 else { return "\(amounts) \(isTimed ? "Sek." : "Wdh.")" }
+            return "\(weight(run[0].weightKg)) kg × \(amounts)\(isTimed ? " Sek." : "")"
+        }
+        return runs.isEmpty ? nil : runs.joined(separator: " · ")
+    }
+    /// Kleine Zahlen in Sätzen als Wort: „zwei“, ab 13 als Ziffern.
+    static func word(_ n: Int) -> String {
+        let words = ["null", "ein", "zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun", "zehn", "elf", "zwölf"]
+        return words.indices.contains(n) ? words[n] : "\(n)"
+    }
 }
 
 extension SetKind {
-    /// Zur Auswahl. Abkühlen kommt mit der neuen Trainingsseite dazu, gelesen und gezählt wird es schon.
-    static let offered: [SetKind] = [.warmup, .work, .drop, .failure]
+    static let offered: [SetKind] = [.warmup, .work, .drop, .failure, .cooldown]
     var trainingName: String {
         switch self {
         case .warmup: "Aufwärmsatz"
         case .work: "Arbeitssatz"
-        case .drop: "Reduktionssatz"
+        case .drop: "Dropsatz"
         case .failure: "Bis zum Versagen"
         case .cooldown: "Abkühlsatz"
         }
     }
     /// Kurzzeichen in der Satzzeile; Arbeitssätze zeigen ihre Nummer.
     var trainingMark: String? {
-        switch self { case .warmup: "A"; case .work: nil; case .drop: "R"; case .failure: "V"; case .cooldown: "K" }
+        switch self { case .warmup: "A"; case .work: nil; case .drop: "D"; case .failure: "V"; case .cooldown: "K" }
     }
 }
 
@@ -138,6 +162,9 @@ extension AppModel {
         }
     }
 
+    /// Dauer zum Anzeigen, überall dieselbe: bei einer Krafteinheit ohne die Zeit, in der sie angehalten war, wie im Abschluss.
+    func activeMinutes(of workout: Workout) -> Double { workout.activeMinutes(in: strengthSession(for: workout)) }
+
     /// Trainings des Tages, dazu Krafteinheiten, die (noch) nicht als Training aus Apple Health zurückkamen.
     func trainingActivities(on day: DayKey) -> [Workout] {
         let workouts = record(day)?.workouts ?? []
@@ -182,7 +209,22 @@ extension AppModel {
         } else {
             sets = last.map(\.fresh)
         }
-        return ExerciseBlock(exerciseID: exercise.id, sets: sets, restSeconds: exercise.isTimed ? 60 : 120)
+        return ExerciseBlock(exerciseID: exercise.id, sets: sets, restSeconds: rest(for: exercise))
+    }
+
+    /// Zuletzt trainierte Übungen, die neueste zuerst.
+    func recentExercises(_ count: Int) -> [Exercise] {
+        var seen = Set<String>(), result: [Exercise] = []
+        for block in finishedSessions.sorted(by: { $0.start > $1.start }).flatMap(\.blocks) where result.count < count && seen.insert(block.exerciseID).inserted {
+            if let known = exercise(block.exerciseID) { result.append(known) }
+        }
+        return result
+    }
+
+    /// Die eingestellte Standard-Pause, bei Halteübungen höchstens eine Minute.
+    func rest(for exercise: Exercise?) -> Int {
+        let standard = data.settings.strength.defaultRest
+        return exercise?.isTimed == true ? min(60, standard) : standard
     }
 
     /// Neue Bestwerte einer Einheit gegenüber allen früheren.
@@ -191,21 +233,14 @@ extension AppModel {
         var seen = Set<String>()
         return session.blocks.compactMap { block in
             guard seen.insert(block.exerciseID).inserted else { return nil }
-            let now = TrainingSets.counted(session.blocks, exerciseID: block.exerciseID)
             let before = earlier.flatMap { TrainingSets.counted($0.blocks, exerciseID: block.exerciseID) }
-            guard !now.isEmpty, !before.isEmpty else { return nil }
-            let name = exerciseName(block.exerciseID)
-            if let best = now.compactMap(\.seconds).max() {
-                guard let old = before.compactMap(\.seconds).max(), best > old else { return nil }
-                return TrainingBest(id: block.exerciseID, name: name, text: "\(best) Sek. gehalten, bisher \(old) Sek.")
+            guard let record = StrengthMath.record(in: TrainingSets.counted(session.blocks, exerciseID: block.exerciseID), since: before) else { return nil }
+            let text = switch record.value {
+            case .seconds(let best, before: let old): "\(best) Sek. gehalten, bisher \(old) Sek."
+            case .maximum(let best, before: let old): "Geschätztes Maximum \(Format.number(best, digits: 1)) kg, bisher \(Format.number(old, digits: 1)) kg"
+            case .reps(let best, before: let old): "\(best) Wiederholungen, bisher \(old)"
             }
-            let estimate = StrengthMath.progress(for: block.exerciseID, in: [session]).bestOneRepMax
-            if let estimate {
-                guard let old = StrengthMath.progress(for: block.exerciseID, in: earlier).bestOneRepMax, estimate > old + 0.05 else { return nil }
-                return TrainingBest(id: block.exerciseID, name: name, text: "Geschätztes Maximum \(Format.number(estimate, digits: 1)) kg, bisher \(Format.number(old, digits: 1)) kg")
-            }
-            guard (now + before).allSatisfy({ $0.weightKg == 0 }), let best = now.map(\.reps).max(), let old = before.map(\.reps).max(), best > old else { return nil }
-            return TrainingBest(id: block.exerciseID, name: name, text: "\(best) Wiederholungen, bisher \(old)")
+            return TrainingBest(id: block.exerciseID, name: exerciseName(block.exerciseID), text: text)
         }
     }
 
@@ -295,6 +330,11 @@ enum TrainingSets {
     static func counted(_ blocks: [ExerciseBlock], exerciseID: String) -> [StrengthSet] {
         blocks.filter { $0.exerciseID == exerciseID }.flatMap(\.sets).filter { $0.done && $0.kind.countsAsWork }
     }
+    /// Beschriftung der Schritte über der Tastatur.
+    static func stepText(_ field: SatzFeld, block: ExerciseBlock, weightStep: Double) -> String {
+        if field.part == .weight { return TrainingText.weight(weightStep) }
+        return block.sets.first { $0.id == field.setID }?.isTimed == true ? "5" : "1"
+    }
     static func isTimed(_ block: ExerciseBlock, _ exercise: Exercise?) -> Bool { exercise?.isTimed ?? block.sets.contains { $0.seconds != nil } }
 }
 
@@ -306,6 +346,18 @@ extension Array where Element == ExerciseBlock {
         let other = self[i + 1].supersetGroup
         for j in indices where j == i || j == i + 1 || (other != nil && self[j].supersetGroup == other) { self[j].supersetGroup = group }
         normalizeSupersets()
+    }
+    /// Trennt die Kette hinter einer Übung. Was davor und dahinter noch zusammenhängt, bleibt zusammen.
+    mutating func separate(after id: UUID) {
+        guard let i = firstIndex(where: { $0.id == id }), i + 1 < count, let group = self[i].supersetGroup, self[i + 1].supersetGroup == group else { return }
+        let new = (compactMap(\.supersetGroup).max() ?? 0) + 1
+        for j in (i + 1)..<count where self[j].supersetGroup == group { self[j].supersetGroup = new }
+        normalizeSupersets()
+    }
+    /// „Supersatz“ aus zwei Übungen, „Zirkel“ ab drei.
+    func groupName(of block: ExerciseBlock) -> String? {
+        guard let group = block.supersetGroup else { return nil }
+        return filter { $0.supersetGroup == group }.count > 2 ? "Zirkel" : "Supersatz"
     }
     mutating func unlink(_ id: UUID) {
         guard let i = firstIndex(where: { $0.id == id }) else { return }
@@ -330,6 +382,8 @@ extension Array where Element == ExerciseBlock {
         normalizeSupersets()
     }
     mutating func removeBlock(_ id: UUID) { removeAll { $0.id == id }; normalizeSupersets() }
+
+    mutating func setKind(_ kind: SetKind, of id: UUID) { for b in indices { if let s = self[b].sets.firstIndex(where: { $0.id == id }) { self[b].sets[s].kind = kind } } }
 
     mutating func addSet(to id: UUID, timed: Bool) {
         guard let i = firstIndex(where: { $0.id == id }) else { return }
@@ -360,6 +414,18 @@ extension Array where Element == ExerciseBlock {
         }
     }
     func block(containing setID: UUID) -> ExerciseBlock? { first { $0.sets.contains { $0.id == setID } } }
+}
+
+extension Array where Element == StrengthSet {
+    /// Laufende Nummer ohne Aufwärmen und Abkühlen.
+    func number(of set: StrengthSet) -> Int {
+        (filter { $0.kind.countsAsWork }.firstIndex { $0.id == set.id } ?? 0) + 1
+    }
+    /// Name zum Vorlesen: „Satz 2“, „Aufwärmsatz 1“. Ohne die Art hießen der erste Aufwärmsatz und der erste Arbeitssatz gleich.
+    func title(of set: StrengthSet) -> String {
+        guard !set.kind.countsAsWork else { return "Satz \(number(of: set))" }
+        return "\(set.kind.trainingName) \((filter { $0.kind == set.kind }.firstIndex { $0.id == set.id } ?? 0) + 1)"
+    }
 }
 
 struct SatzFeld: Hashable {

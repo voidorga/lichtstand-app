@@ -177,6 +177,18 @@ import Testing
         #expect(old.onboardingDone && !old.demoMode && old.historyDays == 365 && old.coach == .rules)
     }
 
+    /// Die Vorgaben fürs Krafttraining kamen später dazu, und eine neue darf die alten nicht mitreißen.
+    @Test func vorgabenFuersKrafttraining() throws {
+        let old = try JSONDecoder().decode(AppSettings.self, from: Data(#"{"onboardingDone":true}"#.utf8))
+        #expect(old.strength == StrengthSettings() && old.strength.fillsSets && old.strength.defaultRest == 120 && old.strength.playsSound)
+        let part = try JSONDecoder().decode(AppSettings.self, from: Data(#"{"strength":{"defaultRest":90}}"#.utf8))
+        #expect(part.strength.defaultRest == 90 && part.strength.fillsSets && part.strength.playsSound)
+        var own = AppSettings()
+        own.strength.fillsSets = false; own.strength.defaultRest = 45; own.strength.playsSound = false
+        let again = try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(own))
+        #expect(again == own)
+    }
+
     /// Eine Datei aus der Zeit vor der Frage nach dem Namen fragt einmal nach, „Nicht jetzt“ übersteht das Speichern.
     @Test func frageNachDemNamen() throws {
         var settings = try JSONDecoder().decode(AppSettings.self, from: Data(#"{"onboardingDone":true,"weatherEnabled":true}"#.utf8)), profile = UserProfile()

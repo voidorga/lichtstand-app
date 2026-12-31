@@ -203,7 +203,7 @@ struct UebungsAuswahl: View {
     @ViewBuilder private var addButton: some View {
         if allowsMany, !chosen.isEmpty {
             Button(ganz: "\(chosen.count) hinzufügen") { choose(chosen.compactMap { model.exercise($0) }); dismiss() }
-                .buttonStyle(.main).padding(.horizontal, Theme.Space.l).padding(.vertical, Theme.Space.s)
+                .buttonStyle(.fitness).padding(.horizontal, Theme.Space.l).padding(.vertical, Theme.Space.s)
         }
     }
 
