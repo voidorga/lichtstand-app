@@ -11,6 +11,11 @@ struct StartKnoepfe: View {
     @State private var server = ServerZugang.shared
 
     var body: some View {
+        // Volle Höhe, auch mit Fehler in größter Schrift: Sonst bekäme alles zusammen nur die halbe Seite, und die Knöpfe lägen übereinander. Den Rest rollt die Seite darüber.
+        VStack(spacing: Theme.Space.xs) { buttons }.fixedSize(horizontal: false, vertical: true)
+    }
+
+    @ViewBuilder private var buttons: some View {
         if server.isDeletingAccount {
             // Nach „Nur hier löschen“ beginnt die App hier von vorn, das Konto wartet noch auf den Server.
             Text.ganz("Dein \(server.isApple ? "Konto" : "Zugang") wird noch gelöscht, sobald der Server erreichbar ist.").font(.subheadline).foregroundStyle(Theme.text.opacity(0.78)).multilineTextAlignment(.center)
@@ -24,8 +29,7 @@ struct StartKnoepfe: View {
         } else if ServerZugang.offersApple {
             AppleKnopf(flow: flow, canSkip: true, named: { if name.isEmpty { name = $0 } }, done: begin)
             Button(action: begin) {
-                Text.ganz("Ohne Konto starten").font(.subheadline.weight(.semibold)).foregroundStyle(flow.isBusy ? Theme.textSoft : Theme.text)
-                    .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity)
+                Text.ganz("Ohne Konto starten").font(.subheadline.weight(.semibold)).foregroundStyle(flow.isBusy ? Theme.textSoft : Theme.text).frame(maxWidth: .infinity)
             }
             .buttonStyle(TextButtonStyle()).disabled(flow.isBusy)
         } else {

@@ -251,7 +251,9 @@ final class KontoTests: XCTestCase {
         XCTAssertTrue(user.isReachable(user.element(skip, in: .button)), "„\(skip)“ ist nicht zu sehen")
         signIn(user); user.expect("Heute entstehen keine neuen Konten mehr.", timeout: 20); show("riesig-konto-start-voll", user)
         XCTAssertTrue(user.isReachable(user.element(skip, in: .button)), "Nach dem Fehler ist „\(skip)“ nicht zu sehen")
-        XCTAssertGreaterThan(user.element(skip, in: .button).frame.height, 90, "Unter dem Fehler bleibt für „\(skip)“ nur eine Zeile, es endet mit „…“")
+        let skipped = user.element(skip, in: .button).frame
+        XCTAssertGreaterThan(skipped.height, 90, "Unter dem Fehler bleibt für „\(skip)“ nur eine Zeile, es endet mit „…“")
+        XCTAssertGreaterThanOrEqual(skipped.minY, user.element(button, in: .button).frame.maxY, "„\(skip)“ liegt unter dem Knopf von Apple")
         user = profile("neu", more: Self.largest)
         user.expectBelow(button); user.settle()
         signIn(user); user.expectBelow("Code eingeben"); show("riesig-konto-angemeldet", user)
