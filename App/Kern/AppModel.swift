@@ -444,12 +444,22 @@ final class AppModel {
     /// Jedes Ende des Ladens geht hier durch, sonst wartete `settled()` für immer.
     private func finishLoading(_ result: Phase) { phase = result; awaitsFirstValues = false; recalculation.finishLoading(); Startmessung.mark(.valuesShown) }
 
+    @ObservationIgnored private var isChanging = false
+    /// Eine Änderung in einer Änderung ist ein Fehler: Die äußere schreibt danach zurück, was sie sich vorher geholt hat.
+    private func changing(_ change: () -> Void) {
+        if isChanging { assertionFailure("Änderung in einer laufenden Änderung. Lösung: beide nacheinander aufrufen."); change(); return }
+        isChanging = true; change(); isChanging = false
+    }
+
     /// Einziger Weg, eigene Daten zu ändern: ändern, sichern, neu rechnen. `isMarked` setzt nur `apply`: Eine Aktion hat die Herkunft ihrer Texte schon vermerkt.
     func update<Value>(_ path: WritableKeyPath<UserCollections, Value>, recompute: Bool = true, isMarked: Bool = false, _ change: (inout Value) -> Void) {
         let old = data.memories.lines
         // Geändert wird eine Kopie: Liest `change` dabei das Modell, stürzte die App sonst ab (doppelter Zugriff auf `userData`). Es sieht dort den Stand davor.
+        // Zurück geht nur der eine Wert, damit im fertigen Bau eine Änderung mittendrin an einer anderen Sammlung bleibt.
+        var value = data[keyPath: path]
+        changing { change(&value) }
         var new = userData
-        new.change(path, isMarked: isMarked, change)
+        new.change(path, isMarked: isMarked) { $0 = value }
         userData = new
         save()
         let lines = data.memories.lines.filter { !old.contains($0) }
@@ -470,7 +480,12 @@ final class AppModel {
     }
 
     /// Wie `update`, aber immer für die eigenen Daten, auch wenn ein Eintrag erst im Demo-Modus ankommt.
-    func changeUserData(_ change: (inout UserData) -> Void) { var new = userData; change(&new); userData = new; save() }
+    func changeUserData(_ change: (inout UserData) -> Void) {
+        var new = userData
+        changing { change(&new) }
+        userData = new
+        save()
+    }
 
     func save() {
         saveNumber += 1

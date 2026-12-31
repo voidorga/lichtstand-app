@@ -646,8 +646,11 @@ hits=$(grep -rnE '(userData\.change|changeUserData).*[.](memories|editable)' App
 
 # Liest eine Änderung das Modell, während `userData` selbst offen ist, stürzt die App ab (doppelter Zugriff). Der Bau merkt das nicht.
 hits=$(grep -nE '\(&userData\)|userData\.change\(path' App/Kern/AppModel.swift | grep -v 'Pruefansicht\.keepOnlyWatch(&userData); Pruefansicht\.coverAge(&userData)$')
-for name in 'update<' 'changeUserData('; do grep -q 'var new = userData' <<<"$(body "$name")" || hits+=$'\n'"$name"; done
-[ -n "$hits" ] && report "Änderung direkt an userData, sie stürzt ab, sobald sie das Modell liest. Lösung: in update und changeUserData eine Kopie ändern (var new = userData) und danach zurückschreiben." "$hits"
+for name in 'update<' 'changeUserData('; do
+  text=$(body "$name")
+  grep -q 'var new = userData' <<<"$text" && grep -qE '^ +changing \{ change\(&(value|new)\) \}$' <<<"$text" || hits+=$'\n'"$name"
+done
+[ -n "$hits" ] && report "Änderung direkt an userData, sie stürzt ab, sobald sie das Modell liest, oder ohne Schutz vor einer zweiten darin. Lösung: in update und changeUserData eine Kopie in „changing { … }“ ändern und danach zurückschreiben (var new = userData)." "$hits"
 
 # Der Kalender des iPhones: Nur eine Datei öffnet ihn. Sonst ließe sich an Zustimmung, Beispieldaten und der gespeicherten Kennung vorbei lesen oder löschen.
 # `KalenderEchtprobe` gibt es nur im Debug-Bau für den Simulator: Sie prüft diese Datei am echten Kalender.
