@@ -25,6 +25,9 @@ struct UhrSchein: View {
 extension EnvironmentValues {
     /// So hoch ist oben der Platz für die Uhrzeit, gemessen an der Wurzel (`WatchRootView`). 0, solange er nicht bekannt ist.
     @Entry var clockArea: CGFloat = 0
+    /// Die Seite ist in normaler Fassung zu hoch: kleinere Schrift für lange Namen, kleinerer Ring, weniger Abstand. `belowClock` setzt es für den Inhalt,
+    /// die Ansicht, die `belowClock` ruft, sieht es selbst nicht.
+    @Entry var isTight = false
 }
 
 /// Links neben der Uhrzeit: die Zeit oder ein Wort zum Zustand, klein und in der Farbe des Zustands.
@@ -59,27 +62,41 @@ struct UhrKopf: View {
         case .rest: text = training.map { WatchText.running(Int($0.restLeft(at: now).rounded(.up))) } ?? ""; color = Theme.Fitness.restClock; name = "Pause \(text)"
         }
         // So groß wie die Uhrzeit daneben, die wächst auch nicht mit der Schriftgröße.
-        return Text(verbatim: text).font(.system(size: 16, weight: .semibold).monospacedDigit()).foregroundStyle(color).lineLimit(1).fixedSize().accessibilityLabel(name)
+        return Text(verbatim: text).font(.system(size: 16, weight: .semibold).monospacedDigit()).foregroundStyle(color).lineLimit(1).fixedSize().accessibilityLabel(name).accessibilityAddTraits(.isHeader)
     }
 }
 
 extension View {
     /// Für jede Trainingsseite, die nicht rollt: Sie beginnt gleich unter der Uhrzeit. watchOS ließe dort noch Platz für einen Titel, den es hier nicht gibt.
-    func belowClock() -> some View { UhrFlaeche { self } }
+    /// Passt sie nicht in die Höhe, kommt ihre enge Fassung, und reicht auch die nicht, rollt sie. So ragt weder mit langen Namen noch mit großer Schrift etwas hinaus.
+    /// `hasDots`: Seite zum Blättern. `isFitted: false`: Die Seite wählt ihre Fassung selbst.
+    func belowClock(hasDots: Bool = false, isFitted: Bool = true) -> some View { UhrFlaeche(hasDots: hasDots, isFitted: isFitted) { self } }
 }
 
 private struct UhrFlaeche<Content: View>: View {
-    let content: Content
+    let hasDots: Bool, isFitted: Bool, content: Content
     @Environment(\.clockArea) private var clockArea
-    init(@ViewBuilder content: () -> Content) { self.content = content() }
+    @Environment(\.dynamicTypeSize) private var typeSize
+    init(hasDots: Bool, isFitted: Bool, @ViewBuilder content: () -> Content) { self.hasDots = hasDots; self.isFitted = isFitted; self.content = content() }
     var body: some View {
         GeometryReader { geo in
             let gap = clockArea > 0 ? min(max(geo.frame(in: .global).minY - clockArea, 0), 24) : 0
-            content.frame(width: geo.size.width, height: geo.size.height + gap).offset(y: -gap)
+            page.frame(width: geo.size.width, height: geo.size.height + gap).offset(y: -gap)
         }
         #if DEBUG
         .modifier(Textwache())
         #endif
+    }
+    /// Verglichen wird, wie hoch eine Fassung mindestens ist: Zeit, Ring, Felder und Knopf nennen als Wunschhöhe ihr kleinstes Maß und wachsen danach in den Platz.
+    @ViewBuilder private var page: some View {
+        if isFitted {
+            ViewThatFits(in: .vertical) {
+                content
+                // Wer große Schrift eingestellt hat, bekommt keine kleine, dort rollt die Seite.
+                content.environment(\.isTight, !typeSize.isAccessibilitySize)
+                UhrRollseite(endsAboveDots: hasDots) { content }
+            }
+        } else { content }
     }
 }
 
@@ -99,18 +116,70 @@ struct UhrSeite<Content: View>: View {
     }
 }
 
-/// Name einer Übung oder Einheit: eine Zeile, wenn nötig in kleinerer Schrift, sonst zwei. So bleiben auch lange Namen lesbar.
+/// Name einer Übung oder Einheit: eine Zeile, wenn nötig in kleinerer Schrift, sonst so viele, wie er braucht. So bleiben auch lange Namen lesbar.
 struct UhrName: View {
-    let name: String
-    init(_ name: String) { self.name = name }
+    let name: String, color: Color
+    @Environment(\.isTight) private var isTight
+    init(_ name: String, color: Color = Theme.text) { self.name = name; self.color = color }
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            text(.headline).lineLimit(1)
-            text(.subheadline).lineLimit(1)
-            text(.footnote).lineLimit(2).minimumScaleFactor(0.7)
+            text(.system(.headline, weight: .semibold)).lineLimit(1)
+            text(.system(.subheadline, weight: .semibold)).lineLimit(1)
+            text(isTight ? .system(size: 10.5, weight: .semibold) : .system(.footnote, weight: .semibold)).lineLimit(4).minimumScaleFactor(0.7)
         }.fixedSize(horizontal: false, vertical: true)
     }
-    private func text(_ style: Font.TextStyle) -> Text { Text.ganz(name).font(.system(style, weight: .semibold)).foregroundStyle(Theme.text) }
+    private func text(_ font: Font) -> Text { Text.ganz(name).font(font).foregroundStyle(color) }
+}
+
+/// Stapel einer ganzen Seite, in ihrer engen Fassung mit weniger Abstand.
+struct UhrStapel<Content: View>: View {
+    let spacing: CGFloat, tight: CGFloat, content: Content
+    @Environment(\.isTight) private var isTight
+    init(spacing: CGFloat, tight: CGFloat, @ViewBuilder content: () -> Content) { self.spacing = spacing; self.tight = tight; self.content = content() }
+    var body: some View { VStack(spacing: isTight ? tight : spacing) { content } }
+}
+
+/// „Danach …“ und andere leise Angaben: so viele Zeilen, wie sie brauchen.
+struct UhrDanach: View {
+    let text: String
+    var alignment = Alignment.leading
+    @Environment(\.isTight) private var isTight
+    var body: some View {
+        Text.ganz(text).font(isTight ? .system(size: 10.5, weight: .medium) : .footnote).foregroundStyle(Theme.Uhr.soft).lineLimit(4).minimumScaleFactor(0.7)
+            .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: alignment)
+    }
+}
+
+/// Eine kurze Angabe, rechts daneben der Puls. Passt beides nicht nebeneinander, wird sie erst kleiner, dann rückt der Puls darunter. Gekürzt wird nie.
+struct UhrMitPuls: View {
+    let text: String
+    /// Mit der Kette eines Supersatzes davor.
+    var isRound = false
+    var showsPulse = true
+    @Environment(\.dynamicTypeSize) private var typeSize
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            row(.footnote)
+            row(.system(size: typeSize.isAccessibilitySize ? 12 : 10.5))
+            VStack(alignment: .leading, spacing: 0) {
+                label(.footnote)
+                if showsPulse { UhrPuls() }
+            }.frame(maxWidth: .infinity, alignment: .leading)
+        }.fixedSize(horizontal: false, vertical: true)
+    }
+    private func row(_ font: Font) -> some View {
+        HStack(spacing: 0) {
+            label(font)
+            Spacer(minLength: 8)
+            if showsPulse { UhrPuls() }
+        }
+    }
+    private func label(_ font: Font) -> some View {
+        HStack(spacing: 4) {
+            if isRound { Image(systemName: "link").font(.system(size: 11, weight: .semibold)).accessibilityHidden(true) }
+            Text.ganz(text).font(isRound ? font.weight(.semibold) : font).lineLimit(1).minimumScaleFactor(0.7)
+        }.foregroundStyle(isRound ? Theme.Fitness.tintText : Theme.Uhr.soft)
+    }
 }
 
 /// Knöpfe der Trainingsseiten: eine Kapsel über die ganze Breite. Auf kleinen Uhren wird sie flacher statt der Text darüber kleiner.
@@ -127,7 +196,7 @@ struct UhrKnopfStil: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(.headline)).lineLimit(1).minimumScaleFactor(0.7).foregroundStyle(ink)
+            .font(.system(.headline)).lineLimit(1).minimumScaleFactor(0.55).foregroundStyle(ink)
             .padding(.horizontal, 12)
             .frame(maxWidth: .infinity, minHeight: 36, maxHeight: role == .main ? 48 : 44)
             .background(ground, in: .capsule)
@@ -177,11 +246,14 @@ struct UhrZeit: View {
     let training: StrengthSession, size: CGFloat, color: Color, name: String
     var weight = Font.Weight.semibold
     let seconds: (Date) -> Int
+    @Environment(\.isTight) private var isTight
     var body: some View {
         TimelineView(.periodic(from: training.start, by: 1)) { context in
             Text(verbatim: WatchText.running(seconds(context.date)))
                 .font(.system(size: size, weight: weight).monospacedDigit()).foregroundStyle(color).lineLimit(1).minimumScaleFactor(0.5)
                 .accessibilityLabel(name).accessibilityValue(WatchText.running(seconds(context.date)))
+                // So hoch wie die Zeile, wenn Platz ist, sonst kleiner: Die Zeit gibt vor dem Text nach.
+                .frame(minHeight: size * 0.6, idealHeight: size * (isTight ? 0.6 : 0.7), maxHeight: size * 1.2)
         }
     }
 }
@@ -189,6 +261,7 @@ struct UhrZeit: View {
 /// Ring um eine Zahl. Er schrumpft auf kleinen Uhren mit, und die Zahl richtet sich nach seinem Durchmesser.
 struct UhrRing<Label: View>: View {
     let fraction: Double, color: Color, label: (CGFloat) -> Label
+    @Environment(\.isTight) private var isTight
     init(fraction: Double, color: Color, @ViewBuilder label: @escaping (_ diameter: CGFloat) -> Label) { self.fraction = fraction; self.color = color; self.label = label }
     var body: some View {
         GeometryReader { geo in
@@ -200,6 +273,6 @@ struct UhrRing<Label: View>: View {
             }
             .frame(width: diameter, height: diameter).frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .frame(minWidth: 60, maxWidth: 92, minHeight: 60, maxHeight: 92).aspectRatio(1, contentMode: .fit)
+        .frame(minWidth: isTight ? 48 : 52, maxWidth: 92, minHeight: isTight ? 48 : 52, maxHeight: 92).aspectRatio(1, contentMode: .fit)
     }
 }

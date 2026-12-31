@@ -11,6 +11,8 @@ enum Pruefansicht {
         case saetze, ungewaehlt, gesperrt
         /// Was am ehesten nicht passt: ein langer Name über Gewicht und Menge, und eine Pause über einer Stunde.
         case langername, langepause
+        /// Lange Namen an den Stellen, an denen sie neben etwas anderem stehen: nächste Übung in der Pause, Partner im Supersatz, Always-On.
+        case pausewechsel, supersatzlang, immeranlang
         case lauf
     }
 
@@ -35,7 +37,7 @@ enum Pruefansicht {
     /// `-unten`: Die Wecker-Seite beginnt am Ende, für Bilder des unteren Teils.
     static let startsAtBottom = name != nil && ProcessInfo.processInfo.arguments.contains("-unten")
     /// Always-On: So sieht die Seite mit gesenktem Handgelenk aus.
-    static let isDimmed = training == .immeran || training == .immeranpause
+    static let isDimmed = training == .immeran || training == .immeranpause || training == .immeranlang
     static let isOpen = page != nil || training != nil || wecker != nil
 
     static func sampleState() -> PhoneState {
@@ -106,6 +108,15 @@ extension TrainingRunner {
         case .langername:
             session.blocks[1].exerciseID = "incline-neutral-grip-dumbbell-press"      // 50 Zeichen, einer der längsten Namen
             session.choose(session.blocks[1].id)
+        case .pausewechsel:
+            session.blocks[1].exerciseID = "neutral-grip-bent-over-row"      // 52 Zeichen, keiner ist länger
+            finish(4, last: 32)
+        case .supersatzlang:
+            session.blocks[3].exerciseID = "bent-over-dumbbell-row"
+            session.choose(session.blocks[2].id); begin(18)
+        case .immeranlang:
+            session.blocks[0].exerciseID = "neutral-grip-dumbbell-press"
+            finish(1, last: 200); begin(28)
         case .langepause: finish(2, last: 5); session.adjustRest(by: 3600, at: now)
         case .supersatz: session.choose(session.blocks[2].id); finish(1, last: 60); begin(18)
         case .halten: session.choose(session.blocks[4].id); begin(14)

@@ -62,7 +62,19 @@ gleich "Absturz, Aufruf" "$got" "0 libswiftCore.dylib: _assertionFailure"
 gleich "Absturz, Stelle" "$got" "LichtstandWatch: +0 (WatchBausteine.swift:140)"
 [[ $got == *falscher_thread* ]] && { echo "Absturz: zeigt den falschen Thread"; fail=1; }
 [ "$(wc -l <<<"$got")" -le 20 ] || { echo "Absturz: Bericht nicht gekürzt"; fail=1; }
+mv "$berichte/LichtstandWatch-2026-01-01-000000.ips" "$berichte/LichtstandWatchWidgets-2026-01-01-000000.ips"
+gleich "Absturz, Bericht der Widgets zählt nicht" "$(absturz 0)" "Kein Absturzbericht"
+mv "$berichte/LichtstandWatchWidgets-2026-01-01-000000.ips" "$berichte/LichtstandWatch-2026-01-01-000000.ips"
 gleich "Absturz, alter Bericht zählt nicht" "$(absturz 9999999999)" "Kein Absturzbericht"
 echo 'kaputt' >"$berichte/LichtstandWatch-2026-01-01-000000.ips"
 gleich "Absturz, Bericht kaputt" "$(absturz 0)" "nicht lesbar"
+
+# Aufruf: lauf <Name> <ja|nein> <Zeilen von launchctl list>
+lauf() { got=nein; if printf '%b' "$3" | Scripts/bilder.sh laeuft de.app.watch; then got=ja; fi; gleich "Läuft, $1" "$got" "$2"; }
+lauf "die App" ja 'PID\tStatus\tLabel\n71\t0\tUIKitApplication:de.app.watch[1a2b][rb-legacy]\n'
+lauf "nur die Widgets" nein '72\t0\tUIKitApplication:de.app.watch.widgets[1a2b][rb-legacy]\n'
+lauf "Widgets und App" ja '72\t0\tde.app.watch.widgets\n71\t0\tde.app.watch\n'
+lauf "App mit längerem Namen" nein '73\t0\tUIKitApplication:de.app.watcher[1a2b]\n74\t0\tx.de.app.watch\n'
+lauf "kein Prozess mehr" nein '-\t0\tUIKitApplication:de.app.watch[1a2b][rb-legacy]\n'
+lauf "gar nichts" nein ''
 exit $fail

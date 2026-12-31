@@ -32,9 +32,10 @@ private struct Anstrengung: View {
     var body: some View {
         UhrSeite(head: .word("Geschafft", Theme.Fitness.tintText), tone: Theme.strength) {
             VStack(spacing: 2) {
-                Text.ganz("Wie anstrengend war es?").font(.footnote).foregroundStyle(Theme.Fitness.bright).lineLimit(1).minimumScaleFactor(0.7).fixedSize(horizontal: false, vertical: true)
+                Text.ganz("Wie anstrengend war es?").font(.footnote).foregroundStyle(Theme.Fitness.bright).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.7).fixedSize(horizontal: false, vertical: true)
                 VStack(spacing: 2) {
                     Text(verbatim: isChosen ? "\(level)" : "–").font(.figure(58)).foregroundStyle(isChosen ? Theme.Fitness.workSign : Theme.Uhr.soft).lineLimit(1).minimumScaleFactor(0.5)
+                        .frame(minHeight: 40, idealHeight: 40, maxHeight: 70)
                     // Ohne Wahl hält die Zeile nur ihren Platz, sonst spränge die Zahl beim ersten Drehen.
                     Text.ganz(WatchText.effort(level)).font(.system(.headline)).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.7).fixedSize(horizontal: false, vertical: true).opacity(isChosen ? 1 : 0)
                 }
@@ -73,14 +74,14 @@ private struct Abschluss: View {
                 page(.narrow)
                 page(.smallest)
                 UhrRollseite { page(.wide) }
-            }.belowClock()
+            }.belowClock(isFitted: false)
         }
     }
 
     private func page(_ density: Kachel.Density) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             VStack(alignment: .leading, spacing: 0) {
-                Text.ganz(summary.title).font(.system(.headline)).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.7).accessibilityAddTraits(.isHeader)
+                UhrName(summary.title).accessibilityAddTraits(.isHeader)
                 if summary.waitsForUnlock {
                     line("lock", "Sichert beim Entsperren", Theme.Fitness.bright)
                 } else if summary.hasRecord {

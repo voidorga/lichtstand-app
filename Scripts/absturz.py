@@ -22,7 +22,8 @@ def zeige(text):
 
 
 def neuester():
-    berichte = [p for p in glob.glob(os.path.join(ordner, "**", name + "*.ips"), recursive=True) if os.path.getmtime(p) >= seit]
+    # Der Name endet am Bindestrich vor dem Datum, sonst zählte auch ein Bericht der Widgets.
+    berichte = [p for p in glob.glob(os.path.join(ordner, "**", name + "-*.ips"), recursive=True) if os.path.getmtime(p) >= seit]
     return max(berichte, key=os.path.getmtime, default=None)
 
 

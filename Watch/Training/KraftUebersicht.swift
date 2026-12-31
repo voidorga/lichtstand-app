@@ -42,11 +42,7 @@ struct Steuerung: View {
         VStack(spacing: 6) {
             VStack(alignment: .leading, spacing: 0) {
                 UhrZeit(training: training, size: 52, color: Theme.text, name: "Dauer") { training.wholeSeconds(since: training.start, at: $0) }
-                HStack(spacing: 6) {
-                    if training.allSets > 0 { Text.ganz("\(training.doneSets) von \(training.allSets) Sätzen").font(.footnote).foregroundStyle(Theme.Uhr.soft).lineLimit(1).minimumScaleFactor(0.7) }
-                    Spacer(minLength: 4)
-                    UhrPuls()
-                }.fixedSize(horizontal: false, vertical: true)
+                if training.allSets > 0 { UhrMitPuls(text: "\(training.doneSets) von \(training.allSets) Sätzen") } else { UhrPuls() }
             }.padding(.horizontal, 6).layoutPriority(1)
             UhrKnopf("Weiter", symbol: "play.fill") { runner.togglePause() }.handGestureShortcut(.primaryAction).frame(maxHeight: .infinity, alignment: .bottom)
             UhrKnopf("Beenden", role: .quit) { WKInterfaceDevice.current().play(.click); onEnd() }
@@ -72,9 +68,9 @@ struct Beenden: View {
 
     var body: some View {
         UhrSeite(head: runner.isPaused ? .word("Pausiert", Theme.Fitness.bright) : .whole, tone: Theme.Uhr.paused, training: training) {
-            VStack(spacing: 5) {
+            UhrStapel(spacing: 5, tight: 3) {
                 VStack(spacing: 1) {
-                    Text.ganz("Training beenden?").font(.system(.headline)).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.7).accessibilityAddTraits(.isHeader)
+                    UhrName("Training beenden?").multilineTextAlignment(.center).accessibilityAddTraits(.isHeader)
                     if open > 0 { Text.ganz(open == 1 ? "Noch 1 Satz offen" : "Noch \(open) Sätze offen").font(.footnote).foregroundStyle(Theme.Uhr.soft).lineLimit(1).minimumScaleFactor(0.7) }
                 }.fixedSize(horizontal: false, vertical: true)
                 UhrKnopf("Sichern") { runner.finish() }.frame(maxHeight: .infinity, alignment: .bottom)

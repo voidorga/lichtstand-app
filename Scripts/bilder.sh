@@ -1,6 +1,14 @@
 #!/usr/bin/env bash
 # Fotografiert die Watch-Seiten im Simulator (iPhone-Bilder machen die UI-Tests). Aufruf: Scripts/bilder.sh <Ordner mit gebauten Apps> <Zielordner> [nur Seiten, die so beginnen]
+# Scripts/bilder.sh laeuft <Kennung>   liest die Ausgabe von „launchctl list“ und endet mit 0, wenn genau diese App läuft, nicht nur ihre Widgets.
 set -uo pipefail
+# Die Kennung steht mitten im Namen des Auftrags, etwa „UIKitApplication:de.app.watch[1a2b]“. Ein „-“ vorn heißt: kein Prozess.
+laeuft() {
+  python3 -c 'import re, sys
+genau = re.compile(r"(?<![\w.-])" + re.escape(sys.argv[1]) + r"(?![\w.-])")
+sys.exit(not any(genau.search(z) and z.split()[0] != "-" for z in sys.stdin))' "$1"
+}
+if [[ ${1:-} == laeuft ]]; then laeuft "$2"; exit; fi
 app="$1/Debug-watchsimulator/LichtstandWatch.app"; out=$2; nur=${3:-}; mkdir -p "$out"
 hier=$(dirname "$0"); fehler=$(mktemp -d); trap 'rm -r "$fehler"' EXIT      # was die App nach stderr schreibt, je Seite
 id=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")
@@ -34,12 +42,12 @@ fotografiere() {
     # Ganz nach unten gerollt darf neben der Uhrzeit nichts durchscheinen.
     [[ $page != *+unten* ]] || python3 "$hier/uhrkopf.py" "$out/$prefix-${page//+/-}.png" || fail=1
     running=$(xcrun simctl spawn "$watch" launchctl list)      # erst sammeln: grep -q schließt die Leitung zu früh, das zählte als Absturz
-    if [[ $running != *"$id"* ]]; then
+    if ! laeuft "$id" <<<"$running"; then
       echo "ABGESTÜRZT: $prefix $page"; fail=1
       python3 "$hier/absturz.py" LichtstandWatch "$begonnen" "$meldung"
     elif [[ " ${training[*]} " == *" $page "* ]]; then
       # Im Always-On-Zustand steht links neben der Uhrzeit nichts, sonst dort der Kopf der Seite.
-      case $page in immeran*) python3 "$hier/uhrkopf.py" "$out/$prefix-$page.png" ;; *) python3 "$hier/uhrkopf.py" --kopf "$out/$prefix-$page.png" ;; esac || fail=1
+      case $page in immeran*) python3 "$hier/uhrkopf.py" "$out/$prefix-${page//+/-}.png" ;; *) python3 "$hier/uhrkopf.py" --kopf "$out/$prefix-${page//+/-}.png" ;; esac || fail=1
       python3 "$hier/textwache.py" "$prefix $page" "$meldung" || fail=1
     fi
   done
@@ -47,10 +55,10 @@ fotografiere() {
 }
 # Krafttraining, in der Reihenfolge des Entwurfs
 training=(auswahl satz laeuft pause gewicht wiederholungen pausiert uebungen anstrengung fertig immeran immeranpause halten beenden steuerung supersatz
-  saetze ungewaehlt gesperrt langername langepause)
+  saetze ungewaehlt gesperrt langername langepause pausewechsel supersatzlang immeranlang satz+gross pause+gross)
 wecker=(wecker weckerleer weckerproblem weckerstumm weckerstellt weckerweit weckerakku weckereinmal weckerlauscht weckerklingelt weckerstopp weckersendet weckeraus weckeroffline weckernoch weckerunklar weckermorgen
   weckerproblem+unten weckerakku+unten weckerstumm+unten weckerlauscht+unten
-  # Große Schrift nur für den Wecker: Ihn liest man im Halbschlaf.
+  # Große Schrift hier auf mehr Seiten: Den Wecker liest man im Halbschlaf.
   wecker+gross weckerproblem+gross weckerproblem+gross+unten weckerakku+gross weckerklingelt+gross weckerklingelt+gross+unten
   weckerunklar+gross weckerunklar+gross+unten weckernoch+gross weckernoch+gross+unten weckeroffline+gross weckeroffline+gross+unten)
 normal=$(suche 'Series 11 (42mm)' 'Series 10 (42mm)' 'Series 11' 'Series 10' 'Apple Watch') || exit 1
@@ -59,4 +67,8 @@ fotografiere "$normal" watch leer stand energie stress nacht training wasser lau
 # Die kleinste Uhr auf den dichten Seiten und im ganzen Krafttraining
 if klein=$(suche '(40mm)' '(41mm)'); then fotografiere "$klein" watch-klein stand stress nacht wasser lauf "${training[@]}" \
   "${wecker[@]}"; fi
+# Die größte Uhr nur mit zwei Seiten: Wo der Kopf steht, ist aus 40 und 42 mm berechnet, hier wird es nachgemessen.
+if [[ satz == "$nur"* || pause == "$nur"* ]]; then
+  if gross=$(suche 'Ultra 3 (49mm)' 'Ultra 2 (49mm)' '(49mm)' '(46mm)' '(45mm)'); then fotografiere "$gross" watch-gross satz pause; else fail=1; fi
+fi
 exit $fail
