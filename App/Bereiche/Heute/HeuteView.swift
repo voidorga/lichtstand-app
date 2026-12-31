@@ -70,7 +70,8 @@ struct HeuteView: View {
                     fitnessButton
                     ProfilKnopf()
                 }
-                .environment(\.fillsTapArea, true).frame(height: 44).background(Theme.card, in: .capsule)
+                // Ohne eigenen Stil macht iOS daraus Knöpfe von 36 Punkt Höhe. Die Haptik spielt in der Handlung.
+                .buttonStyle(.tap(nil)).environment(\.fillsTapArea, true).frame(height: 44).background(Theme.card, in: .capsule)
             }
             .sharedBackgroundVisibility(.hidden)
         }
