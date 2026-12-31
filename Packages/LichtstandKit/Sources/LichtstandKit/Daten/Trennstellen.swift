@@ -6,7 +6,7 @@ extension LineBreaks {
     /// `Scripts/pruefe.sh` verlangt jedes ab 10 Buchstaben, das die App zeigt.
     public static let longWords = """
         schlaf|ziel wechseln|den
-        abbau|produkt abduktoren|maschine ab|gebrochen ab|geschlossen ab|geschlos|sene ab|geschlos|senen ab|gestützter ab|schwächung absenk|phase ab|sicherung
+        abbau|produkt abkühl|satz abduktoren|maschine ab|gebrochen ab|geschlossen ab|geschlos|sene ab|geschlos|senen ab|gestützter ab|schwächung absenk|phase ab|sicherung
         ab|verlangen ab|wechselnd abwehr|zellen achter|kreisen adduktoren|maschine aktuali|siere aktuali|sieren aktuali|siert aktuali|sierung all|gemeines
         alltags|werte alltags|werten alters|gruppe alters|skala aneinander|gedrückt aneinander|gehängt auseinander|liegen an|gefangener an|geheftete an|gehobenem an|genommenen an|gestrengt
         an|gewinkelt an|gewinkelten an|gezogenen an|melde|verfahren an|strengend an|strengung an|vertraust an|weisungen apfel|schnitze apo|lipo|protein

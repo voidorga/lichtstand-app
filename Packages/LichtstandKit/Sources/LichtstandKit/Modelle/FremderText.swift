@@ -39,7 +39,7 @@ public extension TextOrigin {
 }
 
 extension Routine: TextOrigin { public var freeTexts: [String] { [name, note] } }
-extension StrengthSession: TextOrigin { public var freeTexts: [String] { [title, note] } }
+extension StrengthSession: TextOrigin { public var freeTexts: [String] { [title, note] + [reflection].compactMap { $0 } } }
 extension PlannedWorkout: TextOrigin { public var freeTexts: [String] { [title] } }
 extension Workout: TextOrigin { public var freeTexts: [String] { [title].compactMap { $0 } } }
 extension Food: TextOrigin { public var freeTexts: [String] { [name] } }

@@ -40,8 +40,7 @@ final class TrainingAblauf {
         conflict = nil
         KraftMitteilung.cancel()
         let blocks = model.data.routines.first { $0.id == start.routineID }?.blocks.map { model.prefilled($0) } ?? []
-        let session = StrengthSession(routineID: start.routineID, title: start.title, blocks: blocks)
-        KraftMerker(sessionID: session.id, planID: start.planID, unitID: start.unitID).save()
+        let session = StrengthSession(routineID: start.routineID, title: start.title, blocks: blocks, live: LiveTraining(planID: start.planID, unitID: start.unitID))
         model.update(\.sessions, recompute: false) { list in list.removeAll { $0.end == nil }; list.append(session) }
         running = session
     }

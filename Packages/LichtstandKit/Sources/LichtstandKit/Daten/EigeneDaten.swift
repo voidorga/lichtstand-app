@@ -13,6 +13,7 @@ public struct UserCollections: Sendable {
     public var routines: [Routine] = []           // nur selbst angelegte und was ein Plan braucht
     public var customExercises: [Exercise] = []
     public var sessions: [StrengthSession] = []
+    public var exerciseNotes: [String: String] = [:]      // eigene Notiz je Übung, gilt in jedem Training
     public var plans: [TrainingPlan] = []
     public var manualWorkouts: [Workout] = []     // nachgetragen, z. B. Training ohne Uhr
     public var efforts: [UUID: Double] = [:]      // Anstrengung zu Trainings aus Apple Health
@@ -316,6 +317,11 @@ public struct UserData: Sendable {
         let old = own.localValues.filter { $0.kind == .weight }
         own.bodyResults += old.filter { value in !own.bodyResults.contains { $0.id == value.id } }.map { BodyResult(id: $0.id, kind: .weight, value: $0.amount, date: $0.date, changed: $0.date) }
         return old.map(\.id)
+    }
+    /// Ältere Fassungen merkten sich Pause und Planeinheit des laufenden Trainings neben den Dateien. Liefert, ob es etwas zu sichern gibt.
+    public mutating func adoptOldTraining(_ data: Data) -> Bool {
+        guard let old = try? JSONDecoder().decode(OldTrainingMemo.self, from: data), let index = own.sessions.firstIndex(where: { $0.id == old.sessionID }) else { return false }
+        return own.sessions[index].adopt(old)
     }
     /// Dateien, deren Eintrag fehlte. Sie gehören immer zu den eigenen Daten.
     public mutating func recover(_ found: [HealthDocument]) { own.documents += found.filter { new in !own.documents.contains { $0.id == new.id } } }

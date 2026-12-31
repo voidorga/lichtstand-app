@@ -1,6 +1,14 @@
 import Foundation
 import LichtstandKit
 
+/// Ältere Fassungen legten Pause und Planeinheit des laufenden Trainings hier ab, jetzt stehen sie im Training selbst (`Satzablauf.swift`).
+/// Gelesen wird der alte Merker nur noch einmal, beim ersten Start danach.
+enum AlterTrainingsmerker {
+    private static let key = "training.laufendeEinheit"
+    static var data: Data? { UserDefaults.standard.data(forKey: key) }
+    static func clear() { UserDefaults.standard.removeObject(forKey: key) }
+}
+
 /// Sichert die eigenen Einträge in der App Group. Als Actor laufen Speicherungen nacheinander, Lesen und Schreiben selbst macht `FileStore`.
 actor LocalStore {
     private static var folder: URL { SharedContainer.directory.appendingPathComponent("eigene-daten", isDirectory: true) }

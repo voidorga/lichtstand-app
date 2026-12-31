@@ -84,7 +84,7 @@ struct DayLoad {
     }
 
     static func setPoints(_ set: StrengthSet, best: Double?) -> Double {
-        guard set.done, set.kind != .warmup, set.reps > 0 || (set.seconds ?? 0) > 0 else { return 0 }
+        guard set.done, set.kind.countsAsWork, set.reps > 0 || (set.seconds ?? 0) > 0 else { return 0 }
         let kind = set.kind == .failure ? 1.2 : set.kind == .drop ? 0.8 : 1
         let work = set.reps > 0 ? Maths.curve(Double(set.reps), [(1, 0.6), (5, 0.9), (8, 1), (15, 1.15)]) : Maths.curve(Double(set.seconds ?? 0), [(10, 0.4), (30, 0.8), (60, 1.1)])
         var intensity = 1.0

@@ -14,7 +14,7 @@ struct StrengthFlow: Codable, Equatable {
             var block = template
             block.id = UUID()
             let sets = template.sets.isEmpty ? [StrengthSet()] : template.sets
-            block.sets = sets.map { StrengthSet(kind: $0.kind, weightKg: $0.weightKg, reps: $0.reps, seconds: $0.seconds) }
+            block.sets = sets.map(\.fresh)
             return block
         }
         // Der Name kann von einer verbundenen KI sein. Der Vermerk geht mit, denn bis das Training ankommt, kann es die Routine nicht mehr geben.
@@ -52,7 +52,7 @@ struct StrengthFlow: Codable, Equatable {
         session.blocks[at.block].sets[at.set].weightKg = weightKg
         session.blocks[at.block].sets[at.set].reps = reps
         session.blocks[at.block].sets[at.set].seconds = seconds
-        session.blocks[at.block].sets[at.set].done = true
+        session.blocks[at.block].sets[at.set].markDone()
         // Geändertes Gewicht gilt auch für die folgenden gleich geplanten Sätze.
         for i in session.blocks[at.block].sets.indices where i > at.set {
             let set = session.blocks[at.block].sets[i]
@@ -63,7 +63,8 @@ struct StrengthFlow: Codable, Equatable {
         let block = session.blocks[at.block]
         let sameRound = block.supersetGroup != nil && session.blocks[next.block].supersetGroup == block.supersetGroup
             && next.block > at.block && next.set == at.set
-        return sameRound || block.restSeconds <= 0 ? nil : block.restSeconds
+        let rest = block.rest(after: block.sets[at.set])
+        return sameRound || rest <= 0 ? nil : rest
     }
 
     /// Springt zum ersten offenen Satz einer Übung, sonst zu ihrem letzten.
@@ -76,8 +77,9 @@ struct StrengthFlow: Codable, Equatable {
     /// Hängt der Übung einen Satz mit den letzten Werten an und springt dorthin.
     mutating func addSet(block: Int) {
         guard session.blocks.indices.contains(block) else { return }
-        let last = session.blocks[block].sets.last ?? StrengthSet()
-        session.blocks[block].sets.append(StrengthSet(kind: .work, weightKg: last.weightKg, reps: last.reps, seconds: last.seconds))
+        var added = (session.blocks[block].sets.last ?? StrengthSet()).fresh
+        added.kind = .work
+        session.blocks[block].sets.append(added)
         select(block: block)
     }
 
