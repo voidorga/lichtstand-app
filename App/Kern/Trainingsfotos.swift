@@ -15,6 +15,8 @@ import UIKit
     private(set) var usage: PhotoUsage?
     private(set) var isBackedUp = false
     @ObservationIgnored private var erasures = 0
+    /// Wie oft „Alle Trainingsfotos löschen“ schon lief.
+    @ObservationIgnored private var sweeps = 0
     @ObservationIgnored private let pictures = NSCache<NSString, UIImage>()
 
     /// Ein ganzes Foto braucht zum Zeichnen rund 12 MB, eine Kachel unter 3 MB. Bei wenig Speicher räumt iOS zusätzlich auf.
@@ -77,18 +79,23 @@ import UIKit
     /// `generation`: `AppModel.dataGeneration` von dem Moment, in dem das Foto entstand. Fehlt der Platz oder das Training, kommt ein Fehler und nichts bleibt liegen.
     @discardableResult
     func add(_ photo: CleanPhoto, to training: UUID, date: Date, _ model: AppModel, generation: Int) async throws -> StoredPhoto {
-        try await write(to: training, model, generation: generation) { try $0.add(photo, to: training, .training, date: date) }
+        try await write(to: training, model, since: Moment(generation: generation, erasures: erasures, sweeps: sweeps)) { try $0.add(photo, to: training, .training, date: date) }
     }
 
-    /// Ein Bild, das die Person gerade geteilt, gesichert oder kopiert hat. Es gelten dieselben Regeln wie für die Fotos.
+    /// Der Stand beim Tipp auf „Bild sichern“, „Kopieren“ oder „Teilen“, bei einem Foto der beim Schreiben. Die Fotos-App antwortet manchmal erst viel später.
+    /// Ist danach etwas gelöscht worden, bleibt nichts liegen: `check` vergleicht jedes Feld, vor und nach dem Schreiben.
+    struct Moment { fileprivate let generation: Int, erasures: Int, sweeps: Int }
+    func moment(_ model: AppModel) -> Moment { Moment(generation: model.dataGeneration, erasures: erasures, sweeps: sweeps) }
+
+    /// Ein Bild, das die Person gerade geteilt, gesichert oder kopiert hat. Es gelten dieselben Regeln wie für die Fotos. Sind seit `moment` alle gelöscht, bleibt es dabei.
     @discardableResult
-    func addShared(_ picture: CleanPhoto, to training: UUID, _ model: AppModel, generation: Int) async throws -> StoredPhoto {
-        try await write(to: training, model, generation: generation) { try $0.addShared(picture, to: training, .training, date: Date()) }
+    func addShared(_ picture: CleanPhoto, to training: UUID, _ model: AppModel, since moment: Moment) async throws -> StoredPhoto {
+        try await write(to: training, model, since: moment) { try $0.addShared(picture, to: training, .training, date: Date()) }
     }
 
-    private func write(to training: UUID, _ model: AppModel, generation: Int, _ add: @escaping @Sendable (PhotoStore) throws -> StoredPhoto) async throws -> StoredPhoto {
-        let start = erasures, store = self.store(model)
-        try check(training, model, generation: generation, start: start)
+    private func write(to training: UUID, _ model: AppModel, since moment: Moment, _ add: @escaping @Sendable (PhotoStore) throws -> StoredPhoto) async throws -> StoredPhoto {
+        let store = self.store(model)
+        try check(training, model, since: moment)
         let stored: StoredPhoto
         do {
             #if DEBUG
@@ -96,14 +103,18 @@ import UIKit
             #endif
             stored = try await Task.detached(priority: .userInitiated) { try add(store) }.value
         } catch PhotoStore.Problem.full { throw FotoFehler.full } catch { throw FotoFehler.notSaved }
-        // Während des Schreibens kann das Training verschwunden sein. Dann geht auch dieses Foto.
-        do { try check(training, model, generation: generation, start: start) } catch { try? store.remove(stored); throw error }
+        // Während des Schreibens kann das Training verschwunden sein, oder die Person hat alle Trainingsfotos gelöscht. Dann geht auch dieses Foto, auch aus einer Liste, die es inzwischen gelesen hat.
+        do { try check(training, model, since: moment) } catch {
+            try? store.remove(stored)
+            lists[training]?.removeAll { $0.id == stored.id }; usage = nil
+            throw error
+        }
         load(training, model); usage = nil
         return stored
     }
 
-    private func check(_ training: UUID, _ model: AppModel, generation: Int, start: Int) throws {
-        guard model.dataGeneration == generation, !model.isErasing, erasures == start else { throw FotoFehler.outdated }
+    private func check(_ training: UUID, _ model: AppModel, since moment: Moment) throws {
+        guard model.dataGeneration == moment.generation, !model.isErasing, erasures == moment.erasures, sweeps == moment.sweeps else { throw FotoFehler.outdated }
         guard model.data.sessions.contains(where: { $0.id == training }) else { throw FotoFehler.trainingGone }
     }
 
@@ -129,6 +140,7 @@ import UIKit
     /// Alle Fotos aller Trainings.
     func removeAll(_ model: AppModel) async throws {
         let store = self.store(model)
+        sweeps += 1
         let result = await Task.detached(priority: .userInitiated) { Result { try store.removeAll(.training) } }.value
         let known = Array(lists.keys)
         lists = [:]; pictures.removeAllObjects()

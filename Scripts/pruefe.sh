@@ -777,7 +777,10 @@ hits=$(Scripts/importe-test.sh)
 [ $? != 0 ] && report "Scripts/importe.pl prüft falsch. Lösung: Skript oder Beispiele in Scripts/importe-test.sh anpassen." "$hits"
 
 # Zwei Zweige legen denselben Namen an, Git nimmt beide ohne Konflikt: Das fiele erst beim Bauen auf dem Mac auf.
-hits=$(git ls-files -z '*.swift' | xargs -0 -n 150 -P 4 perl Scripts/doppelt.pl 2>&1)
+# In der CI gehört der Ordner einem anderen Benutzer: Ohne `safe.directory` nennt Git dort keine Datei, und die Prüfung liefe leer durch.
+sources() { git -c safe.directory='*' ls-files -z '*.swift'; }
+[ "$(sources | tr -cd '\0' | wc -c)" -gt 100 ] || report "Git nennt keine Swift-Dateien, doppelte Namen fielen nicht auf. Lösung: Rechte am Ordner oder safe.directory prüfen." "git ls-files"
+hits=$(sources | xargs -0 -n 150 -P 4 perl Scripts/doppelt.pl 2>&1)
 [ -n "$hits" ] && report "Derselbe Name zweimal im selben Block, das übersetzt nicht. Lösung: eine der beiden Zeilen entfernen oder umbenennen." "$hits"
 hits=$(Scripts/doppelt-test.sh)
 [ $? != 0 ] && report "Scripts/doppelt.pl prüft falsch. Lösung: Skript oder Beispiele in Scripts/doppelt-test.sh anpassen." "$hits"

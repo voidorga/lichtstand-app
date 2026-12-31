@@ -14,6 +14,7 @@ struct FotoGross: View {
     @State private var asksRemove = false
     @State private var problem: String?
     @State private var saving = Fotosicherung()
+    @State private var page = Seitenstand()
     @State private var sharing: StrengthSession?
 
     init(training: UUID, first: StoredPhoto) { self.training = training; _chosen = State(initialValue: first.id) }
@@ -32,6 +33,7 @@ struct FotoGross: View {
                 }
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
+            if saving.isLate { FotoFehlerzeile(text: Fotosicherung.lateText).padding(.horizontal, 20) }
             if let problem { FotoFehlerzeile(text: problem).padding(.horizontal, 20) }
             VStack(spacing: Theme.Space.l) {
                 if list.count > 1 { thumbnails }
@@ -42,6 +44,7 @@ struct FotoGross: View {
         .background { Theme.Fitness.camera.ignoresSafeArea() }.umbruchwache()
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .modifier(FotosicherungFrage(saving: saving))
+        .onAppear { page.open() }.onDisappear { page.close(model, isCovered: sharing != nil) }
         .sheet(item: $sharing) { TeilenSeite(session: $0, first: current.flatMap { $0.isShared ? nil : $0 }) }
         .rueckfrage(current?.isShared == true ? "Bild löschen?" : "Foto löschen?", isPresented: $asksRemove) {
             Button(current?.isShared == true ? "Bild löschen" : "Foto löschen", role: .destructive) { Haptic.tap.play(); remove() }
@@ -106,7 +109,7 @@ struct FotoGross: View {
     }
 
     private func save(_ kind: FitnessButtonStyle.Kind) -> some View {
-        Button { if let current { Task { await saving.save(current) } } } label: { FitnessKnopfText("Sichern", symbol: "square.and.arrow.down") }.buttonStyle(.fitness(kind)).disabled(saving.isBusy)
+        Button { if let current { Task { await saving.save(current, on: page, model) } } } label: { FitnessKnopfText("Sichern", symbol: "square.and.arrow.down") }.buttonStyle(.fitness(kind)).disabled(saving.isBusy)
     }
 
     private func name(_ photo: StoredPhoto) -> String { "\(photo.isShared ? "Geteiltes Bild" : "Foto") von \(TrainingText.fotoTime(photo.date, in: model.fotoSession(training)))" }

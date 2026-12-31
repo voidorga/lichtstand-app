@@ -108,7 +108,7 @@ App/Bereiche/Einstellungen/Getraenk*||Unterseiten/testStandardgetraenke Untersei
 App/Bereiche/Einstellungen/KoffeinSeite.swift||Unterseiten/testGetraenkeLeerUndVoll Unterseiten/testGetraenkeGross
 App/Bereiche/Tagebuch/TagebuchTrinken.swift||Unterseiten/testEintragsblaetter Unterseiten/testEintragsblaetterBedienen Unterseiten/testStandardgetraenke Ablauf/testWasserEintragenUndZuruecknehmen
 App/Bereiche/Einstellungen/Profil*||Ablauf/testEinstellungenUnterseiten Ablauf/testProfilZielwerte Ablauf/testMaximalpuls
-App/Bereiche/Einstellungen/AppearanceView.swift||Ablauf/testAppearance Ablauf/testAppearanceGesperrt Schrift/testAppearance
+App/Bereiche/Einstellungen/AppearanceView.swift||Ablauf/testAppearance Ablauf/testAppearanceGesperrt Ablauf/testSchalterTippen Schrift/testAppearance
 App/Bereiche/Einstellungen/*||Ablauf/testEinstellungenUnterseiten
 App/Bereiche/Heute/HeuteView.swift||Bilder/testHauptseiten Ablauf/testDetailsVonHeute
 App/Bereiche/Heute/HeuteKarten.swift||Bilder/testHauptseiten Ablauf/testDetailsVonHeute
@@ -153,11 +153,12 @@ App/Bereiche/Training/TrainingAblauf.swift||KraftLeiste/testZustaende KraftLeist
 App/Bereiche/Training/KraftAbschluss.swift||KraftLeiste/testEntwuerfe Kraft/testAbschluss Kraft/testRoutineAnpassen Kraft/testAbschlussOhneRoutine Kraft/testAbschlussGross Ablauf/testKrafttrainingVonAnfangBisEnde
 App/Bereiche/Training/KraftErgebnis.swift||Kraft/testAbschluss Kraft/testRoutineAnpassen Kraft/testAbschlussOhneRoutine Kraft/testAbschlussGross Ablauf/testKrafttrainingVonAnfangBisEnde
 App/Bereiche/Training/TrainingsfotosKanarie.swift|kanarie|
-App/Bereiche/Training/Teil*||Kraft/testTeilenVorschau Kraft/testTeilenFertig Kraft/testTeilenSchatten Kraft/testTeilenOhneFoto Kraft/testTeilenOhnePlatz Kraft/testTeilenSofortZu Kraft/testTeilenBlatt Kraft/testTeilenGross Kraft/testAbschlussfoto
+App/Bereiche/Training/Teil*||Kraft/testTeilenVorschau Kraft/testTeilenFertig Kraft/testTeilenSchatten Kraft/testTeilenOhneFoto Kraft/testTeilenOhnePlatz Kraft/testTeilenSofortZu Kraft/testTeilenHaengt Kraft/testTeilenBlatt Kraft/testTeilenGross Kraft/testAbschlussfoto
 App/Bereiche/Training/KraftFotokarte.swift||Kraft/testAbschlussfoto Kraft/testAbschluss Kraft/testAbschlussGross
 App/Bereiche/Training/TrainingsfotosEinstellungen.swift||Kraft/testTrainingsfotosEinstellungen Kraft/testTrainingsfotosVerlauf Kraft/testTrainingsfotosGross
 App/Bereiche/Training/TrainingsfotosBeispiel.swift||Kopfleiste/testTraining Kraft/testTeilenVorschau
-App/Bereiche/Training/Fotosicherung.swift||Kraft/testTrainingsfotoInFotosSichern Kraft/testTeilenFertig
+App/Bereiche/Training/Fotosicherung.swift||Kraft/testTrainingsfotoInFotosSichern Kraft/testFotoSofortZu Kraft/testTeilenSofortZu Kraft/testTeilenFertig Kraft/testTeilenHaengt
+App/Bereiche/Training/FotoGross.swift||Kraft/testTrainingsfotoInFotosSichern Kraft/testFotoSofortZu Kraft/testTrainingsfotosGross
 App/Bereiche/Training/Fotostreifen.swift||Kraft/testTrainingsfotosImDetail Kraft/testTeilenFertig
 App/Bereiche/Training/Trainingsfotos*||Kraft/testTrainingsfotos Kraft/testTrainingsfotosFehler Kraft/testTrainingsfotosGross Kopfleiste/testTraining
 App/Bereiche/Training/TrainingKamera.swift||Kraft/testTrainingsfotos Kraft/testTrainingsfotosFehler Kraft/testWiederholungenNachDerKamera

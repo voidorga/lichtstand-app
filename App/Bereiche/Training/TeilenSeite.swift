@@ -34,31 +34,18 @@ struct TeilenInhalt: View {
     @State private var pageHeight: CGFloat = 0
     @State private var page = Seitenstand()
 
-    /// Was nach dem Schließen noch läuft, etwa „Bild sichern“, fragt hier nach. Ein Merker der Ansicht selbst gilt dann nicht mehr.
-    @MainActor private final class Seitenstand {
-        var isClosed = false
-        private var last: (text: String, time: ContinuousClock.Instant)?
-        func note(_ text: String) { last = (text, .now) }
-        /// Gleitet die Seite gerade zu, gilt sie noch als offen. Ein Grund aus diesem Moment war kaum zu lesen und steht deshalb danach noch einmal über der App.
-        var missed: String? { last.flatMap { $0.time.duration(to: .now) < .seconds(1.5) ? $0.text : nil } }
-    }
-
     private var overlay: ShareOverlay { position ?? .quiet }
+    /// Das Bild entsteht oder wird gerade gesichert. Antwortet iOS darauf nicht, endet das mit der Frist (`Fotosicherung.isLate`).
+    private var isLocked: Bool { isBusy || saving.isBusy }
 
     var body: some View {
         content(model.shareFacts(session))
             .background { TeilenBlatt(file: sharing, done: shared).frame(width: 0, height: 0).accessibilityHidden(true) }
             .modifier(FotosicherungFrage(saving: saving))
-            .onAppear { page.isClosed = false }.onDisappear(perform: close)
+            .onAppear { page.open() }.onDisappear { page.close(model, isCovered: showsCamera) }
             .task(id: photo?.id) { await read() }
             .fullScreenCover(isPresented: $showsCamera) { AbschlussKamera(session: session) { take($0) } }
             .sheet(isPresented: $showsPhotos) { TrainingsfotosSeite(training: session.id) { photo in showsPhotos = false; take(photo) } }
-    }
-
-    private func close() {
-        page.isClosed = true
-        // Unter der Kamera verschwindet die Seite auch, kommt aber mit ihrem Grund wieder.
-        if !showsCamera, let missed = page.missed { model.notice = missed }
     }
 
     private func content(_ facts: ShareFacts) -> some View {
@@ -78,7 +65,7 @@ struct TeilenInhalt: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.height + $0.safeAreaInsets.top + $0.safeAreaInsets.bottom } action: { pageHeight = $0 }
         .navigationTitle("Teilen").navigationBarTitleDisplayMode(.inline)
         // Sonst läge die Auswahl vor dem Teilen-Blatt, das gerade entsteht.
-        .toolbar { ToolbarItem(placement: .primaryAction) { photoButton.disabled(isBusy) } }
+        .toolbar { ToolbarItem(placement: .primaryAction) { photoButton.disabled(isLocked) } }
     }
 
     /// Alles andere auf der Seite braucht in normaler Schrift 434 Punkt. In großer Schrift rollt sie.
@@ -182,10 +169,11 @@ struct TeilenInhalt: View {
     private func buttons(_ facts: ShareFacts) -> some View {
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 9)) : AnyLayout(HStackLayout(spacing: 9))
         return VStack(spacing: 9) {
+            if saving.isLate { FotoFehlerzeile(text: Fotosicherung.lateText) }
             if let problem { FotoFehlerzeile(text: problem) }
             Button { finish(facts) { picture in if !page.isClosed { sharing = try Teilausgang.file(picture) } } } label: { FitnessKnopfText("Teilen", symbol: "square.and.arrow.up") }.buttonStyle(.fitness)
             layout {
-                Button(ganz: "Bild sichern") { finish(facts) { picture in await save(picture) } }.buttonStyle(.fitness(.second, isLow: true)).disabled(saving.isBusy)
+                Button(ganz: "Bild sichern") { finish(facts) { picture in save(picture) } }.buttonStyle(.fitness(.second, isLow: true)).disabled(saving.isBusy)
                 if photo == nil {
                     Button(ganz: isCopied ? "Kopiert" : "Kopieren") { finish(facts) { picture in await copy(picture) } }.buttonStyle(.fitness(.second, isLow: true))
                 } else {
@@ -193,13 +181,13 @@ struct TeilenInhalt: View {
                 }
             }
         }
-        .disabled(isLoading).allowsHitTesting(!isBusy).padding(.horizontal, 20).padding(.top, Theme.Space.s)
+        .disabled(isLoading).allowsHitTesting(!isLocked).padding(.horizontal, 20).padding(.top, Theme.Space.s)
         .accessibilityElement(children: .contain).accessibilityIdentifier("leiste-unten")
     }
 
     /// Zeichnet genau das, was gerade zu sehen ist, und gibt es weiter.
     private func finish(_ facts: ShareFacts, _ use: @escaping @MainActor (CleanPhoto) async throws -> Void) {
-        guard !isBusy, !isLoading else { return }
+        guard !isLocked, !isLoading else { return }
         isBusy = true; problem = nil
         let shown = Teilbild(content: ShareContent(facts, overlay: overlay, choice: choice), overlay: overlay, format: format, photo: image)
         Task {
@@ -212,21 +200,25 @@ struct TeilenInhalt: View {
     }
 
     /// Läuft auch nach dem Schließen der Seite zu Ende. „Bild gesichert“ steht erst da, wenn auch die Kopie am Training liegt.
-    private func save(_ picture: CleanPhoto) async {
+    /// Ein eigener Auftrag, damit die Seite nach der Frist wieder frei ist. Kommt die Antwort danach, gilt sie dem Bild von damals, nicht dem, was inzwischen zu sehen ist.
+    private func save(_ picture: CleanPhoto) {
         guard let file = try? Teilausgang.file(picture) else { fail(FotoFehler.notSaved.localizedDescription); return }
-        defer { Teilausgang.remove(file) }
-        switch await saving.save(file.url, date: Date()) {
-        case .saved: if await keep(picture, after: .saved) { saving.tell() }
-        // Solange die Seite offen ist, fragt sie selbst (`FotosicherungFrage`).
-        case .denied: if page.isClosed { fail(Fotosicherung.deniedText) } else { page.note(Fotosicherung.deniedText) }
-        case .failed: if page.isClosed { fail(Fotosicherung.failedText) } else { page.note(Fotosicherung.failedText); Haptic.warning.play() }
-        case .busy: break
+        let moment = photos.moment(model)
+        Task {
+            // Erst nach der Antwort: Bis dahin liest iOS die Datei vielleicht noch.
+            defer { Teilausgang.remove(file) }
+            switch await saving.save(file.url, date: Date(), whenLate: { page.note(Fotosicherung.lateText, model) }) {
+            case .saved: if await keep(picture, after: .saved, since: moment) { saving.tell() }
+            case .denied: page.note(Fotosicherung.deniedText, model)
+            case .failed: if !page.isClosed { Haptic.warning.play() }; page.note(Fotosicherung.failedText, model)
+            case .busy: break
+            }
         }
     }
 
     private func copy(_ picture: CleanPhoto) async {
         Teilausgang.copy(picture)
-        guard await keep(picture, after: .copied) else { return }
+        guard await keep(picture, after: .copied, since: photos.moment(model)) else { return }
         isCopied = true
         AccessibilityNotification.Announcement("Kopiert").post()
         Task { await Kurzmeldung.wait(.seconds(2)); isCopied = false }
@@ -235,25 +227,26 @@ struct TeilenInhalt: View {
     private func shared(_ file: Teildatei, _ isDone: Bool) {
         Teilausgang.remove(file)
         if sharing == file { sharing = nil }
-        if isDone { Task { await keep(file.picture, after: .shared) } }
+        if isDone { Task { await keep(file.picture, after: .shared, since: photos.moment(model)) } }
     }
 
     /// Das geteilte Bild bleibt am Training. Klappt nur das nicht, sagt der Satz auch, was geklappt hat.
-    @discardableResult private func keep(_ picture: CleanPhoto, after way: ShareText.Way) async -> Bool {
+    /// `moment`: von dem Tipp darauf. Hat die Person seitdem alles gelöscht, entsteht keine Kopie mehr.
+    @discardableResult private func keep(_ picture: CleanPhoto, after way: ShareText.Way, since moment: Trainingsfotos.Moment) async -> Bool {
         do {
-            try await photos.addShared(picture, to: session.id, model, generation: model.dataGeneration)
+            try await photos.addShared(picture, to: session.id, model, since: moment)
             return true
         } catch FotoFehler.notSaved {
             fail(ShareText.missingCopy(after: way))
             return false
-        } catch { return true } // Das Training ist inzwischen gelöscht, dann fehlt auch keine Kopie.
+        } catch { return true } // Das Training oder alle Fotos sind inzwischen gelöscht, dann fehlt auch keine Kopie.
     }
 
     /// Ist die Seite schon zu, steht der Grund als Hinweis über der App.
     private func fail(_ text: String) {
         guard !page.isClosed else { model.notice = text; return }
         Haptic.warning.play()
-        problem = text; page.note(text)
+        problem = text; page.note(text, model)
         AccessibilityNotification.Announcement(text).post()
     }
 }

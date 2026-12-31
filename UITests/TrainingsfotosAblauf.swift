@@ -133,6 +133,7 @@ extension KraftTests {
     }
 
     /// Die App endet mitten im Löschen eines Trainings. Der nächste Start bringt es zu Ende: Das Training bleibt weg, und seine Fotos gehen mit.
+    /// Gelöscht wird von der Startseite aus: Dort steht es vorher genau einmal, sonst prüfte die 0 danach nichts.
     func testLoeschenNachAbbruch() {
         var user = Bediener("training", options: ["-frisch", "-loeschen-haelt"] + Self.own)
         user.startTraining(nil); user.expect("Womit fängst du an?"); user.settle()
@@ -147,8 +148,15 @@ extension KraftTests {
         XCTAssertTrue(question.waitForExistence(timeout: 8)); user.settle()
         user.tap(question.buttons["Beenden und sichern"]) { user.element("Wie anstrengend war es?").waitForExistence(timeout: 10) }; user.settle()
         user.tap("Training sichern"); user.expect("Training ansehen"); user.settle()
+        guard let done = user.front(user.app.buttons.matching(NSPredicate(format: "label == %@", "Fertig"))) else { return XCTFail("„Fertig“ fehlt im Abschluss") }
+        user.tap(done) { user.element("Training ansehen").waitForNonExistence(timeout: 10) }
+        XCTAssertEqual(user.entries("Freies Training"), 1, "Das Training steht vor dem Löschen nicht genau einmal da")
+        let options = user.app.buttons["Optionen für das Training"].firstMatch
+        guard let row = user.front(user.trainings("Freies Training")) else { return XCTFail("Das Training ist auf der Startseite nicht zu erreichen") }
+        user.tap(row) { options.waitForExistence(timeout: 8) }; user.settle()
+        user.tap(options) { user.app.buttons["Training löschen"].firstMatch.waitForExistence(timeout: 8) }; user.settle()
         user.tap(user.app.buttons["Training löschen"].firstMatch) { removal.waitForExistence(timeout: 8) }; user.settle()
-        user.tap(removal.buttons["Training löschen"]) { user.element("Training ansehen").waitForNonExistence(timeout: 10) }
+        user.tap(removal.buttons["Training löschen"]) { options.waitForNonExistence(timeout: 10) }
 
         // Bis hierher ist nur die Liste leer. Der Neustart beendet die App, bevor sie die Fotos löscht.
         user = Bediener("training", options: Self.own)

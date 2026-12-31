@@ -354,8 +354,12 @@ final class KraftTests: XCTestCase {
             // Das Bild sagt, ob die Insel zu ist, noch lädt oder etwas anderes zeigt.
             guard system.buttons[next].firstMatch.waitForExistence(timeout: 20) else { picture("insel-danach"); return XCTFail("Nach „\(name)“ steht „\(next)“ nicht in der Insel") }
             guard name != next else { return }
-            // iOS blendet über: Das Bild danach soll nur den neuen Zustand zeigen. Nur Warten, geprüft ist schon.
-            _ = button.waitForNonExistence(timeout: 10); user.settle()
+            // iOS blendet über und kennt solange beide Knöpfe. Das Bild danach zeigte sonst noch den alten Zustand (Lauf 52962334306).
+            guard button.waitForNonExistence(timeout: 30) else {
+                picture("insel-alter-stand")
+                return XCTFail("„\(next)“ ist da, aber „\(name)“ steht nach 30 Sekunden immer noch in der Insel. Die App hat den neuen Stand geschickt, iOS zeichnet noch")
+            }
+            user.settle()
         }
         XCUIDevice.shared.press(.home)
         XCTAssertTrue(user.app.wait(for: .runningBackground, timeout: 10) || user.app.state == .runningBackgroundSuspended, "Die App liegt nicht im Hintergrund")
@@ -401,9 +405,12 @@ final class KraftTests: XCTestCase {
 
         user.app.activate()
         user.expect("Aufwärmsatz 2 läuft"); user.expect("Aufwärmsatz 1 wieder öffnen"); user.settle()
-        user.tap("Training ändern"); user.tap("Training verwerfen")
-        let discard = user.app.alerts["Training verwerfen?"]
-        XCTAssertTrue(discard.waitForExistence(timeout: 8)); user.settle()
+        // Einmal war „Training verwerfen“ hier verdeckt (Lauf 52962334306). Deshalb einzeln: Geht das Menü auf, bleibt es offen, während Uhr und Puls weiterlaufen, und liegt der Eintrag frei?
+        let entry = user.element("Training verwerfen", in: .button), discard = user.app.alerts["Training verwerfen?"]
+        user.tap(user.app.buttons["Training ändern"].firstMatch) { entry.waitForExistence(timeout: 10) }
+        if entry.waitForNonExistence(timeout: 4) { picture("insel-menue-zu"); return XCTFail("Das offene Menü geht nach der Rückkehr aus der Insel von selbst zu") }
+        guard user.isReachable(entry) else { picture("insel-menue-verdeckt"); return XCTFail("Das Menü ist offen, aber „Training verwerfen“ liegt nicht frei: \(entry.frame)") }
+        user.tap(entry) { discard.waitForExistence(timeout: 8) }; user.settle()
         user.tap(discard.buttons["Verwerfen"]) { discard.waitForNonExistence(timeout: 8) }
         XCUIDevice.shared.press(.home); user.settle(); picture("insel-weg")
         openIsland()
@@ -567,8 +574,12 @@ final class KraftTests: XCTestCase {
     /// Ohne Routine wird daraus eine neue. Löschen nimmt das gesicherte Training wieder weg.
     func testAbschlussOhneRoutine() {
         let user = begin(nil)
-        guard let recent = user.front(user.app.buttons.matching(NSPredicate(format: "label ENDSWITH %@ AND label != %@", " hinzufügen", "Übung hinzufügen"))) else { return XCTFail("„Zuletzt benutzt“ ist leer") }
-        user.tap(recent) { user.app.buttons["trainingsleiste"].firstMatch.waitForExistence(timeout: 8) }
+        func addRecent() -> Bool {
+            guard let recent = user.front(user.app.buttons.matching(NSPredicate(format: "label ENDSWITH %@ AND label != %@", " hinzufügen", "Übung hinzufügen"))) else { XCTFail("„Zuletzt benutzt“ ist leer"); return false }
+            user.tap(recent) { user.app.buttons["trainingsleiste"].firstMatch.waitForExistence(timeout: 8) }
+            return true
+        }
+        guard addRecent() else { return }
         // Zwei Aufwärmsätze zuerst: Erst mit dem dritten gibt es etwas, woraus eine Routine wird.
         for _ in 0..<3 { user.tap("Nächsten Satz starten"); user.tap("Satz abhaken") }
         user.expect("Pause läuft"); end(user)
@@ -589,6 +600,13 @@ final class KraftTests: XCTestCase {
         user.tap(question.buttons["Training löschen"]) { user.element("Training ansehen").waitForNonExistence(timeout: 10) }
         XCTAssertFalse(small(user).exists, "Das gelöschte Training läuft weiter"); user.settle()
         XCTAssertEqual(user.entries("Freies Training"), 0, "Das gelöschte Training steht noch in der Liste")
+
+        // Gegenprobe: Ein gesichertes ohne Routine zählt hier wirklich mit. Vor dem Löschen geht das nicht, vom Abschluss führt kein Weg zur Liste und wieder zurück.
+        user.startTraining(nil); user.expect("Training ändern"); user.settle()
+        guard addRecent() else { return }
+        user.tap("Nächsten Satz starten"); user.tap("Satz abhaken"); user.expect("Pause läuft"); end(user)
+        user.tap("Training sichern"); user.expect("Training ansehen"); user.settle(); leave(user)
+        XCTAssertEqual(user.entries("Freies Training"), 1, "Ein gesichertes Training ohne Routine steht nicht in der Liste")
     }
 
     func testAbschlussGross() {
