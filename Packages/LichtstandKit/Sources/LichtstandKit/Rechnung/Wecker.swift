@@ -60,12 +60,12 @@ public struct PhoneAlarm: Hashable, Sendable, Identifiable {
         let doneDay = done.flatMap { alarm.day(ringingAt: $0.occurrence, calendar: calendar) }
 
         // So kurz vorher bleibt ein Wecker mit anderem Ton, bis er geklingelt hat. Getauscht wird danach.
-        // Zehn Sekunden Nachlauf, weil iOS auch einen Moment später erst klingeln kann.
+        // Zehn Sekunden Nachlauf, weil iOS auch einen Moment später erst klingeln kann. Darin bleibt jeder, auch mit dem richtigen Ton.
         var kept: [PhoneAlarm] = []
         if let next = alarm.next(after: now - 10, calendar: calendar), next.timeIntervalSince(now) < nearSeconds,
            confirmed.map({ abs($0.occurrence.timeIntervalSince(next)) > 60 }) ?? true,
-           ringers(alarm, at: next, sound: sound, calendar: calendar).allSatisfy({ existing[$0.id] == nil }) {
-            kept = Sound.allCases.filter { $0 != sound }.flatMap { ringers(alarm, at: next, sound: $0, calendar: calendar) }.filter { existing[$0.id] != nil }
+           next <= now || ringers(alarm, at: next, sound: sound, calendar: calendar).allSatisfy({ existing[$0.id] == nil }) {
+            kept = Sound.allCases.flatMap { ringers(alarm, at: next, sound: $0, calendar: calendar) }.filter { existing[$0.id] != nil }
         }
         // Wird ein Termin erst kurz vorher gestellt, kommt ein Wecker mit festem Zeitpunkt dazu. Er bleibt, bis er geklingelt hat.
         var near: PhoneAlarm?
