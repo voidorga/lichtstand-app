@@ -36,7 +36,17 @@ struct TeilenInhalt: View {
     private var overlay: ShareOverlay { position ?? .quiet }
 
     var body: some View {
-        let facts = model.shareFacts(session)
+        page(model.shareFacts(session))
+            .background { TeilenBlatt(file: sharing, done: shared).frame(width: 0, height: 0).accessibilityHidden(true) }
+            .modifier(FotosicherungFrage(saving: saving))
+            // Solange das Blatt von iOS offen ist, braucht es die Datei noch.
+            .onDisappear { if sharing == nil { Teilausgang.clean() } }
+            .task(id: photo?.id) { await read() }
+            .fullScreenCover(isPresented: $showsCamera) { AbschlussKamera(session: session) { take($0) } }
+            .sheet(isPresented: $showsPhotos) { TrainingsfotosSeite(training: session.id) { photo in showsPhotos = false; take(photo) } }
+    }
+
+    private func page(_ facts: ShareFacts) -> some View {
         ScrollView {
             VStack(spacing: 0) {
                 TeilVorschau(facts: facts, format: format, choice: choice, image: image, isLoading: isLoading, height: previewHeight, position: $position)
@@ -53,13 +63,6 @@ struct TeilenInhalt: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.height + $0.safeAreaInsets.top + $0.safeAreaInsets.bottom } action: { pageHeight = $0 }
         .navigationTitle("Teilen").navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .primaryAction) { photoButton } }
-        .background { TeilenBlatt(file: sharing, done: shared).frame(width: 0, height: 0).accessibilityHidden(true) }
-        .modifier(FotosicherungFrage(saving: saving))
-        // Solange das Blatt von iOS offen ist, braucht es die Datei noch.
-        .onDisappear { if sharing == nil { Teilausgang.clean() } }
-        .task(id: photo?.id) { await read() }
-        .fullScreenCover(isPresented: $showsCamera) { AbschlussKamera(session: session) { take($0) } }
-        .sheet(isPresented: $showsPhotos) { TrainingsfotosSeite(training: session.id) { photo in showsPhotos = false; take(photo) } }
     }
 
     /// Alles andere auf der Seite braucht in normaler Schrift 434 Punkt. In großer Schrift rollt sie.
@@ -229,21 +232,11 @@ private struct TeilVorschau: View {
 
     var body: some View {
         // Beide Formate sind gleich breit, ein Beitrag ist nur niedriger.
-        let scale = height / CGFloat(ShareFormat.story.height), side = CGFloat(format.width) * scale, tall = CGFloat(format.height) * scale, shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+        let scale = height / CGFloat(ShareFormat.story.height), side = CGFloat(format.width) * scale
         ScrollView(.horizontal) {
             HStack(spacing: 28) {
                 // `scrollPosition` vergleicht mit der Kennung aus `ForEach`, sie braucht deshalb denselben Typ.
-                ForEach(ShareOverlay.allCases, id: \.self) { item in
-                    ZStack {
-                        shape.fill(Theme.Fitness.pane).frame(width: side * 0.935, height: tall * 0.874)
-                            .visualEffect { content, proxy in content.opacity(Self.distance(proxy)) }
-                        picture(item, scale: scale).clipShape(shape).shadow(color: Theme.Fitness.pictureShade, radius: 20, y: 14)
-                            .visualEffect { content, proxy in content.opacity(1 - Self.distance(proxy)) }
-                    }
-                    .frame(width: side, height: height).accessibilityElement(children: .ignore)
-                    .accessibilityLabel("Vorschau mit Overlay \(item.rawValue): \(ShareContent(facts, overlay: item, choice: choice).spoken)").accessibilityAddTraits(.isImage)
-                    .accessibilityHidden(item != (position ?? .quiet)).accessibilityIdentifier("teilbild-\(item.rawValue)")
-                }
+                ForEach(ShareOverlay.allCases, id: \.self) { item in page(item, scale: scale) }
             }
             .scrollTargetLayout()
         }
@@ -251,6 +244,21 @@ private struct TeilVorschau: View {
         .scrollTargetBehavior(.viewAligned(limitBehavior: .always)).scrollPosition(id: $position, anchor: .center)
         .scrollIndicators(.hidden).scrollClipDisabled().frame(height: height)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+    }
+
+    /// In der Mitte das Bild, daneben blendet es in eine leere Fläche über.
+    private func page(_ item: ShareOverlay, scale: CGFloat) -> some View {
+        let side = CGFloat(format.width) * scale, tall = CGFloat(format.height) * scale, shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+        let spoken: String = ShareContent(facts, overlay: item, choice: choice).spoken
+        return ZStack {
+            shape.fill(Theme.Fitness.pane).frame(width: side * 0.935, height: tall * 0.874)
+                .visualEffect { content, proxy in content.opacity(Self.distance(proxy)) }
+            picture(item, scale: scale).clipShape(shape).shadow(color: Theme.Fitness.pictureShade, radius: 20, y: 14)
+                .visualEffect { content, proxy in content.opacity(1 - Self.distance(proxy)) }
+        }
+        .frame(width: side, height: height).accessibilityElement(children: .ignore)
+        .accessibilityLabel("Vorschau mit Overlay \(item.rawValue): \(spoken)").accessibilityAddTraits(.isImage)
+        .accessibilityHidden(item != (position ?? .quiet)).accessibilityIdentifier("teilbild-\(item.rawValue)")
     }
 
     private func picture(_ item: ShareOverlay, scale: CGFloat) -> some View {
