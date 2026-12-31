@@ -295,88 +295,85 @@ struct TrainingTastatur: ToolbarContent {
     }
 }
 
-/// Reihenfolge ändern und Übungen löschen.
+/// Reihenfolge der Übungen ändern: festhalten und ziehen. Gesichert wird erst mit „Fertig“.
 struct TrainingReihenfolge: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var blocks: [ExerciseBlock]
-    let save: ([ExerciseBlock]) -> Void
+    private let original: [ExerciseBlock], name: String, save: ([UUID]) -> Void
 
-    init(blocks: [ExerciseBlock], save: @escaping ([ExerciseBlock]) -> Void) { _blocks = State(initialValue: blocks); self.save = save }
+    /// `save` bekommt nur die Reihenfolge. Mit ganzen Übungen überschriebe sie, was sich inzwischen daran geändert hat.
+    init(blocks: [ExerciseBlock], name: String = "", save: @escaping ([UUID]) -> Void) { _blocks = State(initialValue: blocks); original = blocks; self.name = name; self.save = save }
 
     var body: some View {
         NavigationStack {
             List {
-                ForEach(blocks) { block in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text.ganz(model.exerciseName(block.exerciseID)).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
-                        Text.ganz(detail(block)).font(.footnote).foregroundStyle(Theme.textSoft)
-                    }
-                    .fixedSize(horizontal: false, vertical: true).listRowBackground(Theme.card)
-                }
-                .onMove { from, to in blocks.move(fromOffsets: from, toOffset: to); blocks.normalizeSupersets() }
-                .onDelete { offsets in blocks.remove(atOffsets: offsets); blocks.normalizeSupersets() }
+                Text.ganz("Halte eine Übung fest und zieh sie an ihren Platz.").font(.subheadline).foregroundStyle(Theme.Fitness.mid).multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity).modifier(FreieZeile(bottom: Theme.Space.s))
+                ForEach(blocks) { block in row(block) }.onMove { from, to in move { $0.move(fromOffsets: from, toOffset: to) } }
             }
-            .environment(\.editMode, .constant(.active))
-            .scrollContentBackground(.hidden)
-            .unterLeisteAusblenden().trainingScreen()
+            .listStyle(.plain).scrollContentBackground(.hidden)
+            .unterLeisteAusblenden().pageBackground()
+            .fitnessUnten { FitnessKnopf("Fertig") { save(blocks.map(\.id)); dismiss() } }
             .navigationTitle("Reihenfolge").navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Fertig") { save(blocks); dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen", systemImage: "xmark") { dismiss() } }
+                ToolbarItem(placement: .principal) {
+                    VStack(spacing: 0) {
+                        Text("Reihenfolge").lineLimit(1).font(.headline).foregroundStyle(Theme.text)
+                        if !name.isEmpty { Text(name).lineLimit(1).font(.footnote).foregroundStyle(Theme.textSoft) }
+                    }
+                    .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
+                }
             }
+        }
+        .haptic(.select, trigger: blocks.map(\.id))
+    }
+
+    private func move(_ change: (inout [ExerciseBlock]) -> Void) {
+        var moved = blocks
+        change(&moved)
+        blocks = original.ordered(by: moved.map(\.id))
+    }
+
+    private func row(_ block: ExerciseBlock) -> some View {
+        let exercise = model.exercise(block.exerciseID), index = blocks.firstIndex { $0.id == block.id } ?? 0
+        return HStack(spacing: Theme.Space.m) {
+            ZeichenReihe(alignment: .center) { UebungsBild(exercise?.equipment, size: 40) } content: {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text.ganz(model.exerciseName(block.exerciseID)).font(.callout.weight(.semibold)).foregroundStyle(Theme.text)
+                    Text.ganz(detail(block, exercise)).font(.footnote).foregroundStyle(Theme.Fitness.mid)
+                }
+                .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+            }
+            Image(systemName: "equal").font(.system(size: 18, weight: .medium)).foregroundStyle(Theme.Fitness.soft).accessibilityHidden(true)
+        }
+        .padding(.horizontal, 14).padding(.vertical, 10).frame(minHeight: 60)
+        .background(Theme.card, in: .rect(cornerRadius: 22, style: .continuous))
+        .contentShape(.dragPreview, .rect(cornerRadius: 22, style: .continuous))
+        .modifier(FreieZeile(bottom: 9))
+        .accessibilityElement(children: .combine)
+        // Ohne Ziehen, etwa mit VoiceOver.
+        .accessibilityActions {
+            if index > 0 { Button("Nach oben") { move { $0.shift(block.id, by: -1) } } }
+            if index + 1 < blocks.count { Button("Nach unten") { move { $0.shift(block.id, by: 1) } } }
         }
     }
 
-    private func detail(_ block: ExerciseBlock) -> String {
-        let sets = TrainingText.count(block.sets.count, "Satz", "Sätze")
-        return block.supersetGroup == nil ? sets : "\(sets), Supersatz"
+    private func detail(_ block: ExerciseBlock, _ exercise: Exercise?) -> String {
+        TrainingText.joined([exercise?.equipment.fitnessName, TrainingText.count(block.sets.count, "Satz", "Sätze"), blocks.groupName(of: block)].compactMap { $0 })
+    }
+}
+
+/// Zeile einer Liste ohne deren Grund, Linien und Ränder.
+private struct FreieZeile: ViewModifier {
+    let bottom: CGFloat
+    func body(content: Content) -> some View {
+        content.listRowBackground(Color.clear).listRowSeparator(.hidden).listRowInsets(EdgeInsets(top: 0, leading: Theme.Space.l, bottom: bottom, trailing: Theme.Space.l))
     }
 }
 
 // MARK: Diagramme
-
-/// Linienverlauf mit Datum für einzelne Kennzahlen, der letzte Wert hervorgehoben. Hält über sich den Platz für den Wert beim Streichen frei.
-struct TrainingVerlauf: View {
-    let samples: [Sample], unit: String, name: String, digits: Int
-    @State private var selection: Date?
-
-    private var point: ScrubPoint? {
-        samples.nearest(to: selection).map { near in
-            ScrubPoint(x: near.date, y: near.value, value: "\(Format.number(near.value, digits: digits)) \(unit)", caption: TrainingText.shortDate(near.date), color: Theme.strength)
-        }
-    }
-
-    var body: some View {
-        Chart {
-            ForEach(samples, id: \.date) { sample in
-                LineMark(x: .value("Datum", sample.date), y: .value(name, sample.value))
-                    .foregroundStyle(Theme.strength).interpolationMethod(.monotone).lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round))
-            }
-            if let last = samples.last {
-                PointMark(x: .value("Datum", last.date), y: .value(name, last.value)).foregroundStyle(Theme.text).symbolSize(90)
-                PointMark(x: .value("Datum", last.date), y: .value(name, last.value)).foregroundStyle(Theme.strength).symbolSize(40)
-            }
-        }
-        .chartYScale(domain: .automatic(includesZero: false))
-        .dateAxis(period).trainingValueAxis()
-        .frame(height: 160)
-        .scrub($selection, at: point)
-        .padding(.top, ScrubPoint.labelRoom - Theme.Space.l)
-        .accessibilityLabel("\(name) im Verlauf")
-        .accessibilityValue(summary)
-    }
-
-    private var period: ClosedRange<Date> {
-        let dates = samples.map(\.date), first = dates.min() ?? Date(), last = dates.max() ?? first
-        return first...max(last, first.addingTimeInterval(86_400))
-    }
-
-    private var summary: String {
-        guard let first = samples.first, let last = samples.last else { return "Keine Werte" }
-        return "Von \(Format.number(first.value, digits: digits)) auf \(Format.number(last.value, digits: digits)) \(unit), \(samples.count) Einträge"
-    }
-}
 
 extension View {
     /// Werteachse rechts mit wenigen Marken. Die Zeitachse kommt aus `Diagrammachsen`.

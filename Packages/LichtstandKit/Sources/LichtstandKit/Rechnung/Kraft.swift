@@ -69,8 +69,14 @@ public enum StrengthMath {
 
     /// Vorlage mit den Gewichten und Wiederholungen vom letzten Mal, Satzart für Satzart. Kennungen und Pausen bleiben.
     /// Wurden zuletzt weniger Sätze geschafft, übernehmen die übrigen das Gewicht, wenn sie genauso schwer geplant sind.
-    public static func filled(_ block: ExerciseBlock, from sessions: [StrengthSession]) -> ExerciseBlock {
+    /// Zählte ein Satz zuletzt Wiederholungen statt Zeit, gilt das wieder, außer die Vorlage wurde danach umgestellt (`countingSetAt`).
+    /// `library` kennt die Übung: Zählt sie nur Wiederholungen, kommt kein Gewicht mit.
+    public static func filled(_ block: ExerciseBlock, from sessions: [StrengthSession], library: (String) -> Exercise?) -> ExerciseBlock {
+        filled(block, from: sessions).fitted(to: library(block.exerciseID))
+    }
+    static func filled(_ block: ExerciseBlock, from sessions: [StrengthSession]) -> ExerciseBlock {
         let last = progress(for: block.exerciseID, in: sessions).lastSets
+        let keepsCounting: Bool = block.countingSetAt.map { set in !sessions.contains { $0.start > set && $0.blocks.contains { $0.exerciseID == block.exerciseID && $0.sets.contains(where: \.done) } } } ?? false
         var result = block, carried: [SetKind: (planned: Double, used: Double)] = [:]
         for i in block.sets.indices {
             let set = block.sets[i]
@@ -80,13 +86,19 @@ public enum StrengthMath {
                 continue
             }
             carried[set.kind] = (set.weightKg, before.weightKg)
-            result.sets[i].weightKg = before.weightKg; result.sets[i].reps = before.reps
-            // Zählte der Satz zuletzt Wiederholungen statt Zeit, gilt das wieder.
+            result.sets[i].weightKg = before.weightKg
+            if keepsCounting, before.isTimed != set.isTimed { continue }
+            result.sets[i].reps = before.reps
             result.sets[i].seconds = before.seconds ?? (before.reps > 0 ? nil : block.sets[i].seconds)
         }
         return result
     }
-    public static func filled(_ routine: Routine, from sessions: [StrengthSession]) -> Routine {
+    public static func filled(_ routine: Routine, from sessions: [StrengthSession], library: (String) -> Exercise?) -> Routine {
+        var result = routine
+        result.blocks = routine.blocks.map { filled($0, from: sessions, library: library) }
+        return result
+    }
+    static func filled(_ routine: Routine, from sessions: [StrengthSession]) -> Routine {
         var result = routine
         result.blocks = routine.blocks.map { filled($0, from: sessions) }
         return result

@@ -104,16 +104,16 @@ struct FitnessPfeil: View {
 
 extension Equipment {
     /// Name des Geräts im Bereich Fitness.
-    var fitnessName: String { switch self { case .dumbbell: "Kurzhanteln"; case .bodyweight: "Ohne Gerät"; default: name } }
+    var fitnessName: String { choiceName }
 }
 
 /// Zeichen der Übung auf dunkler Fläche, solange es keine Bilder gibt.
 struct UebungsBild: View {
-    let equipment: Equipment?, size: CGFloat
-    init(_ equipment: Equipment?, size: CGFloat = 41) { self.equipment = equipment; self.size = size }
+    let equipment: Equipment?, size: CGFloat, radius: CGFloat
+    init(_ equipment: Equipment?, size: CGFloat = 41, radius: CGFloat = 11) { self.equipment = equipment; self.size = size; self.radius = radius }
     var body: some View {
         GeraetZeichen(equipment, size: size * 0.585).foregroundStyle(Theme.Fitness.pictureSign)
-            .frame(width: size, height: size).background(Theme.Fitness.picture, in: .rect(cornerRadius: 11, style: .continuous)).accessibilityHidden(true)
+            .frame(width: size, height: size).background(Theme.Fitness.picture, in: .rect(cornerRadius: radius, style: .continuous)).accessibilityHidden(true)
     }
 }
 

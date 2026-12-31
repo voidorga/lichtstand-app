@@ -98,9 +98,10 @@ App/Bereiche/Tagebuch/Ess*||Ablauf/testMahlzeitEintragen Unterseiten/testWeitere
 App/Bereiche/Tagebuch/Ernaehrung*||Ablauf/testMahlzeitEintragen Bilder/testWeitereSeiten
 App/Bereiche/Tagebuch/Einblicke*||Bilder/testWeitereSeiten
 App/Bereiche/Tagebuch/*||Ablauf/testWasserEintragenUndZuruecknehmen Bilder/testBlaetter
-App/Bereiche/Training/Uebung*||Uebungen/testListeSucheFilterUndDetail
+App/Bereiche/Training/Uebung*||Uebungen/testListeSucheFilterUndDetail Uebungen/testFilterUndKeinTreffer Uebungen/testUebungsseite Uebungen/testEigeneUebung Uebungen/testGrosseSchrift
+App/Bereiche/Training/MuskelKarte.swift||Uebungen/testUebungsseite Uebungen/testEigeneUebung
 App/Bereiche/Training/Plan*||Unterseiten/testTrainingsseiten
-App/Bereiche/Training/Routine*||Unterseiten/testTrainingsseiten Uebungen/testNeueUebungInRoutine
+App/Bereiche/Training/Routine*||Uebungen/testRoutineBearbeiten Uebungen/testRoutinenOrdnen Uebungen/testLeer Uebungen/testStartAusDerListe Uebungen/testNeueUebungInRoutine Uebungen/testGrosseSchrift KIServer/testRoutineOeffnenUndZurueck
 App/Bereiche/Training/Kraft*||Kraft/testErstPlayDannHaken Kraft/testDoppeltippZaehltEinmal Kraft/testPauseAendern Kraft/testRueckblickUndNotizen Kraft/testPausierenUndUeberspringen Kraft/testTippenUndAusfuellen Kraft/testGrosseSchrift Ablauf/testKrafttrainingVonAnfangBisEnde
 App/Bereiche/Training/*||Ablauf/testKrafttrainingVonAnfangBisEnde Unterseiten/testTrainingsseiten
 App/Bereiche/Wecker/*|kanarie|Wecker/testHauptseiten Wecker/testStellenAendernAusschalten

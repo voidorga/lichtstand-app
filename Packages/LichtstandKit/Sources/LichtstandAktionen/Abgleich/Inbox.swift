@@ -325,6 +325,8 @@ struct SentCopies: Codable, Sendable, Equatable {
     static func mark(_ routine: Routine) -> String {
         var whole = routine
         whole.name = routine.name.shareable; whole.note = routine.note.shareable
+        // Kategorie und Anheften ordnen nur die Liste. Eine Änderung von außen lässt beides stehen, deshalb fragt sie ihretwegen nicht.
+        whole.routineCategory = nil; whole.isPinned = nil
         return mark(encoding: whole)
     }
     private static func mark(encoding value: some Encodable) -> String {

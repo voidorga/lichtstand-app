@@ -130,11 +130,8 @@ Tagebuch/EssenSchaetzung.swift 5 #64
 Training/KraftView.swift 3 #64
 Training/PlanViews.swift 2 #64
 Training/PlanWoche.swift 2 #64
-Training/RoutineViews.swift 2 #64
-Training/TrainingBausteine.swift 2 #64
 Training/TrainingEintragenView.swift 1 #64
 Training/TrainingView.swift 3 #64
-Training/UebungViews.swift 5 #64
 '
 if hits=$(find App -name '*.swift' | sort | xargs perl Scripts/blattstil.pl); then
   compared=$(awk -F: '
@@ -431,6 +428,12 @@ guarded "Privates aus dem Krafttraining" \
   "Es bleibt auf dem iPhone in App/Bereiche/Training. Nach außen geht nur das Training aus Fuellung.swift, das ohne diese Angaben neu aufgebaut wird." \
   App/Bereiche/Training/ App/Bereiche/Assistent/Kanarie.swift "$kit"/Ablauf/Satzablauf.swift "$kit"/Modelle/{Training,FremderText}.swift "$kit"/Daten/{Ablage,EigeneDaten,Markierwerte}.swift \
   Packages/LichtstandKit/Sources/LichtstandHealth/HealthWrite.swift
+# Den Namen einer Kategorie vergibt die Person selbst. Er ordnet nur ihre Liste, nach außen geht er nirgends (`Routine.shareable` baut ohne ihn neu auf).
+guarded "Kategorie einer Routine" \
+  'routineCategory' \
+  "Sie ordnet nur die Liste auf dem iPhone. Benutze sie in App/Bereiche/Training über RoutineShelf, sonst nirgends." \
+  App/Bereiche/Training/ "$kit"/Modelle/{Training,Austausch}.swift "$kit"/Daten/{Markierwerte,Routinenliste}.swift \
+  Packages/LichtstandKit/Sources/LichtstandAktionen/Aktionen/ActionEngine.swift Packages/LichtstandKit/Sources/LichtstandAktionen/Abgleich/Inbox.swift
 # Zwei Wege zum selben Zustand liefen auseinander: Haken ohne Zeit, Pause neben einem laufenden Satz, Reste neben der Trainingsdatei.
 # `done` lässt sich außerhalb des Pakets gar nicht setzen (`internal(set)`), das merkt aber erst der Bau auf dem Mac. Offen steht nur `markDone` für die Uhr.
 hits=$(grep -rnE '\.done[[:space:]]*(\.toggle\(|=[^=])|StrengthSet\([^)]*done:|markDone' App --include='*.swift' | grep -vE 'self\.done =|case \.done ='

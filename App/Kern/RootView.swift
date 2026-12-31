@@ -112,6 +112,8 @@ struct RootView: View {
                 if isStarting { Ladebildschirm().transition(.asymmetric(insertion: .identity, removal: reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 1.08)))) }
             }
             .animation(.smooth(duration: 0.4), value: isStarting)
+            // Beim Ausblenden ist die Seite darunter schon zu sehen, ein Tipp darauf soll sie auch treffen.
+            .allowsHitTesting(false)
         }
     }
 

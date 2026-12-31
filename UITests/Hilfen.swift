@@ -72,7 +72,7 @@ struct Bediener {
         if environment == Self.systemTime { Self.passMidnight() }
         app.launchEnvironment = environment ?? Self.day
         app.launchArguments = ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE"] + (screen.map { ["-pruefansicht", $0] } ?? (keepsData ? [] : ["-frisch"])) + options
-        Haengewache.shared.appStarts()
+        Haengewache.shared.appStarts(); Self.isFresh = true
         #if targetEnvironment(simulator)
         app.launch()
         #else
@@ -84,7 +84,7 @@ struct Bediener {
     init(launching arguments: [String]) {
         app.launchEnvironment = Self.day
         app.launchArguments = arguments
-        Haengewache.shared.appStarts()
+        Haengewache.shared.appStarts(); Self.isFresh = true
         #if targetEnvironment(simulator)
         app.launch()
         #else
@@ -99,6 +99,8 @@ struct Bediener {
     }
 
     private static var lastOffset: Int?
+    /// Seit dem Start wurde noch nicht auf das Laden gewartet.
+    private static var isFresh = false
 
     /// So viele Tipps kamen in diesem Durchgang nicht an oder bewirkten nichts.
     private static var noted = 0
@@ -208,6 +210,8 @@ struct Bediener {
     /// Kam sie an und es passiert trotzdem nichts, liegt es an der App, und der Test soll rot werden. `false`: Auch der zweite kam nicht an.
     @discardableResult
     private func touch(_ target: XCUIElement?, at place: XCUICoordinate? = nil) -> Bool {
+        // Der erste Tipp nach dem Start träfe sonst noch den Ladebildschirm.
+        if Self.isFresh { Self.isFresh = false; _ = app.otherElements["Lichtstand lädt"].waitForNonExistence(timeout: 20) }
         let strike: () -> Void = {
             guard let place else { target?.tap(); return }
             place.tap()
@@ -303,6 +307,7 @@ struct Bediener {
 
     /// Wartet auf das Ende des Ladebildschirms und der Platzhalter danach.
     private func waitForValues() {
+        Self.isFresh = false
         _ = app.otherElements["Lichtstand lädt"].waitForNonExistence(timeout: 20)
         _ = app.otherElements["Wird geladen"].firstMatch.waitForNonExistence(timeout: 20)
     }
@@ -549,6 +554,9 @@ struct Bediener {
         // Das Menü wächst erst aus der Leiste.
         if tab == "Eintragen" { _ = Rueckruf.wait(5) { isReachable(app.buttons["Wasser"].firstMatch) } }
     }
+
+    /// Das Suchfeld der Übungen. Es ist selbst gezeichnet, je nach iOS gilt es XCTest als Suchfeld oder als Textfeld.
+    var exerciseSearch: XCUIElement { app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Übung suchen")).firstMatch }
 
     /// Titel eines offenen Blatts: die Kopfleiste einer ganzen Seite oder die Überschrift eines `CompactSheet`. Ein Knopf mit demselben Namen zählt nicht.
     func sheetTitle(_ title: String) -> XCUIElement {

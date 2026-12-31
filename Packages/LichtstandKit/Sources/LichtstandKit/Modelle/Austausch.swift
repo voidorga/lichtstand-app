@@ -36,8 +36,10 @@ public struct PhoneState: Codable, Sendable {
 
 extension Routine {
     /// Eine ältere Uhr-App kennt „Abkühlen“ nicht und verlöre daran ihren ganzen Stand. Als Aufwärmsatz zählt es dort genauso wenig als Arbeit.
+    /// Kategorie und Anheften gehören nur zur Liste auf dem iPhone, die Uhr bekommt beides nicht.
     var readableByOlderWatch: Routine {
         var copy = self
+        copy.routineCategory = nil; copy.isPinned = nil
         for b in copy.blocks.indices { for s in copy.blocks[b].sets.indices where copy.blocks[b].sets[s].kind == .cooldown { copy.blocks[b].sets[s].kind = .warmup } }
         return copy
     }

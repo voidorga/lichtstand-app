@@ -55,7 +55,7 @@ extension LineBreaks {
         liegestütz|halten liegestütz|position linsen|suppe lipo|protein loesch|auftrag lympho|zyten lösch|auftrag maschinen|kniebeuge maximal|puls
         maximal|pulses medika|mente medizin|ball medizi|nischer medizin|produkt menstru|ation milch|produkt mindest|breite mindest|zahl mineral|stoff mineral|stoffe
         mit|einander mit|gelieferte mittag|essen mit|teilungen mittel|werte mitter|nacht mit|zudrehen molken|protein morgen|bericht multi|presse muskel|größe
-        muskel|kater nach|einander nach|fragen nach|getragen nach|getragene nach|gewiesenen nach|richten nach|strecken nacht|werten nach|zufragen
+        muskel|erholung muskel|kater nach|einander nach|fragen nach|getragen nach|getragene nach|gewiesenen nach|richten nach|strecken nacht|werten nach|zufragen
         nach|zuschlagen nahrungs|ergänzung natur|joghurt neben|muskeln negativ|bank neutro|phile nicker|chen niedri|geren niedrig|ster niesel|regen
         normaler|weise nutzungs|regeln oberkörper|schwung ober|schenkel ober|schenkeln online|suche orangen|saft orien|tierung partner|widerstand
         persön|lichem persön|lichen persön|licher persön|lichkeit phos|phatase plan|änderungen protein|riegel protein|ziel prozent|punkte puls|absenkung

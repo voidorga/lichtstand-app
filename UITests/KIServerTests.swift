@@ -210,10 +210,9 @@ final class KIServerTests: XCTestCase {
         ask("Bau mir eine kurze Routine", user); user.expect("unter Fitness", timeout: 20); user.settle()
         user.type("Und morgen", into: field(user))
         user.tap("Öffnen"); user.expect("Übung hinzufügen", timeout: 20)
-        let name = user.app.textFields.firstMatch
-        XCTAssertTrue(name.waitForExistence(timeout: 8)); XCTAssertEqual(name.value as? String, "Kurz und schwer")
+        user.expect(exactly: "Kurz und schwer")
         user.settle(); user.photograph("ki-routine-geoeffnet", in: self)
-        user.tap("Pause nach dem Satz"); user.expect("Keine Pause"); user.settle(); user.photograph("ki-routine-menue", in: self)
+        user.tap("Pause bei"); user.expect("Keine Pause"); user.settle(); user.photograph("ki-routine-menue", in: self)
         user.tap("Keine Pause"); user.tap("Abbrechen"); user.tap("Verwerfen")
         user.expect("unter Fitness", timeout: 20); XCTAssertTrue(field(user).exists, "Das Gespräch ist nicht wieder offen")
         XCTAssertTrue((field(user).value as? String ?? "").contains("Und morgen"), "Getipptes ist beim Öffnen verloren")
