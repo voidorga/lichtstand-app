@@ -45,7 +45,7 @@ struct KraftBestwert: Identifiable {
     let exerciseID: String, set: StrengthSet, values: [StrengthRecord.Value]
     /// Die Rekorde der Übung verteilen sich auf mehrere Sätze: Dann steht dabei, worin dieser der beste ist.
     let isOneOfMany: Bool
-    var id: UUID { set.id }
+    var id: UUID { self.set.id }
 }
 
 /// Bedient ein laufendes Krafttraining: Mitteilung, Anzeige, Sicherung. Was ein Haken oder die Pause bewirkt, steht in `Satzablauf.swift`.
