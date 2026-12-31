@@ -10,7 +10,7 @@ enum Pruefansicht: String, CaseIterable {
     case heute, tagebuch, training, koerper, start, assistent, einstellungen
     case schlaf, erholung, belastung, stress, energie, vitalwerte, hrvMessung, hrvMessnacht, hrvEineMessung, ernaehrung, einblicke, verlauf, verlaufGewicht, trainingsdetail, essen, nachtragen
     case plaene, plan, vorlage, planBearbeiten, routinen, routineBearbeiten, uebungen, uebung, eigeneUebung, muskeln, marker, katalog, puls, altersverlauf
-    case startEnde, startZiele, startHealth, gemischt, verwalten, menge, lebensmittel, ziele, mahlzeit, gericht, schaetzung, scheiben, barcode
+    case startEnde, startZiele, gemischt, verwalten, menge, lebensmittel, ziele, mahlzeit, gericht, schaetzung, scheiben, barcode
     case wecker, weckerStellen, schlafziel
     /// Mehrere Seiten in einem Start, siehe `Seitenfolge`.
     case seitenfolge
@@ -138,6 +138,12 @@ enum Pruefansicht: String, CaseIterable {
 
     /// `-rechenweg-haelt`: Der Rechenweg der Einrichtung wartet dreimal auf `Halt.rechenweg`.
     static let holdsSteps = arguments.contains("-rechenweg-haelt")
+    /// `-werte-halten`: Beim Berechnen wartet jeder Durchgang nach dem ersten Wert auf `Halt.werte`.
+    static let holdsValues = arguments.contains("-werte-halten")
+    /// `-lesen-haelt`: Das Lesen aus Apple Health in der Einrichtung wartet auf `Halt.lesen`.
+    static let holdsReading = arguments.contains("-lesen-haelt")
+    /// `-flug-haelt`: Der Flug der Ringe wartet an seinen drei Stellen aus `Ringflug.stops` auf `Halt.flug`.
+    static let holdsFlight = arguments.contains("-flug-haelt")
 
     /// `-streichen`: Die Diagramme auf Schlaf, Erholung, Stress, Belastung, Energie und Puls öffnen sich, als läge schon ein Finger darauf. So sind Strich und Punkt auf einem Bild zu sehen.
     static let showsScrub = arguments.contains("-streichen")
@@ -154,6 +160,8 @@ enum Pruefansicht: String, CaseIterable {
 
     /// `-mitteilungen-haengen`: Der Mitteilungsdienst von iOS antwortet nie.
     static let blocksNotices = arguments.contains("-mitteilungen-haengen")
+    /// `-mitteilungen-abgelehnt` und `-mitteilungen-erlaubt`: Antwort auf die Frage von iOS nach Mitteilungen, ohne dass der Dialog erscheint.
+    static let noticeAnswer: Bool? = arguments.contains("-mitteilungen-abgelehnt") ? false : arguments.contains("-mitteilungen-erlaubt") ? true : nil
 
     /// `-laeuft-ab`: Die App gilt als selbst installiert und läuft in fünf Tagen ab.
     static let expiresSoon = arguments.contains("-laeuft-ab")
@@ -269,7 +277,6 @@ enum Pruefansicht: String, CaseIterable {
         case .start: StartView()
         case .startEnde: StartView(step: .finish)
         case .startZiele: StartView(step: .goals)
-        case .startHealth: StartView(step: .health)
         case .assistent: AssistentView()
         case .gespraech: GespraechBeispiel()
         case .gespraechsprobe: Gespraechsprobe()

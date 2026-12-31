@@ -87,6 +87,18 @@ import Testing
         #expect(report.goal == a.chosenGoal && report.goal.kcal == 2370)
     }
 
+    /// Liest Apple Health bei „Weiter“ noch, bleibt das Ziel automatisch: erst die gezeigte Schätzung, dann der gemessene Verbrauch. Ein eigenes Ziel ändert auch das nicht.
+    @Test func spaeteMesswerteZiehenNach() throws {
+        var a = confirming(filled, [.birthday, .sex, .body, .activity]); a.confirm(.goals, isReading: true, now: now, calendar: berlin)
+        #expect(a.chosenGoal == nil && a.profile.kcalGoal == nil && a.profile.weightGoalKg == 75)
+        let still = history(20) { offset, r in r.activeKcal = nil; if offset == 0 { r.weightKg = 80 } }, measured = history(20) { $1.activeKcal = 1500; $1.weightKg = 80 }
+        #expect(try #require(run(still, profile: a.profile).days[lastDay]?.nutrition).goal.kcal == suggest(a).goal.kcal)
+        let later = try #require(run(measured, profile: a.profile).days[lastDay]?.nutrition).goal.kcal
+        #expect(later == confirming(filled, records: measured).chosenGoal?.kcal && later != suggest(a).goal.kcal)
+        var own = a.profile; own.kcalGoal = 2000
+        #expect(try #require(run(measured, profile: own).days[lastDay]?.nutrition).goal.kcal == 2000)
+    }
+
     /// Mit Messwerten gilt gleich das gemessene Ziel, 1.900 + 1.500, danach fragt niemand mehr.
     @Test func zieleAusAppleHealth() throws {
         let measured = history(20) { $1.activeKcal = 1500 }, a = confirming(filled, records: measured)

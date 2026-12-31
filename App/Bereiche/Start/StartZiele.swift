@@ -9,6 +9,8 @@ struct StartZiele: View {
     /// Tagesziel und Herkunft, mit dem Entwurf auf dieser Seite gerechnet.
     let suggestion: GoalSuggestion
     let hasHealth: Bool
+    /// Die Zahl kommt als Ziel eines üblichen Tages aus dem Berechnen an. Erst wenn sie steht, zählt mit „Jeden Tag anpassen“ das von heute.
+    let showsToday: Bool
     /// Kommt die Seite aus dem Berechnen, wandert die große Zahl von dort in die Karte und der Rest steigt nacheinander auf.
     let run: Berechnung?
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -16,7 +18,7 @@ struct StartZiele: View {
     @State private var way: CGSize?
     @State private var isSettled = false
 
-    private var goal: Nutrients { suggestion.goal }
+    private var goal: Nutrients { showsToday ? suggestion.goal : suggestion.plan.goal }
     private var isIn: Bool { run == nil || isSettled }
 
     var body: some View {
@@ -44,7 +46,7 @@ struct StartZiele: View {
         VStack(spacing: 2) {
             HStack(spacing: 0) {
                 Color.clear.frame(height: 1).tapSquare().accessibilityHidden(true)
-                Text.ganz(suggestion.canAdjustDaily && answers.adjustsDaily ? "Kalorien heute" : "Kalorien am Tag").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSoft)
+                Text.ganz(showsToday && suggestion.canAdjustDaily && answers.adjustsDaily ? "Kalorien heute" : "Kalorien am Tag").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSoft)
                     .multilineTextAlignment(.center).frame(maxWidth: .infinity)
                 InfoButton("Deine Ziele", paragraphs: info)
             }
@@ -58,7 +60,7 @@ struct StartZiele: View {
     }
 
     private var number: some View {
-        Text.ganz(Format.number(goal.kcal)).scaledFigure(46, relativeTo: .largeTitle).contentTransition(.numericText()).lineLimit(1).minimumScaleFactor(0.5)
+        Text.ganz(Format.number(goal.kcal)).scaledFigure(46, relativeTo: .largeTitle).contentTransition(.numericText()).animation(.smooth(duration: 0.5), value: goal.kcal).lineLimit(1).minimumScaleFactor(0.5)
             .foregroundStyle(isIn ? Theme.text : Theme.sunInk).animation(.easeInOut(duration: 0.4).delay(0.15), value: isIn)
             .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { frame in arrive(frame) }
             .scaleEffect(isIn ? 1 : 1.5).offset(isIn ? .zero : way ?? .zero).animation(.timingCurve(0.3, 0.7, 0.3, 1, duration: 0.6), value: isIn)
@@ -83,7 +85,7 @@ struct StartZiele: View {
 
     private func tile(_ part: Makro) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text.ganz("\(Format.number(part.grams)) g").scaledFigure(22).foregroundStyle(Theme.text).contentTransition(.numericText())
+            Text.ganz("\(Format.number(part.grams)) g").scaledFigure(22).foregroundStyle(Theme.text).contentTransition(.numericText()).animation(.smooth(duration: 0.5), value: part.grams)
             Text.ganz(part.name).font(.footnote.weight(.semibold)).foregroundStyle(part.color)
         }
         .lineLimit(1).minimumScaleFactor(0.6).frame(maxWidth: .infinity, alignment: .leading)

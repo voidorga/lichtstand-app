@@ -17,6 +17,10 @@ public enum Haptic: Sendable, CaseIterable {
     case slide
     /// Im Diagramm auf den nächsten Punkt gestrichen. Spielt `scrub(_:at:)` von selbst.
     case scrub
+    /// Ein Wert schlägt beim Berechnen in der Einrichtung in die Kugel ein. Kräftiger als alles, was ein Tipp auslöst.
+    case strike
+    /// Danach füllt die Kugel den Bildschirm: der stärkste Schlag der App.
+    case burst
     /// Gespeichert, geschafft.
     case success
     /// Etwas ging nicht oder braucht Aufmerksamkeit.
@@ -28,6 +32,8 @@ public enum Haptic: Sendable, CaseIterable {
         case .select, .scrub: .selection
         case .toggle: .impact(flexibility: .solid, intensity: 0.8)
         case .slide: .impact(flexibility: .rigid, intensity: 0.45)
+        case .strike: .impact(weight: .heavy, intensity: 0.8)
+        case .burst: .impact(weight: .heavy, intensity: 1)
         case .success: .success
         case .warning: .warning
         }
@@ -42,6 +48,12 @@ public enum Haptic: Sendable, CaseIterable {
         case .select, .scrub: UISelectionFeedbackGenerator().selectionChanged()
         case .toggle: UIImpactFeedbackGenerator(style: .medium).impactOccurred(intensity: 0.8)
         case .slide: UIImpactFeedbackGenerator(style: .rigid).impactOccurred(intensity: 0.45)
+        case .strike: UIImpactFeedbackGenerator(style: .heavy).impactOccurred(intensity: 0.8)
+        case .burst:
+            // Stärker als `.heavy` mit voller Kraft gibt es nicht. Zwei so dicht hintereinander fühlen sich wie ein einziger, wuchtigerer Schlag an.
+            let hammer = UIImpactFeedbackGenerator(style: .heavy)
+            hammer.impactOccurred(intensity: 1)
+            Task { try? await Task.sleep(for: .milliseconds(60)); hammer.impactOccurred(intensity: 1) }
         case .success: UINotificationFeedbackGenerator().notificationOccurred(.success)
         case .warning: UINotificationFeedbackGenerator().notificationOccurred(.warning)
         }

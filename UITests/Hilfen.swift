@@ -156,7 +156,7 @@ struct Bediener {
         case ki, netz, rueckzug
         case laden
         case meldung
-        case rechenweg
+        case rechenweg, werte, lesen, flug
     }
 
     /// Anteil eines Prozessorkerns, den die App rechnet, während niemand etwas tut. 1 heißt: dauernd.
