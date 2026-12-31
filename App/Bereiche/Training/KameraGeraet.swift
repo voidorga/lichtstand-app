@@ -18,6 +18,7 @@ final class KameraGeraet: NSObject, @unchecked Sendable {
     private var device: AVCaptureDevice?
     private var rotation: AVCaptureDevice.RotationCoordinator?
     private var isWanted = false
+    private var stops = 0
     private var shot: (done: @Sendable (Data?) -> Void, data: Data?)?
 
     override init() {
@@ -40,11 +41,13 @@ final class KameraGeraet: NSObject, @unchecked Sendable {
         }
     }
 
+    /// Eine laufende Aufnahme kommt noch an, erst danach hält die Kamera an: Wer gleich nach dem Auslösen schließt, verlöre sonst das Foto. Liefert iOS nichts, ist nach fünf Sekunden Schluss.
     func stop() {
         queue.async {
-            self.isWanted = false
-            if self.session.isRunning { self.session.stopRunning() }
-            self.finish()
+            self.isWanted = false; self.stops += 1
+            guard self.shot != nil else { self.halt(); return }
+            let stop = self.stops
+            self.queue.asyncAfter(deadline: .now() + 5) { if !self.isWanted, self.stops == stop { self.halt(); self.finish() } }
         }
     }
 
@@ -69,10 +72,13 @@ final class KameraGeraet: NSObject, @unchecked Sendable {
 
     @objc private func restart() { queue.async { if self.isWanted, !self.session.isRunning { self.session.startRunning() } } }
 
+    private func halt() { if session.isRunning { session.stopRunning() } }
+
     /// Antwortet genau einmal, auch wenn die Seite mitten in der Aufnahme schließt.
     private func finish() {
         guard let shot else { return }
         self.shot = nil
+        if !isWanted { halt() }
         shot.done(shot.data)
     }
 

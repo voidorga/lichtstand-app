@@ -44,7 +44,7 @@ struct TeilenInhalt: View {
             .modifier(FotosicherungFrage(saving: saving))
             .modifier(Seitenmelder(page: page, isCovered: showsCamera || showsPhotos || sharing != nil))
             .task(id: photo?.id) { await read() }
-            .fullScreenCover(isPresented: $showsCamera) { AbschlussKamera(session: session) { take($0) } }
+            .fullScreenCover(isPresented: $showsCamera) { AbschlussKamera(session: session) { if showsCamera { take($0) } } }
             .sheet(isPresented: $showsPhotos) { TrainingsfotosSeite(training: session.id) { photo in showsPhotos = false; take(photo) } }
     }
 
