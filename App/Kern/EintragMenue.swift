@@ -239,6 +239,8 @@ private struct EintragMenue: View {
     private var items: some View {
         VStack(spacing: Theme.Space.l) {
             TagebuchTagHinweis(day: day)
+            // Vorher ist nicht bekannt, welche Einheit schon erledigt ist.
+            if !model.awaitsFirstValues { training }
             buttons
             quick
         }
@@ -272,6 +274,44 @@ private struct EintragMenue: View {
             }
             .frame(maxWidth: .infinity).contentShape(.rect)
         }
+    }
+
+    /// Krafttraining sofort beginnen: die offene Einheit des Tages und ein leeres. Läuft schon eins, steht nur dieses da.
+    private var training: some View {
+        let layout = isLarge ? AnyLayout(VStackLayout(spacing: Theme.Space.s)) : AnyLayout(HStackLayout(spacing: Theme.Space.s)), flow = TrainingAblauf.shared
+        return layout {
+            if let running = flow.bar?.session {
+                capsule(running.title, symbol: "timer", spoken: "\(running.title) läuft, öffnen") { flow.open() }
+            } else {
+                if let plan = model.activePlan, let unit = openUnit {
+                    capsule(unit.title, symbol: "play.fill", spoken: "\(unit.title) starten") { flow.start(unit, plan: plan, day: day, model: model) }
+                }
+                capsule("Leer starten", symbol: "plus", spoken: "Krafttraining leer starten") { flow.startFree(model) }
+            }
+        }
+    }
+
+    /// Die erste Krafteinheit des Tages, die noch offen ist.
+    private var openUnit: PlannedWorkout? {
+        let done = model.completedUnits(on: day)
+        return model.plannedUnits(on: day).first { $0.kind.isStrength && $0.isSkipped != true && !done.contains($0.id) }
+    }
+
+    private func capsule(_ title: String, symbol: String, spoken: String, action: @escaping () -> Void) -> some View {
+        Button {
+            guard router.isEntryMenuOpen, !isHeld else { return }
+            router.closeEntryMenu()
+            action()
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: symbol).font(.footnote.weight(.semibold)).foregroundStyle(Theme.Fitness.curve).accessibilityHidden(true)
+                Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.7)
+            }
+            .padding(.horizontal, Theme.Space.m).tapArea(maxWidth: .infinity).background(Theme.cardStrong, in: .capsule)
+            .overlay { Capsule().strokeBorder(Theme.line, lineWidth: 1) }
+        }
+        .buttonStyle(.card)
+        .accessibilityLabel(spoken)
     }
 
     /// Übliche Mengen, die ein Tipp sofort einträgt.

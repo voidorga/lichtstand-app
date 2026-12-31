@@ -99,6 +99,8 @@ public enum Theme {
         // Routinen und Übungen. `segment`: Grund eines Umschalters, `tile`: Kachel eines Satzes.
         public static let segment = Theme.hex(0x17181B), tile = Theme.hex(0x43454D)
         public static let link = Theme.hex(0x7DB1FF), curve = Theme.hex(0xEA854B)
+        // Startseite, Kalender und Verlauf: Kapsel eines Tages, Text unter einer großen Zahl, Fläche des Kalenders, „Heute“ und ein Muskel mit weniger Sätzen.
+        public static let day = Theme.hex(0x3B3C43), caption = Theme.hex(0xD5D6DC), calendar = Theme.hex(0x2E3038), toToday = Theme.hex(0xB3D0FF), lessSets = Theme.hex(0xC98D3F)
         /// Muskelkarte: Umriss, Muskel in Ruhe, Hauptmuskel und was mithilft.
         public static let body = Theme.hex(0x3C3E47), muscle = Theme.hex(0x5B5E69), mainMuscle = Theme.hex(0xF1A842), helper = Theme.hex(0xA87C42)
     }

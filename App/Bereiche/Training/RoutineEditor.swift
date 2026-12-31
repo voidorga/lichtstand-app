@@ -199,17 +199,12 @@ struct RoutineEditor: View {
         case .addSet: draft.blocks.addSet(to: block.id, timed: TrainingSets.startsTimed(block, model.exercise(block.exerciseID)))
         case .note: open(.note(block.id))
         case .replace: open(.replace(block.id))
-        case .link: link(block.id)
+        case .link: draft.blocks.linkWithNeighbour(block.id)
         case .unlink: draft.blocks.unlink(block.id)
         case .reorder: open(.reorder)
         case .detail: open(.detail(block.exerciseID))
         case .remove: finishTyping(); draft.blocks.removeBlock(block.id)
         }
-    }
-    /// Mit der nächsten Übung. Die letzte verbindet sich mit der davor.
-    private func link(_ id: UUID) {
-        guard let i = draft.blocks.firstIndex(where: { $0.id == id }) else { return }
-        draft.blocks.linkWithNext(i + 1 < draft.blocks.count ? id : draft.blocks[max(i - 1, 0)].id)
     }
 
     @ViewBuilder private func sheetContent(_ sheet: RoutineBlatt) -> some View {
@@ -281,7 +276,7 @@ private struct RoutineNotizKnopf: View {
 }
 
 /// Eine Notiz schreiben. Sie bleibt auf dem iPhone.
-private struct RoutineNotizBlatt: View {
+struct RoutineNotizBlatt: View {
     let title: String, prompt: String
     @Binding var text: String
     @Environment(\.dismiss) private var dismiss
@@ -300,11 +295,13 @@ private struct RoutineNotizBlatt: View {
 // MARK: Karte einer Übung
 
 /// Karte einer Übung: Kopf mit Uhr und Menü, Sätze mit Gewicht, Wiederholungen und Pause, darunter „Fortschritt“ und „Satz hinzufügen“.
-private struct RoutineUebungKarte: View {
+struct RoutineUebungKarte: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
     @Binding var block: ExerciseBlock
     let group: String?, count: Int
+    /// Ein beendetes Training statt einer Routine: Dort gibt es keine Pause für alle Sätze, und „Satz hinzufügen“ steht in der Karte.
+    var isTraining = false
     let focus: FocusState<SatzFeld?>.Binding
     let perform: (RoutineSchritt) -> Void
 
@@ -334,10 +331,11 @@ private struct RoutineUebungKarte: View {
                                     showsWeight: showsWeight, isStacked: isStacked, focus: focus) { block.sets.removeAll { $0.id == set.id } }
                     }
                 }
+                if isTraining { footButton("Satz hinzufügen", "plus", spoken: "Satz hinzufügen bei \(name)") { perform(.addSet) }.padding(.top, 2).padding(.bottom, -Theme.Space.s) }
             }
             .padding(Theme.Space.l)
             .background(Theme.card, in: Self.shape).overlay { Self.shape.strokeBorder(Theme.Fitness.rimSoft, lineWidth: 1) }
-            foot
+            if !isTraining { foot }
         }
         .background(Theme.Fitness.inner, in: Self.shape).overlay { Self.shape.strokeBorder(Theme.Fitness.glass, lineWidth: 1) }
         .accessibilityElement(children: .contain).accessibilityLabel(name)
@@ -363,7 +361,7 @@ private struct RoutineUebungKarte: View {
         .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
     }
 
-    private var buttons: some View { HStack(spacing: -1) { restMenu; menu }.padding(.trailing, -5.5) }
+    private var buttons: some View { HStack(spacing: -1) { if !isTraining { restMenu }; menu }.padding(.trailing, -5.5) }
 
     /// Pause für alle Sätze der Übung. Eigene Pausen einzelner Sätze gelten danach nicht mehr.
     private var restMenu: some View {

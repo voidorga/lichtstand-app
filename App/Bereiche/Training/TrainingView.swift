@@ -2,16 +2,14 @@ import LichtstandKit
 import LichtstandUI
 import SwiftUI
 
-/// Hauptseite Fitness.
+/// Startseite des Bereichs Fitness. Welche Abschnitte in welcher Reihenfolge stehen, wählt die Person unter „Fitness bearbeiten“.
 struct TrainingView: View {
     @Environment(AppModel.self) private var model
     private let flow = TrainingAblauf.shared
     @State private var day = DayKey.today
-    @State private var picksDay = false
-    @State private var page: Unterseite?
-
-    /// Seiten aus dem Menü oben rechts.
-    private enum Unterseite: Hashable { case exercises, routines, plans }
+    @State private var page: StartZiel?
+    @State private var way: PlanWeg?
+    @State private var isEditing = false
 
     var body: some View {
         @Bindable var flow = flow
@@ -21,429 +19,89 @@ struct TrainingView: View {
                 .trainingScreen()
                 .shownPage(.training)
                 .navigationBarTitleDisplayMode(.inline)
+                .modifier(TitelNachDemRollen(title: "Fitness", distance: 40))
                 .toolbar { bar }
-                .navigationDestination(item: $page) { page in destination(page) }
+                .navigationDestination(item: $page) { page in StartZielSeite(target: page, day: $day) }
+                .planWeg($way)
         }
         .environment(flow)
         .sheet(item: $flow.entry) { preset in TrainingEintragenView(vorgabe: preset) }
-        .sheet(isPresented: $picksDay) { TrainingTagesauswahl(day: $day) }
+        .sheet(isPresented: $isEditing) { FitnessBearbeiten(home: model.data.settings.fitness) }
         .onChange(of: model.day) { old, new in day = day.following(from: old, to: new) }
     }
 
     @ToolbarContentBuilder private var bar: some ToolbarContent {
-        ToolbarItem(placement: .topBarLeading) { Button("Tag wählen", systemImage: "calendar") { Haptic.tap.play(); picksDay = true } }
+        ToolbarItem(placement: .topBarLeading) { Button("Kalender", systemImage: "calendar") { Haptic.tap.play(); page = .calendar } }
         ToolbarItem(placement: .topBarTrailing) {
             MehrMenu {
-                Button("Übungen", systemImage: "figure.strengthtraining.traditional") { Haptic.tap.play(); page = .exercises }
-                Button("Routinen", systemImage: "list.bullet.rectangle") { Haptic.tap.play(); page = .routines }
-                Button("Pläne", systemImage: "calendar.badge.clock") { Haptic.tap.play(); page = .plans }
-                Button("Training nachtragen", systemImage: "plus") { Haptic.tap.play(); flow.entry = TrainingEintragVorgabe(day: min(day, .today)) }
+                Button("Alle Trainings", systemImage: "list.bullet") { Haptic.tap.play(); page = .history }
+                Button("Trainingspläne", systemImage: "flag") { Haptic.tap.play(); page = .allPlans }
+                Button("Routinen", systemImage: "dumbbell") { Haptic.tap.play(); page = .routines }
+                Button("Übungen", systemImage: "magnifyingglass") { Haptic.tap.play(); page = .exercises }
+                Divider()
+                Button("Fitness bearbeiten", systemImage: "line.3.horizontal.decrease") { Haptic.tap.play(); isEditing = true }
             }
         }
     }
 
-    @ViewBuilder private func destination(_ page: Unterseite) -> some View {
-        switch page { case .exercises: UebungenView(); case .routines: RoutinenView(); case .plans: PlaeneView() }
-    }
+    // MARK: Inhalt
 
     @ViewBuilder private var content: some View {
-        VStack(spacing: 14) {
-            PageTitle("Fitness", alignment: .center)
-            TrainingTagesleiste(day: $day)
+        let sections = model.data.settings.fitness.shown, showsDay = self.showsDay
+        VStack(spacing: Theme.Space.s) {
+            Text.ganz("Fitness").massSchrift(24, .semibold).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
+            StartTage(day: $day)
         }
-        .padding(.bottom, Theme.Space.s)
-        notes
+        .frame(maxWidth: .infinity)
+        LoadFailureNote()
+        if model.needsHealthAccess, !model.hasFailed { StartHealthHinweis() }
         FremdeKarten(areas: [.training])
-        HinweisStapel(items: Kartenvorrat.shared.items(model.trainingBriefings(on: day), on: .fitness, day: day, model)).id(day)
-        TrainingPlanAbschnitt(day: day) { page = .plans }
-        TrainingTag(day: day)
-        TrainingRoutinen()
-        // Ohne Apple Health und ohne eigene Einträge bleiben die Auswertungen weg, statt drei leere Karten zu zeigen.
-        if !model.needsHealthAccess || model.output.training != nil { TrainingStandKarte(report: model.output.training) }
-        if !model.needsHealthAccess || !model.finishedSessions.isEmpty {
-            TrainingMuskelKarte(report: model.output.strength)
-            TrainingVolumenKarte(report: model.output.strength)
+        HinweisStapel(items: Kartenvorrat.shared.items(model.trainingBriefings(on: day), on: .fitness, day: day, model), isPlain: true).id(day)
+        // Der Tag steht gleich nach dem Plan, solange der oben steht, sonst vor allem anderen.
+        if showsDay, sections.first != .plans { StartAktivitaet(day: day) { page = $0 } }
+        if !showsDay, !sections.contains(.routines), !model.trainingHistory.isEmpty { StartLetzte { page = $0 } }
+        ForEach(sections) { section in
+            part(section, after: previous(of: section, in: sections))
+            if section == .plans, showsDay, sections.first == .plans { StartAktivitaet(day: day) { page = $0 } }
+            if section == .routines, !showsDay, !model.trainingHistory.isEmpty { StartLetzte { page = $0 } }
+        }
+        VStack(spacing: 20) {
+            Rectangle().fill(Theme.Plan.tick).frame(height: 1).padding(.horizontal, 4).accessibilityHidden(true)
+            Button { isEditing = true } label: { Text.ganz("Fitness bearbeiten") }.buttonStyle(.fitness(.second))
+        }
+        .padding(.top, 6)
+    }
+
+    private func previous(of section: FitnessSection, in sections: [FitnessSection]) -> FitnessSection? {
+        guard let place = sections.firstIndex(of: section), place > 0 else { return nil }
+        return sections[place - 1]
+    }
+
+    @ViewBuilder private func part(_ section: FitnessSection, after previous: FitnessSection?) -> some View {
+        switch section {
+        case .plans: StartPlan(day: day, way: $way) { page = $0 }
+        case .routines: StartRoutinen { page = $0 }
+        case .load: StartBelastung { page = $0 }
+        case .endurance: StartAusdauer(open: { page = $0 }, edit: { isEditing = true })
+        case .strength: StartKraft(open: { page = $0 }, edit: { isEditing = true })
+        // Unter dem Krafttraining gehört die Karte dazu und rückt an die Kacheln heran.
+        case .muscles: StartMuskeln { page = $0 }.padding(.top, previous == .strength ? -7 : 8)
         }
     }
 
-    @ViewBuilder private var notes: some View {
-        LoadFailureNote()
-        if model.needsHealthAccess, !model.hasFailed { TrainingHealthHinweis() }
+    /// Ohne Plan und ohne Training sagt der heutige Tag nichts, dann stehen die letzten Trainings da.
+    private var showsDay: Bool {
+        day != .today || model.activePlan != nil || !model.trainingActivities(on: day).isEmpty || StartTagesliste.running(on: day, model, flow) != nil
     }
 }
 
 /// Eigene Trainings gehen auch ohne Apple Health, die der Uhr nicht.
-private struct TrainingHealthHinweis: View {
+private struct StartHealthHinweis: View {
     @Environment(AppModel.self) private var model
     var body: some View {
         Button { Task { await model.requestHealthAccess() } } label: {
             TrainingZeile(symbol: "heart.fill", title: "Zugriff erlauben", detail: "Dann erscheinen hier auch die Trainings deiner Uhr.") { TrainingPfeil() }.glassCard()
         }
         .buttonStyle(.card)
-    }
-}
-
-// MARK: Tage
-
-/// Wischbare Tage. Der Tag in der Mitte ist gewählt: durch Antippen oder sobald die Leiste nach dem Wischen steht.
-private struct TrainingTagesleiste: View {
-    @Binding var day: DayKey
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.accessibilityVoiceOverEnabled) private var isSpoken
-    @Environment(\.dynamicTypeSize) private var typeSize
-    /// Startet leer, weil `scrollPosition(id:)` einen Startwert nicht übernimmt.
-    @State private var centered: DayKey?
-
-    /// Gleich viele Tage vor und nach heute, damit die Mitte der Leiste beim Öffnen heute ist.
-    static let days: [DayKey] = { let today = DayKey.today; return (-364...364).map { today.adding($0) } }()
-
-    var body: some View {
-        GeometryReader { geo in strip(margin: max(0, (geo.size.width - TrainingTagKapsel.width * typeSize.frameScale) / 2)) }
-            .frame(height: TrainingTagKapsel.height(typeSize.frameScale))
-            .mask { LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.15), .init(color: .black, location: 0.85), .init(color: .clear, location: 1)], startPoint: .leading, endPoint: .trailing) }
-            .padding(.horizontal, -Theme.Space.l)
-            .onAppear { if centered == nil { centered = day } }
-            .onChange(of: day) { _, new in if centered != new { withAnimation(reduceMotion ? nil : .smooth) { centered = new } } }
-    }
-
-    private func strip(margin: CGFloat) -> some View {
-        ScrollView(.horizontal) {
-            LazyHStack(spacing: 9) {
-                ForEach(Self.days) { item in TrainingTagKapsel(day: item, isSelected: item == day) { day = item }.id(item) }
-            }
-            .scrollTargetLayout()
-        }
-        .scrollIndicators(.hidden)
-        .contentMargins(.horizontal, margin, for: .scrollContent)
-        .scrollTargetBehavior(.viewAligned(limitBehavior: .never))
-        .scrollPosition(id: $centered, anchor: .center)
-        .defaultScrollAnchor(.center)
-        .onScrollPhaseChange { _, phase in
-            // VoiceOver verschiebt die Leiste beim Vorlesen, dort wählt nur das Antippen.
-            if phase == .idle, !isSpoken, let centered, centered != day { Haptic.select.play(); day = centered }
-        }
-    }
-}
-
-/// Ein Tag: Wochentag, Zahl und was geplant oder erledigt ist. Darüber ein Strich, beim gewählten Tag das Dreieck.
-private struct TrainingTagKapsel: View {
-    static let width: CGFloat = 47
-    static func height(_ scale: CGFloat) -> CGFloat { 18 + 89 * scale }
-    @Environment(AppModel.self) private var model
-    @Environment(\.dynamicTypeSize) private var typeSize
-    let day: DayKey, isSelected: Bool, select: () -> Void
-
-    private enum Mark { case done(WorkoutKind), planned(WorkoutKind), missed(WorkoutKind), rest, open }
-
-    var body: some View {
-        let mark = self.mark
-        return Button(action: select) {
-            VStack(spacing: 0) {
-                pointer.frame(height: 18, alignment: .top)
-                capsule(mark)
-            }
-            .contentShape(.rect)
-        }
-        .buttonStyle(.tap(.select))
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(TrainingText.day(day)), \(spoken(mark))")
-        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
-    }
-
-    @ViewBuilder private var pointer: some View {
-        if isSelected {
-            Image(systemName: "triangle.fill").resizable().frame(width: 10, height: 8).rotationEffect(.degrees(180)).foregroundStyle(Ramp.load.end)
-        } else {
-            Capsule().fill(Theme.textFaint.opacity(0.4)).frame(width: 1, height: 8)
-        }
-    }
-
-    private func capsule(_ mark: Mark) -> some View {
-        let scale = typeSize.frameScale
-        return VStack(spacing: 3 * scale) {
-            Text.ganz(String(TrainingText.weekdaysShort[day.trainingWeekday - 1].prefix(1))).font(.system(size: 13 * scale, weight: .semibold)).foregroundStyle(Theme.textSoft)
-            Text.ganz("\(day.day)").font(.system(size: 15.5 * scale, weight: .semibold).monospacedDigit()).foregroundStyle(numberColor).padding(.bottom, 3)
-            ActivityDot(dot(mark), size: 32 * scale)
-        }
-        .frame(width: Self.width * scale, height: 89 * scale)
-        .background(Theme.cardStrong, in: .rect(cornerRadius: 24 * scale, style: .continuous))
-    }
-
-    private var numberColor: Color { day == .today ? Theme.today : day < .today ? Theme.text : Theme.textSoft }
-
-    private var mark: Mark {
-        let units = model.plannedUnits(on: day), activities = model.trainingActivities(on: day), completed = model.completedUnits(on: day)
-        // Offenes geht vor: Ein Spaziergang hakt die geplante Krafteinheit nicht ab.
-        if let unit = units.first(where: { !completed.contains($0.id) && $0.isSkipped != true }) { return day < .today ? .missed(unit.kind) : .planned(unit.kind) }
-        if let first = activities.first { return .done(first.kind) }
-        if let unit = units.first(where: { completed.contains($0.id) }) { return .done(unit.kind) }
-        if let unit = units.first { return .missed(unit.kind) }
-        // Ruhetag: im Plan frei, oder vergangen ohne Training.
-        return day < .today || model.activePlan?.weekIndex(for: day) != nil ? .rest : .open
-    }
-
-    private func dot(_ mark: Mark) -> ActivityDot.State {
-        switch mark {
-        case .done(let kind): .done(symbol: kind.trainingSymbol, color: kind.trainingColor)
-        case .planned(let kind): .planned(symbol: kind.trainingSymbol, color: kind.trainingColor)
-        case .missed(let kind): .missed(symbol: kind.trainingSymbol)
-        case .rest, .open: day > .today ? .plannedRest : .rest
-        }
-    }
-
-    private func spoken(_ mark: Mark) -> String {
-        switch mark {
-        case .done: "Training erledigt"
-        case .planned: "Training geplant"
-        case .missed: "Training ausgelassen"
-        case .rest: "Ruhetag"
-        case .open: "nichts geplant"
-        }
-    }
-}
-
-/// Kalender hinter dem Knopf oben links.
-private struct TrainingTagesauswahl: View {
-    @Binding var day: DayKey
-    @Environment(\.dismiss) private var dismiss
-
-    private var range: ClosedRange<Date> {
-        let days = TrainingTagesleiste.days, today = Date()
-        return (days.first?.start() ?? today)...(days.last?.start() ?? today)
-    }
-
-    var body: some View {
-        NavigationStack {
-            ScrollView {
-                DatePicker("Tag", selection: Binding(get: { day.start() }, set: { day = DayKey($0); dismiss() }).dayHaptic(), in: range, displayedComponents: .date)
-                    .datePickerStyle(.graphical).labelsHidden().environment(\.locale, TrainingText.german).tint(Theme.accent).padding(.horizontal, Theme.Space.l)
-            }
-            .unterLeisteAusblenden().trainingScreen()
-            .navigationTitle("Tag wählen").navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Schließen") { Haptic.tap.play(); dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Heute") { Haptic.select.play(); day = .today; dismiss() }
-                }
-            }
-        }
-        .blattHoehe([.medium, .large])
-    }
-}
-
-// MARK: Plan
-
-/// Laufender Plan mit dem Fortschritt der Woche, in der der gewählte Tag liegt.
-private struct TrainingPlanAbschnitt: View {
-    @Environment(AppModel.self) private var model
-    let day: DayKey
-    /// Öffnet die Seite an der Navigation. Ein Link hier verschwände mit dem Start des ersten Plans, während die Seite dahinter noch offen ist.
-    let openPlans: () -> Void
-
-    var body: some View {
-        TrainingAbschnitt("Trainingspläne") {
-            NavigationLink { PlaeneView() } label: { LinkText("Alle anzeigen") }
-        } content: {
-            if let plan = model.activePlan {
-                NavigationLink { PlanDetailView(planID: plan.id) } label: { PlanKarte(plan: plan, day: day) }.buttonStyle(.card)
-                GeaendertVon(planID: plan.id)
-            } else {
-                Button(action: openPlans) { choose }.buttonStyle(.card)
-            }
-        }
-    }
-
-    private var choose: some View {
-        HStack(spacing: 15) {
-            SegmentRing(done: 0, total: 3, symbol: "calendar", color: Theme.accent).frame(width: 44, height: 44)
-            VStack(alignment: .leading, spacing: 2) {
-                Text.ganz("Plan wählen").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
-            }
-            .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
-            TrainingPfeil()
-        }
-        .glassCard()
-    }
-}
-
-// MARK: Tag
-
-/// Geplante Einheiten und Aktivitäten des gewählten Tages.
-private struct TrainingTag: View {
-    @Environment(AppModel.self) private var model
-    @Environment(TrainingAblauf.self) private var flow
-    let day: DayKey
-
-    var body: some View {
-        let units = model.plannedUnits(on: day), activities = model.trainingActivities(on: day), completed = model.completedUnits(on: day)
-        TrainingAbschnitt(title) { trailing } content: {
-            if let plan = model.activePlan { ForEach(units) { unit in planned(unit, plan: plan, isCompleted: completed.contains(unit.id)) } }
-            ForEach(activities) { workout in
-                NavigationLink { TrainingDetailView(workout: workout) } label: { TrainingAktivitaet(workout: workout) }.buttonStyle(.card)
-            }
-            if units.isEmpty, activities.isEmpty { rest }
-        }
-    }
-
-    private var title: String {
-        if day == .today { return "Heutige Aktivität" }
-        return day == DayKey.today.adding(-1) || day == DayKey.today.adding(1) ? TrainingText.day(day) : TrainingText.shortDay(day)
-    }
-
-    private var trailing: some View {
-        HStack(spacing: 2) {
-            if day == .today { WetterKapsel() }
-            if day <= .today {
-                // Haptik: der Stil von `TrainingAbschnitt`
-                Button { flow.entry = TrainingEintragVorgabe(day: day) } label: { TrainingPlus() }.accessibilityLabel("Training eintragen").padding(.trailing, -5)
-            }
-        }
-    }
-
-    private var restTitle: String {
-        if day < .today || model.activePlan?.weekIndex(for: day) != nil { return "Ruhetag" }
-        return day == .today ? "Noch kein Training" : "Nichts geplant"
-    }
-
-    /// Kein Training: gestrichelt, weil der Tag noch Platz hat.
-    private var rest: some View {
-        HStack(spacing: 14) {
-            ActivityDot(day > .today ? .plannedRest : .rest, size: 40)
-            Text.ganz(restTitle).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSoft).frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .padding(Theme.Space.l).frame(minHeight: 84)
-        .overlay { RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous).strokeBorder(Theme.line, style: StrokeStyle(lineWidth: 1, dash: [5, 4])) }
-        .accessibilityElement(children: .combine)
-    }
-
-    private func look(_ unit: PlannedWorkout, isCompleted: Bool) -> (dot: ActivityDot.State, word: String, color: Color) {
-        let color = unit.kind.trainingColor, symbol = unit.kind.trainingSymbol
-        if isCompleted { return (.done(symbol: symbol, color: color), "Erledigt", Theme.good) }
-        if day < .today || unit.isSkipped == true { return (.missed(symbol: symbol), "Ausgelassen", Theme.textSoft) }
-        return (.planned(symbol: symbol, color: color), "Geplant", color)
-    }
-
-    private func planned(_ unit: PlannedWorkout, plan: TrainingPlan, isCompleted: Bool) -> some View {
-        let look = self.look(unit, isCompleted: isCompleted)
-        return VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 14) {
-                ActivityDot(look.dot, size: 44)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text.ganz(look.word).font(.footnote.weight(.semibold)).foregroundStyle(look.color)
-                    Text.ganz(unit.title).font(.headline).foregroundStyle(Theme.text)
-                    Text.ganz(Format.duration(Double(unit.targetMinutes))).font(.footnote).foregroundStyle(Theme.textSoft)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                PlanHaken(unit: unit, planID: plan.id, isCompleted: isCompleted)
-            }
-            if !isCompleted, unit.isSkipped != true, day <= .today || unit.kind.isStrength {
-                TrainingHauptknopf(unit.kind.isStrength ? "Starten" : "Eintragen", symbol: unit.kind.isStrength ? "play.fill" : "plus") { flow.start(unit, plan: plan, day: day, model: model) }
-            }
-        }
-        .glassCard()
-    }
-}
-
-/// Aktivität als Karte: Sportart, Titel, Zeit und die drei wichtigsten Werte.
-private struct TrainingAktivitaet: View {
-    @Environment(AppModel.self) private var model
-    let workout: Workout
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 14) {
-                TrainingSymbol(workout.kind.trainingSymbol, color: workout.kind.trainingColor, size: 44)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text.ganz(workout.title ?? workout.kind.name).font(.headline).foregroundStyle(Theme.text)
-                    Text.ganz("\(Format.time(workout.start)) bis \(Format.clock(workout.end))").font(.footnote.monospacedDigit()).foregroundStyle(Theme.textSoft)
-                }
-                .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
-                TrainingPfeil()
-            }
-            TrainingWerte(values: values)
-        }
-        .glassCard().accessibilityElement(children: .combine)
-    }
-
-    private var values: [TrainingWerte.Wert] {
-        [TrainingWerte.Wert("Dauer", Format.duration(model.activeMinutes(of: workout))), value("Puls", workout.averageHeartRate, unit: "S/min"), value("Anstrengung", workout.effort, unit: "von 10")]
-    }
-
-    private func value(_ label: String, _ number: Double?, unit: String) -> TrainingWerte.Wert {
-        guard let number else { return TrainingWerte.Wert(label, "–") }
-        return TrainingWerte.Wert(label, Format.number(number), unit: unit)
-    }
-}
-
-// MARK: Routinen
-
-private struct TrainingRoutinen: View {
-    @Environment(AppModel.self) private var model
-    @Environment(TrainingAblauf.self) private var flow
-    @State private var new: Routine?
-
-    var body: some View {
-        TrainingAbschnitt("Routinen") {
-            if !model.data.routines.isEmpty { NavigationLink { RoutinenView() } label: { LinkText("Verwalten") } }
-        } content: {
-            TrainingKacheln {
-                ForEach(model.data.routines) { routine in
-                    tile(routine.name, detail: detail(routine), symbol: "figure.strengthtraining.traditional", color: Theme.strength) {
-                        flow.start(TrainingStart(title: routine.name, routineID: routine.id), model: model)
-                    }
-                }
-                if model.data.routines.isEmpty {
-                    Button { new = Routine(name: "") } label: { RoutineKachel(title: "Neue Routine", detail: "Übungen wählen", symbol: "plus", color: Theme.strength, starts: false) }
-                        .buttonStyle(.card).accessibilityLabel("Neue Routine anlegen").accessibilityValue("Übungen wählen")
-                }
-                tile("Freies Training", detail: "Ohne Vorlage", symbol: "stopwatch", color: Theme.accent) { flow.start(TrainingStart(title: "Freies Training"), model: model) }
-            }
-        }
-        .sheet(item: $new) { routine in RoutineEditor(routine: routine) }
-    }
-
-    private func detail(_ routine: Routine) -> String {
-        let sets = routine.blocks.reduce(0) { $0 + $1.sets.count }
-        return "\(TrainingText.count(routine.blocks.count, "Übung", "Übungen")), \(TrainingText.count(sets, "Satz", "Sätze"))"
-    }
-
-    private func tile(_ title: String, detail: String, symbol: String, color: Color, action: @escaping () -> Void) -> some View {
-        Button(action: action) { RoutineKachel(title: title, detail: detail, symbol: symbol, color: color) }
-            .buttonStyle(.card).accessibilityLabel("\(title) starten").accessibilityValue(detail)
-    }
-}
-
-private struct RoutineKachel: View {
-    let title: String, detail: String, symbol: String, color: Color
-    /// Ohne: Die Kachel legt etwas an und ist wie ein freier Platz gestrichelt.
-    var starts = true
-    @Environment(\.dynamicTypeSize) private var typeSize
-
-    var body: some View {
-        if starts { content.glassCard(padding: 14) } else {
-            content.padding(14).contentShape(.rect(cornerRadius: Theme.Radius.card))
-                .overlay { RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous).strokeBorder(Theme.line, style: StrokeStyle(lineWidth: 1, dash: [5, 4])) }
-        }
-    }
-
-    private var content: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.m) {
-            HStack {
-                TrainingSymbol(symbol, color: color)
-                Spacer()
-                if starts { Image(systemName: "play.fill").font(.system(size: 13)).foregroundStyle(Theme.text).frame(width: 33, height: 33).background(Theme.cardStrong, in: .circle) }
-            }
-            VStack(alignment: .leading, spacing: 2) {
-                name.font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
-                Text.ganz(detail).font(.footnote).foregroundStyle(Theme.textSoft).lineLimit(typeSize.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.75)
-            }
-            .multilineTextAlignment(.leading)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    /// Immer zwei Zeilen hoch, damit alle Kacheln gleich groß sind.
-    @ViewBuilder private var name: some View {
-        if typeSize.isAccessibilitySize { Text.ganz(title) } else { Text.ganz(title).lineLimit(2, reservesSpace: true) }
     }
 }

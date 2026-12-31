@@ -112,6 +112,9 @@ extension HealthGateway {
 
     // MARK: Krafttraining
 
+    /// Ob Lichtstand Trainings in Apple Health gerade eintragen, ersetzen und löschen darf.
+    public var mayWriteWorkouts: Bool { Self.isAvailable && mayWrite(HKObjectType.workoutType()) }
+
     /// Sichert ein am iPhone geführtes Krafttraining. Hat die Uhr dieselbe Zeit schon als Krafttraining erfasst, bleibt es bei deren Eintrag.
     /// Wurde nie nach Rechten gefragt, bleibt es ohne Fehler nur in der App.
     public func saveStrengthSession(_ session: StrengthSession, bodyWeightKg: Double?) async throws {

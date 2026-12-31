@@ -16,6 +16,7 @@ struct TrainingBelastungView: View {
         AuswertungSeite {
             AuswertungSchalter(name: "Art der Belastung", options: [(.cardio, "Cardio"), (.muscular, "Muskulär")], selection: $kind)
             if let balance = model.output.analysis?.balance(kind) { filled(balance).padding(.top, 14) } else { empty.padding(.top, 70) }
+            if let report = model.output.training { TrainingStandKarte(report: report).padding(.top, Theme.Space.s) }
         }
         .navigationTitle("Trainingsbelastung")
     }
@@ -44,7 +45,7 @@ struct TrainingBelastungView: View {
         return layout {
             VStack(alignment: .leading, spacing: 5) {
                 Text.ganz(Format.number(balance.value)).massSchrift(40, .semibold).foregroundStyle(Theme.text)
-                if let state = balance.state { Text.ganz(name(state)).massSchrift(17, .semibold).foregroundStyle(tone(state)) }
+                if let state = balance.state { Text.ganz(state.trainingName).massSchrift(17, .semibold).foregroundStyle(tone(state)) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if let range = balance.range {
@@ -57,7 +58,6 @@ struct TrainingBelastungView: View {
         .fixedSize(horizontal: false, vertical: true).accessibilityElement(children: .combine)
     }
 
-    private func name(_ state: LoadBalance.State) -> String { switch state { case .low: "Zu wenig"; case .optimal: "Optimal"; case .high: "Zu viel" } }
     private func tone(_ state: LoadBalance.State) -> Color { switch state { case .low: Theme.text; case .optimal: Theme.Analysis.optimal; case .high: Theme.attention } }
 
     private func row(_ part: LoadBalance.Part) -> some View {
@@ -97,6 +97,10 @@ struct TrainingBelastungView: View {
             AuswertungLeerZeichen(Theme.Fitness.tint) { VerlaufZeichen(size: 43) }
         }
     }
+}
+
+extension LoadBalance.State {
+    var trainingName: String { switch self { case .low: "Zu wenig"; case .optimal: "Optimal"; case .high: "Zu viel" } }
 }
 
 extension TrainingAblauf {

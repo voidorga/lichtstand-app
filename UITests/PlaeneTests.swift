@@ -53,11 +53,20 @@ final class PlaeneTests: XCTestCase {
         user.tap(move); XCTAssertTrue(user.element("Ausgelassen").waitForNonExistence(timeout: 8), "Die Einheit liegt nicht auf heute")
     }
 
+    /// Von Hand abgehakt und wieder offen, ohne Training dazu.
+    func testVonHandAbhaken() {
+        let user = Bediener("einheitVerpasst"), more = user.app.navigationBars.buttons["Mehr"]
+        user.expect("Ausgelassen"); user.settle()
+        user.tap(more); user.tap(user.app.buttons["Als erledigt abhaken"].firstMatch); user.expect("Abgeschlossen"); picture(user, "einheit-abgehakt")
+        user.tap(more); user.tap(user.app.buttons["Haken entfernen"].firstMatch)
+        XCTAssertTrue(user.element("Abgeschlossen").waitForNonExistence(timeout: 8), "Der Haken bleibt")
+    }
+
     // MARK: Wege
 
     private func open() -> Bediener {
         let user = Bediener("training")
-        user.tap(user.app.navigationBars.buttons["Mehr"]); user.tap(user.app.buttons["Pläne"])
+        user.tap(user.app.navigationBars.buttons["Mehr"]); user.tap(user.app.buttons["Trainingspläne"])
         user.expect("Läuft gerade"); user.settle(); user.photograph("plaene-liste", in: self)
         user.tap("Kraft, Ausdauer, Fußball"); user.expect("Woche 3: "); user.settle()
         return user

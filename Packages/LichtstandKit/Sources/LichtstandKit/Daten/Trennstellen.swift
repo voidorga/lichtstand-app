@@ -6,6 +6,7 @@ extension LineBreaks {
     /// `Scripts/pruefe.sh` verlangt jedes ab 10 Buchstaben, das die App zeigt.
     public static let longWords = """
         aus|dauernder nach|mittag trai|nierst muskel|gruppen trainings|belastung rad|fahrten spazier|gänge ent|wickeln
+        aus|geschaltete start|seite aktivi|täten trai|nierte
         schlaf|ziel wechseln|den
         abbau|produkt abkühl|satz abduktoren|maschine ab|gebrochen ab|geschlossen ab|geschlos|sene ab|geschlos|senen ab|gestützter ab|schwächung absenk|phase ab|sicherung
         ab|verlangen ab|wechselnd abwehr|zellen achter|kreisen adduktoren|maschine aktuali|siere aktuali|sieren aktuali|siert aktuali|sierung all|gemeines

@@ -2,9 +2,35 @@ import Foundation
 
 /// Tageshinweis der Fitness-Seite: verbindet das Geplante mit Erholung und Zielbereich.
 public enum TrainingHint {
-    /// `units` sind die Einheiten des Tages, `completed` die erledigten darunter, `next` die nächste offene an einem späteren Tag.
+    /// Was ein beendetes Krafttraining gebracht hat, für den Satz danach.
+    public struct Result: Sendable, Equatable {
+        public let title: String, sets: Int
+        /// `nil`, wenn es angehalten war: Der Hinweis kann mit einer Nachfrage hinausgehen, und wie lange jemand unterbrochen hat, bleibt hier.
+        public let minutes: Double?
+        /// Übungen mit einem Rekord. Selbst benannte fehlen im Text, zählen aber mit.
+        public let records: Int, recordName: String?
+
+        /// `nil` ohne erledigten Arbeitssatz.
+        public init?(_ session: StrengthSession, earlier: [StrengthSession]) {
+            guard let end = session.end, session.workingSets > 0 else { return nil }
+            title = session.title; sets = session.workingSets
+            let whole = end.timeIntervalSince(session.start), active = session.activeSeconds(from: session.start, to: end)
+            minutes = whole - active < 1 ? whole / 60 : nil
+            let ids = StrengthMath.recordExercises(in: session, earlier: earlier)
+            records = ids.count
+            recordName = ids.count == 1 ? ExerciseLibrary.all.first { $0.id == ids[0] }?.name : nil
+        }
+
+        var text: String {
+            let time = minutes.map { " in \(Text.count(Int($0.rounded()), "Minute", "Minuten"))" } ?? ""
+            let record = records == 0 ? "" : records > 1 ? " und \(records) neue Rekorde" : " und ein neuer Rekord" + (recordName.map { " bei „\($0)“" } ?? "")
+            return "\(Text.count(sets, "Satz", "Sätze"))\(time)\(record)."
+        }
+    }
+
+    /// `units` sind die Einheiten des Tages, `completed` die erledigten darunter, `next` die nächste offene an einem späteren Tag, `results` die Krafttrainings des Tages.
     /// Ohne Plan, Training und Erholung gibt es nichts zu sagen.
-    public static func make(on day: DayKey, report: DayReport?, units: [PlannedWorkout] = [], completed: Set<UUID> = [], workouts: [Workout] = [],
+    public static func make(on day: DayKey, report: DayReport?, units: [PlannedWorkout] = [], completed: Set<UUID> = [], workouts: [Workout] = [], results: [Result] = [],
                             next: (unit: PlannedWorkout, day: DayKey)? = nil, phase: TrainingStatusReport.Phase? = nil,
                             now: Date = Date(), calendar: Calendar = .current) -> Briefing? {
         let units = units.filter { $0.isSkipped != true || completed.contains($0.id) }      // Ausgelassenes ist kein Thema mehr
@@ -30,6 +56,11 @@ public enum TrainingHint {
                     "Deine Erholung liegt bei \(Text.number(r.score)) %\(isReached ? "." : r.standing == .good ? ", das passt gut." : ". Steigere dich nur, wenn es sich gut anfühlt.")"
                 }, state, !isReached ? nil : isKnown ? "Dein Zielbereich ist schon erreicht, halte es deshalb eher locker." : "Halte es deshalb eher locker."]
             }
+        } else if units.count == 1, results.count == 1, workouts.count <= 1, let result = results.first {
+            title = "\(result.title) ist geschafft"
+            let isRest = next.map { $0.day.days(since: day, calendar: calendar) > 1 } ?? false
+            sentences = [result.text, isRest ? "Morgen ist Ruhetag." : upcoming]
+            tellsLoad = false
         } else if !units.isEmpty {
             title = "Für heute geschafft"
             sentences = ["\(names(units.map(\.title))) \(units.count > 1 ? "sind" : "ist") erledigt.", state, upcoming]

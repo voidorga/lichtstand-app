@@ -242,6 +242,8 @@ private struct DemoMaker {
             w.energyKcal = (length * 6.2).rounded(); w.effort = normal(7, 0.6).rounded()
             let s = session(p, start: start, end: end)
             sessions.append(s); w.strengthSessionID = s.id; w.title = s.title
+            // „A“ am iPhone eingetragen, „B“ von der Uhr.
+            w.isFromThisPhone = p.key.weekday == 2
         case .hiit:
             w.heartRate = pulseCurve(start: start, minutes: length) { x in
                 let m = x * length

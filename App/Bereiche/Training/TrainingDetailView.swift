@@ -1,4 +1,3 @@
-import Charts
 import LichtstandKit
 import LichtstandUI
 import SwiftUI
@@ -8,90 +7,170 @@ struct TrainingDetailView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     private let original: Workout
-    @State private var effort: Double?
+    /// Direkt nach dem Sichern geöffnet. Der Abschluss dahinter bietet die Routine selbst an, und ein neues Training ginge über ihm auf.
+    private let isAfterTraining: Bool
     @State private var maximum: Double?
+    @State private var sheet: Blatt?
     @State private var asksDelete = false
+    /// Bleibt stehen, bis die Rückfrage zu ist: Nach dem Löschen gäbe es sonst einen anderen Titel zu sehen.
+    @State private var removal = TrainingRemoval.training
+    @State private var showsAll = false
 
-    init(workout: Workout) { original = workout; _effort = State(initialValue: workout.effort) }
+    private enum Blatt: Identifiable {
+        case edit, effort, routine(Routine)
+        var id: String { switch self { case .edit: "bearbeiten"; case .effort: "anstrengung"; case .routine: "routine" } }
+    }
+
+    init(workout: Workout, isAfterTraining: Bool = false) { original = workout; self.isAfterTraining = isAfterTraining }
 
     private var workout: Workout { model.currentWorkout(original) }
 
     var body: some View {
         let workout = self.workout, session = model.strengthSession(for: workout)
         return TrainingSeite {
-            TrainingKopf(workout: workout, minutes: workout.activeMinutes(in: session))
-            TrainingKennzahlen(workout: workout, volume: session?.volumeKg)
-            if let maximum { TrainingPuls(workout: workout, maximum: maximum) }
-            TrainingAbschnitt("Anstrengung") { TrainingAnstrengung(value: effortBinding).glassCard() }
-            if let session { strength(session) }
-        }
-        .trainingScreen(workout.kind.trainingColor)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar { if canDelete(workout) { ToolbarItem(placement: .primaryAction) { menu(workout) } } }
-        .onAppear {
-            effort = workout.effort ?? session?.effort
-            maximum = HeartZones.maxHeartRate(profile: model.data.profile, peaks: model.pulsePeaks, on: workout.start)
-        }
-    }
-
-    private var effortBinding: Binding<Double?> {
-        Binding(get: { effort }, set: { new in
-            effort = new
-            if let new { model.setTrainingEffort(new, for: workout) }
-        })
-    }
-
-    private func strength(_ session: StrengthSession) -> some View {
-        TrainingAbschnitt("Sätze") {
-            ForEach(session.blocks) { block in
-                NavigationLink { UebungDetailView(exerciseID: block.exerciseID) } label: { blockCard(block) }.buttonStyle(.card)
-            }
-            if session.blocks.isEmpty { Text.ganz("Zu dieser Einheit sind keine Sätze gespeichert.").font(.subheadline).foregroundStyle(Theme.textSoft) }
-            if let reflection = session.reflection, !reflection.isEmpty { noteCard("Rückblick", reflection) }
-            if !session.note.isEmpty { noteCard("Notiz", session.note) }
-        }
-    }
-    private func noteCard(_ title: String, _ text: String) -> some View {
-        VStack(alignment: .leading, spacing: Theme.Space.xs) {
-            Text(title).lineLimit(1).font(.footnote.weight(.semibold)).foregroundStyle(Theme.textSoft)
-            Text.ganz(text).font(.subheadline).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading).glassCard().accessibilityElement(children: .combine)
-    }
-
-    private func blockCard(_ block: ExerciseBlock) -> some View {
-        VStack(alignment: .leading, spacing: Theme.Space.m) {
-            HStack { Text.ganz(model.exerciseName(block.exerciseID)).font(.headline).foregroundStyle(Theme.text).multilineTextAlignment(.leading); Spacer(); TrainingPfeil() }
-            VStack(spacing: Theme.Space.s) {
-                ForEach(block.sets) { set in
-                    HStack {
-                        Text.ganz(set.kind.trainingName).foregroundStyle(Theme.textSoft)
-                        Spacer()
-                        Text.ganz(TrainingText.result(set)).fontWeight(.semibold).monospacedDigit().foregroundStyle(Theme.text)
-                    }
-                    .font(.subheadline).accessibilityElement(children: .combine)
+            VStack(alignment: .leading, spacing: 11) {
+                head(workout).padding(.top, Theme.Space.s).padding(.bottom, 7)
+                TrainingKacheln {
+                    TrainingLast(load: model.output.workoutLoads[workout.id])
+                    Button { sheet = .effort } label: { TrainingEmpfinden(effort: effort(workout, session)) }.buttonStyle(.card)
                 }
+                values(workout, session)
+                if let session { strength(session) }
+                if let maximum { TrainingPuls(workout: workout, maximum: maximum) }
             }
-            if !block.note.isEmpty { Text.ganz(block.note).font(.footnote).foregroundStyle(Theme.textFaint).multilineTextAlignment(.leading) }
         }
-        .glassCard()
+        .pageBackground()
+        .navigationBarTitleDisplayMode(.inline)
+        .modifier(TitelNachDemRollen(title: workout.title ?? workout.kind.name, detail: PlanWorte.longDay(DayKey(workout.start))))
+        .toolbar { if hasMenu(workout, session) { ToolbarItem(placement: .primaryAction) { menu(workout, session) } } }
+        .sheet(item: $sheet) { sheet in content(sheet, workout, session) }
+        .rueckfrage(removal == .sets ? "Sätze löschen?" : "Training löschen?", isPresented: $asksDelete) {
+            Button(removal == .sets ? "Sätze löschen" : "Training löschen", role: .destructive) { Haptic.tap.play(); delete(workout, session) }
+            Button("Abbrechen", role: .cancel) { Haptic.tap.play(); asksDelete = false }
+        } message: { Text(removal == .sets ? "Der Eintrag in Apple Health bleibt. Das lässt sich nicht zurücknehmen." : session == nil ? "Die Werte verschwinden. Das lässt sich nicht zurücknehmen." : "Sätze und Werte verschwinden. Das lässt sich nicht zurücknehmen.") }
+        .onAppear { maximum = HeartZones.maxHeartRate(profile: model.data.profile, peaks: model.pulsePeaks, on: workout.start) }
     }
 
-    /// Löschbar ist nur, was in Lichtstand entstanden ist und nicht aus Apple Health kommt.
-    private func canDelete(_ workout: Workout) -> Bool { workout.isManual || workout.id == workout.strengthSessionID }
+    private func effort(_ workout: Workout, _ session: StrengthSession?) -> Double? { workout.effort ?? session?.effort }
 
-    private func menu(_ workout: Workout) -> some View {
-        Menu {
-            Button("Training löschen", systemImage: "trash", role: .destructive) { Haptic.tap.play(); asksDelete = true }
-        } label: { Image(systemName: "ellipsis") }
-        .accessibilityLabel("Optionen für das Training")
-        .confirmationDialog("Training löschen?", isPresented: $asksDelete, titleVisibility: .visible) {
-            Button("Löschen", role: .destructive) {
-                Haptic.tap.play()
-                if workout.isManual { model.deleteManualWorkout(workout.id) } else { model.deleteSession(workout.id) }
-                dismiss()
+    // MARK: Kopf und Werte
+
+    private func head(_ workout: Workout) -> some View {
+        let time = "\(Format.time(workout.start)) bis \(Format.clock(workout.end))"
+        return ZeichenReihe(alignment: .center, spacing: 14) { PlanKreis(kind: workout.kind, look: .done, size: 52) } content: {
+            VStack(alignment: .leading, spacing: 2) {
+                Text.ganz(workout.title ?? workout.kind.name).massSchrift(25, .semibold).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
+                Text.ganz(TrainingText.joined([AuswertungText.day(workout.start), time])).massSchrift(14).foregroundStyle(Theme.Fitness.mid)
+                if workout.isManual { Text.ganz("Von dir eingetragen").massSchrift(13).foregroundStyle(Theme.Fitness.soft) }
             }
-        } message: { Text("Deine Belastung wird danach neu berechnet.") }
+            .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.horizontal, 2)
+    }
+
+    private func values(_ workout: Workout, _ session: StrengthSession?) -> some View {
+        var list: [KraftWerte.Wert] = session.map { model.values(of: $0) } ?? own(workout)
+        if let drop = workout.heartRateRecovery { list.append(KraftWerte.Wert(name: "Pulserholung", text: "−\(Format.number(drop)) in 1 min")) }
+        return KraftWerte(values: list)
+    }
+
+    /// Ohne eingetragene Sätze steht nur da, was es gibt.
+    private func own(_ workout: Workout) -> [KraftWerte.Wert] {
+        let minutes = model.activeMinutes(of: workout)
+        var list = [KraftWerte.Wert(name: "Gesamtdauer", text: minutes < 1 ? TrainingText.length(minutes * 60) : AuswertungText.duration(minutes))]
+        if let km = workout.trainingKilometers {
+            list.append(KraftWerte.Wert(name: "Strecke", text: "\(AuswertungText.kilometers(km)) km"))
+            if let pace = Pace(workout.kind, kilometers: km, minutes: minutes) { list.append(KraftWerte.Wert(name: "Tempo", text: "\(pace.trainingValue) \(pace.shortUnit)")) }
+        }
+        if let kcal = workout.energyKcal { list.append(KraftWerte.Wert(name: "Aktive Energie", text: "\(Format.number(kcal)) kcal")) }
+        return list
+    }
+
+    // MARK: Kraft
+
+    @ViewBuilder private func strength(_ session: StrengthSession) -> some View {
+        if let reflection = session.reflection, !reflection.isEmpty { note("Rückblick", reflection, symbol: "star") }
+        if !session.note.isEmpty { note("Notiz", session.note, symbol: "doc.text") }
+        let records = model.recordSets(of: session), blocks = showsAll ? session.blocks : Array(session.blocks.prefix(1)), rest = session.blocks.dropFirst(blocks.count)
+        ForEach(blocks) { block in
+            NavigationLink { UebungDetailView(exerciseID: block.exerciseID) } label: {
+                KraftSatzkarte(name: model.exerciseName(block.exerciseID), equipment: model.exercise(block.exerciseID)?.equipment, sets: block.sets, records: records, note: block.note)
+            }
+            .buttonStyle(.card)
+        }
+        if !rest.isEmpty { more(rest.map { model.exerciseName($0.exerciseID) }) }
+        TrainingMuskelkarte(sets: MuscleStatus.sets(of: session) { model.exercise($0) })
+    }
+
+    private func note(_ title: String, _ text: String, symbol: String) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 6) {
+                Image(systemName: symbol).font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.Fitness.tint).frame(width: 18).accessibilityHidden(true)
+                Text.ganz(title).massSchrift(15, .semibold).foregroundStyle(Theme.text)
+            }
+            Text.ganz(text).massSchrift(15).foregroundStyle(Theme.Fitness.bright).fixedSize(horizontal: false, vertical: true)
+        }
+        .fitnessCard().accessibilityElement(children: .combine)
+    }
+
+    private func more(_ names: [String]) -> some View {
+        Button { showsAll = true } label: {
+            HStack(spacing: Theme.Space.s) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text.ganz("\(names.count) weitere \(names.count == 1 ? "Übung" : "Übungen")").massSchrift(15, .semibold).foregroundStyle(Theme.text)
+                    Text.ganz(names.joined(separator: ", ")).massSchrift(13).foregroundStyle(Theme.Fitness.soft)
+                }
+                .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                FitnessPfeil()
+            }
+            .frame(minHeight: 44).fitnessKarte(vertical: Theme.Space.s).accessibilityElement(children: .combine)
+        }
+        .buttonStyle(.card)
+    }
+
+    // MARK: Menü
+
+    private func hasMenu(_ workout: Workout, _ session: StrengthSession?) -> Bool { model.rights(for: workout) != .none || (!isAfterTraining && session?.blocks.isEmpty == false) }
+
+    private func menu(_ workout: Workout, _ session: StrengthSession?) -> some View {
+        let rights = model.rights(for: workout), copy = session.flatMap { Routine(from: $0) }
+        return Menu {
+            if rights != .none { Button("Bearbeiten", systemImage: "pencil") { Haptic.tap.play(); sheet = .edit } }
+            if !isAfterTraining, let session, let copy {
+                Button("Nochmal trainieren", systemImage: "play.fill") { Haptic.tap.play(); repeatTraining(session, copy) }
+                Button("Als Routine sichern", systemImage: "square.on.square") { Haptic.tap.play(); sheet = .routine(copy) }
+            }
+            // Den Eintrag der Uhr oder einer anderen App kann Lichtstand in Apple Health nicht löschen, die eigenen Sätze dazu schon.
+            if let kind = rights.removal(of: workout, session: session) {
+                Section { Button(kind == .sets ? "Sätze löschen" : "Training löschen", systemImage: "trash", role: .destructive) { Haptic.tap.play(); removal = kind; asksDelete = true } }
+            }
+        } label: { Image(systemName: "ellipsis") }
+            .accessibilityLabel("Optionen für das Training")
+    }
+
+    /// Mit der Routine von damals, falls es sie noch gibt, sonst mit denselben Übungen. Läuft schon ein Training, geht das auf.
+    private func repeatTraining(_ session: StrengthSession, _ copy: Routine) {
+        let routine = model.data.routines.first { $0.id == session.routineID }
+        TrainingAblauf.shared.start(TrainingStart(title: routine?.name ?? session.title, routineID: routine?.id, blocks: copy.blocks), model: model)
+    }
+
+    /// Die Kennung kommt vom Krafttraining: Am Eintrag einer anderen App steht keine.
+    private func delete(_ workout: Workout, _ session: StrengthSession?) {
+        if workout.isManual { model.deleteManualWorkout(workout.id) } else if let session { model.deleteSession(session.id, removal) }
+        // Ohne seine Sätze ist das Training noch da, und die Seite auch.
+        if removal == .training { Task { await Rueckfragen.closed(); dismiss() } }
+    }
+
+    @ViewBuilder private func content(_ sheet: Blatt, _ workout: Workout, _ session: StrengthSession?) -> some View {
+        switch sheet {
+        case .edit: TrainingBearbeiten(workout: workout, session: session)
+        case .effort: AnstrengungBlatt(value: effort(workout, session), isStrength: workout.kind.isStrength) { model.setTrainingEffort($0, for: workout) }
+        case .routine(let routine):
+            RoutineEditor(routine: routine).onDisappear {
+                // Gehört das Training schon zu einer, bleibt es dabei.
+                if let session, !model.data.routines.contains(where: { $0.id == session.routineID }) { _ = model.link(session.id, to: routine.id) }
+            }
+        }
     }
 }
 
@@ -99,181 +178,87 @@ extension Workout {
     var trainingKilometers: Double? { distanceMeters.flatMap { $0 > 0 ? $0 / 1000 : nil } }
 }
 
-/// Kopf in der Mitte: Zeichen im gestrichelten Ring, Sportart, Titel, Dauer und Strecke, Zeitpunkt.
-private struct TrainingKopf: View {
-    let workout: Workout, minutes: Double
+// MARK: Karten
 
-    private var facts: String {
-        var parts = [Format.duration(minutes)]
-        if let km = workout.trainingKilometers { parts.append("\(Format.number(km, digits: 1)) km") }
-        return TrainingText.joined(parts)
-    }
-
+/// Zeichen links, daneben Name und Wert.
+private struct TrainingKurzkarte<Sign: View>: View {
+    let name: String, value: String, size: CGFloat
+    @ViewBuilder let sign: () -> Sign
     var body: some View {
-        let color = workout.kind.trainingColor, hasTitle = workout.title != nil
-        return VStack(spacing: Theme.Space.m) {
-            ActivityDot(.planned(symbol: workout.kind.trainingSymbol, color: color), size: 72).background(color.opacity(0.14), in: .circle)
-            VStack(spacing: 4) {
-                Text.ganz(hasTitle ? workout.kind.name : workout.isManual ? "Von dir eingetragen" : "Aufgezeichnet").font(.subheadline.weight(.semibold)).foregroundStyle(color)
-                PageTitle(workout.title ?? workout.kind.name, alignment: .center)
-                Text.ganz(facts).font(.subheadline.weight(.medium).monospacedDigit()).foregroundStyle(Theme.textSoft)
+        HStack(spacing: 11) {
+            sign().frame(width: 40, height: 40).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 0) {
+                Text.ganz(name, isNarrow: true).massSchrift(13).foregroundStyle(Theme.Fitness.soft)
+                Text.ganz(value, isNarrow: true).massSchrift(size, .semibold).foregroundStyle(Theme.text)
             }
-            Label(ganz: "\(TrainingText.longDate(workout.start)), \(Format.time(workout.start)) bis \(Format.time(workout.end))", systemImage: "calendar").labelStyle(ZeichenUeberText())
-                .font(.footnote.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.text).multilineTextAlignment(.center)
-                .padding(.horizontal, 14).padding(.vertical, Theme.Space.s).background(Theme.card, in: .capsule)
-            if hasTitle, workout.isManual { Text.ganz("Von dir eingetragen").font(.footnote).foregroundStyle(Theme.textFaint) }
+            .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxHeight: .infinity).fitnessKarte(horizontal: 14, vertical: 12)
     }
 }
 
-private struct TrainingKennzahlen: View {
-    let workout: Workout, volume: Double?
-
-    private struct Tile: Identifiable {
-        let symbol: String, label: String, value: String, unit: String?
-        var id: String { label }
-    }
-
-    /// Dauer und Strecke stehen schon im Kopf.
-    private var tiles: [Tile] {
-        var list: [Tile] = []
-        if let pace { list.append(Tile(symbol: "speedometer", label: "Tempo", value: pace.value, unit: pace.unit)) }
-        if let volume, volume > 0 { list.append(Tile(symbol: "scalemass.fill", label: "Volumen", value: Format.number(volume), unit: "kg")) }
-        if let kcal = workout.energyKcal { list.append(Tile(symbol: "flame.fill", label: "Aktive Energie", value: Format.number(kcal), unit: "kcal")) }
-        if let average = workout.averageHeartRate { list.append(Tile(symbol: "heart.fill", label: "Puls im Mittel", value: Format.number(average), unit: "S/min")) }
-        if let highest = workout.maxHeartRate { list.append(Tile(symbol: "arrow.up.heart.fill", label: "Höchster Puls", value: Format.number(highest), unit: "S/min")) }
-        if let drop = workout.heartRateRecovery { list.append(Tile(symbol: "arrow.down.heart.fill", label: "Pulserholung", value: "−\(Format.number(drop))", unit: "in 1 Min.")) }
-        return list
-    }
-
+/// Belastung nur dieses Trainings auf der Skala des Tages.
+private struct TrainingLast: View {
+    let load: Double?
     var body: some View {
-        if !tiles.isEmpty {
-            TrainingKacheln { ForEach(tiles) { tile in ValueTile(symbol: tile.symbol, title: tile.label, value: tile.value, unit: tile.unit) } }
+        TrainingKurzkarte(name: "Belastung", value: load.map { Format.number($0) } ?? "–", size: 19) {
+            ZStack {
+                Circle().stroke(Theme.Fitness.chip, lineWidth: 5)
+                Circle().trim(from: 0, to: CGFloat(min(max((load ?? 0) / 100, 0), 1))).stroke(Theme.Fitness.load, style: StrokeStyle(lineWidth: 5, lineCap: .round)).rotationEffect(.degrees(-90))
+                    .opacity(load == nil ? 0 : 1)
+            }
+            .padding(2.5)
         }
-    }
-
-    /// Tempo in der Einheit, die für die Sportart üblich ist.
-    private var pace: (value: String, unit: String)? {
-        guard let km = workout.trainingKilometers, workout.minutes > 0 else { return nil }
-        func clock(_ minutes: Double) -> String { TrainingText.clock(Int((minutes * 60).rounded())) }
-        switch workout.kind {
-        case .running, .walking, .hiking: return (clock(workout.minutes / km), "/km")
-        case .swimming: return (clock(workout.minutes / (km * 10)), "/100 m")
-        case .rowing: return (clock(workout.minutes / (km * 2)), "/500 m")
-        case .cycling: return (Format.number(km / (workout.minutes / 60), digits: 1), "km/h")
-        default: return nil
-        }
+        .accessibilityElement(children: .ignore).accessibilityLabel("Belastung").accessibilityValue(load.map { "\(Format.number($0)) von 100" } ?? "Keine Angabe")
     }
 }
 
-/// Pulsverlauf in den Farben der Zonen und Minuten je Zone.
-private struct TrainingPuls: View {
-    let workout: Workout, maximum: Double
+/// Wie anstrengend es war, zum Ändern antippen.
+private struct TrainingEmpfinden: View {
+    let effort: Double?
+    var body: some View {
+        TrainingKurzkarte(name: "Anstrengung", value: effort.map { TrainingEffort.word($0) } ?? "Angeben", size: 16) {
+            Text(effort.map { "\(TrainingEffort.index($0) + 1)" } ?? "–").lineLimit(1).fixedSize().font(.system(size: 19, weight: .semibold)).foregroundStyle(Theme.Fitness.loadText)
+                .frame(width: 40, height: 40).background(Theme.Fitness.tint.opacity(0.15), in: .circle)
+        }
+        .accessibilityElement(children: .ignore).accessibilityLabel("Anstrengung").accessibilityHint("Zum Ändern tippen")
+        .accessibilityValue(effort.map { "\(TrainingEffort.index($0) + 1) von 10, \(TrainingEffort.word($0))" } ?? "Keine Angabe")
+    }
+}
+
+/// Welche Muskeln dieses Training traf, mit den Sätzen je Gruppe.
+private struct TrainingMuskelkarte: View {
+    let sets: [MuscleStatus.Sets]
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        TrainingAbschnitt("Puls") {
-            if workout.heartRate.count > 1 { TrainingPulsDiagramm(workout: workout, samples: samples, maximum: maximum).padding(.top, ScrubPoint.labelRoom - Theme.Space.l).glassCard(); zones.glassCard() } else {
-                EmptyNote(symbol: "heart.slash", title: "Kein Pulsverlauf", text: workout.recordedAverageHeartRate == nil
-                    ? "Für dieses Training gibt es keine Pulsmessung. Deine Anstrengung unten ersetzt sie in der Belastung."
-                    : "Der genaue Verlauf wird nur für die letzten 60 Tage geladen. Bei älteren Trainings rechnet Lichtstand mit dem Durchschnittspuls.")
-            }
-        }
-    }
-
-    /// Höchstens rund 360 Punkte, bei mehr Messungen jeweils gemittelt.
-    private var samples: [Sample] {
-        let all = workout.heartRate, size = max(1, all.count / 180)
-        return stride(from: 0, to: all.count, by: size).map { i in
-            let part = all[i..<min(i + size, all.count)]
-            return Sample(part[part.startIndex].date, part.map(\.value).reduce(0, +) / Double(part.count))
-        }
-    }
-
-    /// Pulsbereich einer Zone in ganzen Schlägen, z. B. „114 bis 132“.
-    private func range(_ zone: Int) -> String {
-        func start(_ zone: Int) -> Int { Int(HeartZones.lowerBound(zone: zone, maximum: maximum).rounded(.up)) }
-        return zone == 5 ? "ab \(start(5))" : "\(start(zone)) bis \(start(zone + 1) - 1)"
-    }
-
-    private var zones: some View {
-        let minutes = HeartZones.minutes(in: workout, maximum: maximum), longest = max(minutes.max() ?? 0, 1)
-        return VStack(alignment: .leading, spacing: 14) {
-            Text.ganz("Zeit in den Zonen").font(.headline).foregroundStyle(Theme.text)
-            ForEach((0..<5).reversed(), id: \.self) { zone in
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(alignment: .firstTextBaseline) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text.ganz(TrainingText.zone(zone + 1)).foregroundStyle(Theme.text)
-                            Text.ganz("\(range(zone + 1)) S/min").font(.footnote).foregroundStyle(Theme.textFaint)
-                        }
-                        Spacer()
-                        Text.ganz(Format.duration(minutes[zone])).fontWeight(.semibold).monospacedDigit().foregroundStyle(Theme.text)
-                    }
-                    .font(.subheadline)
-                    LevelBar(value: minutes[zone] / longest, color: Theme.zone(zone), height: 8)
+        if !sets.isEmpty {
+            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: Theme.Space.m)) : AnyLayout(HStackLayout(spacing: 12))
+            VStack(alignment: .leading, spacing: 6) {
+                Text.ganz("Muskeln").massSchrift(15, .semibold).foregroundStyle(Theme.text).padding(.horizontal, 4).accessibilityAddTraits(.isHeader)
+                layout {
+                    AuswertungKoerper(name: "Trainierte Muskeln", size: CGSize(width: 79, height: 172), spacing: 8, color: { color($0) }, spoken: { group in entry(group).map { count($0) } }).frame(width: 166)
+                    VStack(spacing: 10) { ForEach(sets) { entry in row(entry) } }.frame(maxWidth: .infinity)
                 }
-                .accessibilityElement(children: .combine)
             }
-        }
-    }
-}
-
-/// Eigene Ansicht, damit beim Streichen nur das Diagramm neu gezeichnet wird und nicht die Zonen darunter.
-private struct TrainingPulsDiagramm: View {
-    let workout: Workout, samples: [Sample], maximum: Double
-    @State private var selection: Date?
-    private struct Band: Identifiable { let id: Int, low: Double, high: Double }
-
-    private func bands(_ low: Double, _ high: Double) -> [Band] {
-        (0..<5).compactMap { zone -> Band? in
-            let from = max(low, HeartZones.lowerBound(zone: zone + 1, maximum: maximum)), to = min(high, zone == 4 ? .infinity : HeartZones.lowerBound(zone: zone + 2, maximum: maximum))
-            return to > from ? Band(id: zone, low: from, high: to) : nil
+            .fitnessKarte(horizontal: 12, vertical: 14)
         }
     }
 
-    /// Senkrechter Verlauf über die Werteachse: Jede Höhe der Linie trägt die Farbe ihrer Zone.
-    private func zoneGradient(_ bands: [Band], _ low: Double, _ high: Double) -> LinearGradient {
-        var stops: [Gradient.Stop] = []
-        if let first = bands.first, first.low > low {
-            stops = [.init(color: Theme.textSoft, location: 0), .init(color: Theme.textSoft, location: (first.low - low) / (high - low))]
-        }
-        for band in bands {
-            let color = Theme.zone(band.id)
-            stops.append(.init(color: color, location: (band.low - low) / (high - low)))
-            stops.append(.init(color: color, location: (band.high - low) / (high - low)))
-        }
-        if stops.isEmpty { stops = [.init(color: Theme.textSoft, location: 0), .init(color: Theme.textSoft, location: 1)] }
-        return LinearGradient(stops: stops, startPoint: .bottom, endPoint: .top)
-    }
+    private func entry(_ group: MuscleGroup) -> MuscleStatus.Sets? { sets.first { $0.group == group } }
+    private func color(_ group: MuscleGroup) -> Color? { entry(group).map { color($0) } }
+    private func color(_ entry: MuscleStatus.Sets) -> Color { entry.share >= 1 ? Theme.Fitness.load : Theme.Fitness.lessSets }
+    private func count(_ entry: MuscleStatus.Sets) -> String { TrainingText.count(entry.count, "Satz", "Sätze") }
 
-    private var point: ScrubPoint? {
-        guard let near = samples.nearest(to: selection) else { return nil }
-        let zone = (0..<5).last { near.value >= HeartZones.lowerBound(zone: $0 + 1, maximum: maximum) }
-        return ScrubPoint(x: near.date, y: near.value, value: "\(Format.number(near.value)) S/min", caption: Format.clock(near.date), color: zone.map { Theme.zone($0) } ?? Theme.textSoft)
-    }
-
-    var body: some View {
-        let low = max(30, (samples.map(\.value).min() ?? 60) - 8), high = (samples.map(\.value).max() ?? 180) + 8
-        let bands = self.bands(low, high), gradient = zoneGradient(bands, low, high)
-        return Chart {
-            ForEach(bands) { band in
-                RectangleMark(xStart: .value("Beginn", workout.start), xEnd: .value("Ende", workout.end), yStart: .value("Von", band.low), yEnd: .value("Bis", band.high))
-                    .foregroundStyle(Theme.zone(band.id).opacity(0.07))
+    private func row(_ entry: MuscleStatus.Sets) -> some View {
+        VStack(spacing: 5) {
+            HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
+                Text.ganz(entry.group.name, isNarrow: true).massSchrift(15, .semibold).foregroundStyle(Theme.text).frame(maxWidth: .infinity, alignment: .leading)
+                Text.ganz(count(entry)).massSchrift(15).foregroundStyle(Theme.Fitness.mid)
             }
-            ForEach(samples, id: \.date) { sample in
-                LineMark(x: .value("Zeit", sample.date), y: .value("Puls", sample.value))
-                    .foregroundStyle(gradient).lineStyle(StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
-            }
-            .alignsMarkStylesWithPlotArea()
+            .fixedSize(horizontal: false, vertical: true)
+            LevelBar(value: entry.share, color: color(entry), height: 6)
         }
-        .chartYScale(domain: low...high)
-        .clockAxis(workout.start...max(workout.end, workout.start.addingTimeInterval(60)))
-        .trainingValueAxis()
-        .frame(height: 200)
-        .scrub($selection, at: point, asPicture: true)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Pulsverlauf")
-        .accessibilityValue("Im Mittel \(Int(workout.averageHeartRate ?? 0)), höchstens \(Int(workout.maxHeartRate ?? 0)) Schläge pro Minute")
+        .accessibilityElement(children: .combine)
     }
 }
