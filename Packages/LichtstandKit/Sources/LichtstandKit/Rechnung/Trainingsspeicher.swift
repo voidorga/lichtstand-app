@@ -25,6 +25,18 @@ public protocol StrengthStore: Sendable {
         return task
     }
 
+    /// Ein beendetes Training wurde geändert. Apple Health kennt kein Ändern, deshalb weicht der alte Eintrag dem neuen.
+    public func replace(_ session: StrengthSession, bodyWeightKg: Double?) -> Task<Void, any Error> {
+        let store = self.store, before = saving[session.id]
+        let task = Task<Void, any Error> {
+            _ = await before?.result
+            if try await store.hasStrengthSession(session.id) { try await store.deleteStrengthSession(session.id) }
+            try await store.saveStrengthSession(session, bodyWeightKg: bodyWeightKg)
+        }
+        saving[session.id] = task
+        return task
+    }
+
     /// Liefert, ob dort etwas stand. Ohne Eintrag gibt es auch keinen Fehler, etwa wenn das Schreiben nie erlaubt war.
     public func delete(_ id: UUID) async throws -> Bool {
         if let task = saving.removeValue(forKey: id) { _ = await task.result }

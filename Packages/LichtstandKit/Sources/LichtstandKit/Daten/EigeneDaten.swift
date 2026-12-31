@@ -259,6 +259,8 @@ public struct AppSettings: Codable, Sendable, Equatable {
     /// „Nicht jetzt“ auf die Frage nach dem Namen. Die Übersicht fragt dann nicht mehr.
     public var skipsNameQuestion = false
     public var strength = StrengthSettings()
+    /// „Fitness bearbeiten“: Reihenfolge und Auswahl der Bereiche.
+    public var fitness = FitnessHome()
 
     public enum CoachProvider: String, Codable, Sendable, CaseIterable { case rules, onDevice, claude }
 
@@ -284,6 +286,7 @@ public struct AppSettings: Codable, Sendable, Equatable {
         hasNewJournal = try c.decodeIfPresent(Bool.self, forKey: .hasNewJournal) ?? false
         skipsNameQuestion = try c.decodeIfPresent(Bool.self, forKey: .skipsNameQuestion) ?? d.skipsNameQuestion
         strength = try c.decodeIfPresent(StrengthSettings.self, forKey: .strength) ?? d.strength
+        fitness = (try? c.decodeIfPresent(FitnessHome.self, forKey: .fitness)) ?? d.fitness
     }
 
     /// Ob die Übersicht nach dem Namen fragt.

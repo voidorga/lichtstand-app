@@ -171,6 +171,21 @@ public extension [TrainingPlan] {
     }
 }
 
+public extension [TrainingPlan] {
+    /// Ein Training steht jetzt an einem anderen Tag: Sein Haken zieht mit.
+    mutating func follow(_ session: StrengthSession, calendar: Calendar = .current) {
+        guard let tick = session.planTick, let p = firstIndex(where: { $0.id == tick.planID }), self[p].weeks.joined().contains(where: { $0.id == tick.unitID && $0.isDone }) else { return }
+        self[p].complete(tick.unitID, on: DayKey(session.start, calendar: calendar))
+    }
+}
+
+public extension [StrengthSession] {
+    /// Den Haken hat jemand von Hand entfernt. Kein Training trägt ihn danach noch, sonst nähme dessen Löschen später einen neuen, fremden Haken mit.
+    mutating func forget(_ tick: PlanTick) {
+        for i in indices where self[i].planTick == tick { self[i].planTick = nil }
+    }
+}
+
 public struct TrainingPlan: Codable, Sendable, Identifiable, Hashable {
     public enum Status: String, Codable, Sendable, CaseIterable { case draft, active, paused, finished }
     public var id: UUID, name: String, goal: String, start: DayKey /* Montag */, weeks: [[PlannedWorkout]], status: Status

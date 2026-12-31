@@ -130,6 +130,18 @@ public struct MuscleStatus: Sendable {
         .sorted { ($0.value.freshness, $0.place) < ($1.value.freshness, $1.place) }.map { $0.value }
     }
 
+    /// Sätze je Muskelgruppe in einem einzelnen Training, gezählt wie oben.
+    public static func sets(of session: StrengthSession, library: (String) -> Exercise?) -> [Sets] {
+        var counts: [MuscleGroup: Int] = [:]
+        for block in session.blocks {
+            guard let muscle = library(block.exerciseID)?.primary.first else { continue }
+            counts[MuscleGroup(muscle), default: 0] += block.sets.filter { $0.done && $0.kind.countsAsWork }.count
+        }
+        let most = max(counts.values.max() ?? 0, 1), trained = MuscleGroup.allCases.enumerated().filter { (counts[$0.element] ?? 0) > 0 }
+        return trained.sorted { (counts[$0.element] ?? 0, $1.offset) > (counts[$1.element] ?? 0, $0.offset) }
+            .map { Sets(group: $0.element, count: counts[$0.element] ?? 0, share: Double(counts[$0.element] ?? 0) / Double(most)) }
+    }
+
     /// Satz unter dem Körperbild. `planned`: Name und Übungen des Krafttrainings, das heute noch ansteht.
     public func recoveryText(planned: (name: String, exercises: [Exercise])? = nil, now: Date, calendar: Calendar = .current) -> String {
         let waiting = recovery.filter { !$0.isReady }

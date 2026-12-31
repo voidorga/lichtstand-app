@@ -397,6 +397,49 @@ public extension StrengthSession {
         }
     }
 
+    // MARK: Nachtragen und bearbeiten
+
+    /// Ein früheres Training mit den Sätzen einer Routine. Sie gelten als erledigt, Zeiten je Satz gibt es keine. Sätze ohne Angabe fallen weg.
+    init(backfilling blocks: [ExerciseBlock], routineID: UUID?, title: String, start: Date, minutes: Int, effort: Double?) {
+        self.init(routineID: routineID, title: title, start: start, blocks: blocks, effort: effort)
+        end = start.addingTimeInterval(Double(max(1, minutes)) * 60)
+        finishEditing()
+    }
+
+    /// So steht ein beendetes Training zum Bearbeiten da: nur mit dem, was erledigt ist.
+    var editable: StrengthSession {
+        var copy = self
+        var kept: [ExerciseBlock] = []
+        for var block in blocks { block.sets.removeAll { !$0.done }; if !block.sets.isEmpty { kept.append(block) } }
+        copy.blocks = kept
+        return copy
+    }
+
+    /// Nach dem Bearbeiten ist alles erledigt, was eine Angabe hat. Was keine hat, fällt weg, samt leeren Übungen.
+    mutating func finishEditing() {
+        var kept: [ExerciseBlock] = []
+        for var block in blocks {
+            block.sets.removeAll { $0.reps <= 0 && ($0.seconds ?? 0) <= 0 }
+            for s in block.sets.indices { block.sets[s].done = true }
+            if !block.sets.isEmpty { kept.append(block) }
+        }
+        blocks = kept
+    }
+
+    /// Verschiebt ein beendetes Training. Satzzeiten und Unterbrechungen wandern mit dem Beginn, danach gilt das neue Ende.
+    mutating func retime(start new: Date, end last: Date) {
+        let shift = new.timeIntervalSince(start)
+        start = new
+        interruptions = interruptions?.map { TrainingInterruption(start: $0.start.addingTimeInterval(shift), end: $0.end?.addingTimeInterval(shift)) }
+        for b in blocks.indices {
+            for s in blocks[b].sets.indices {
+                blocks[b].sets[s].startedAt = blocks[b].sets[s].startedAt?.addingTimeInterval(shift)
+                blocks[b].sets[s].finishedAt = blocks[b].sets[s].finishedAt?.addingTimeInterval(shift)
+            }
+        }
+        close(at: last)
+    }
+
     // MARK: Hilfen
 
     /// Ein begonnener Satz endet mit seinem Satz, eine Pause mit dem Satz davor oder sobald danach nichts mehr offen ist.
