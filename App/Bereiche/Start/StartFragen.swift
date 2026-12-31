@@ -96,26 +96,50 @@ struct StartErinnerungen: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
     @State private var isDenied = false
+    /// Zählt jede Absage, damit der Hinweis auch beim zweiten Schalter zu sehen ist.
+    @State private var denials = 0
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Je Schalter zählt der letzte Tipp, auch während die Erlaubnis noch aussteht.
     @State private var taps = Turns<WritableKeyPath<StartAnswers, Bool>>()
 
+    private static let hintID = "hinweis"
+
     var body: some View {
-        StartSeite(title: "Willst du erinnert werden?") {
-            VStack(spacing: 10) {
-                StartSchalter(symbol: "sunrise.fill", color: Theme.load, title: "Morgenbericht", text: "Morgens, sobald deine Nacht ausgewertet ist.", isOn: binding(\.remindsMorning))
-                StartSchalter(symbol: "bed.double.fill", color: Theme.sleep, title: "Zeit fürs Bett", text: "Eine halbe Stunde vor deiner Schlafenszeit.", isOn: binding(\.remindsBedtime))
-                if isDenied {
-                    Text.ganz("iOS zeigt keine Mitteilungen von Lichtstand. Schalte sie in den iPhone-Einstellungen ein.").font(.footnote).foregroundStyle(Theme.attention)
-                        .multilineTextAlignment(.center)
-                    Button { if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) } } label: {
-                        Text.ganz("iPhone-Einstellungen öffnen").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
-                    }
-                    .buttonStyle(TextButtonStyle())
+        ScrollViewReader { reader in
+            page.onChange(of: denials) {
+                Task {
+                    try? await Task.sleep(for: .milliseconds(50))       // bis der Hinweis Platz hat
+                    // In größter Schrift passt er nicht ganz, dann steht sein Anfang oben.
+                    withAnimation(reduceMotion ? nil : .default) { reader.scrollTo(Self.hintID, anchor: typeSize.isAccessibilitySize ? .top : .bottom) }
                 }
             }
         }
         // Wer die Mitteilungen gerade in den iPhone-Einstellungen erlaubt hat, soll den alten Hinweis nicht mehr sehen.
         .onChange(of: scenePhase) { _, phase in if phase == .active, isDenied { Task { isDenied = await Reminders.isDenied() } } }
+    }
+
+    private var page: some View {
+        StartSeite(title: "Willst du erinnert werden?") {
+            VStack(spacing: 10) {
+                StartSchalter(symbol: "sunrise.fill", color: Theme.load, title: "Morgenbericht", text: "Morgens, sobald deine Nacht ausgewertet ist.", isOn: binding(\.remindsMorning))
+                StartSchalter(symbol: "bed.double.fill", color: Theme.sleep, title: "Zeit fürs Bett", text: "Eine halbe Stunde vor deiner Schlafenszeit.", isOn: binding(\.remindsBedtime))
+                if isDenied { hint }
+            }
+        }
+    }
+
+    /// Der Platz darum hält ihn beim Rollen aus dem weichen Rand der Seite heraus.
+    private var hint: some View {
+        VStack(spacing: 10) {
+            Text.ganz("iOS zeigt keine Mitteilungen von Lichtstand. Schalte sie in den iPhone-Einstellungen ein.").font(.footnote).foregroundStyle(Theme.attention)
+                .multilineTextAlignment(.center)
+            Button { if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) } } label: {
+                Text.ganz("iPhone-Einstellungen öffnen").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+            }
+            .buttonStyle(TextButtonStyle())
+        }
+        .padding(.vertical, Theme.Space.l).id(Self.hintID).padding(.vertical, -Theme.Space.l)
     }
 
     private func binding(_ path: WritableKeyPath<StartAnswers, Bool>) -> Binding<Bool> {
@@ -126,7 +150,7 @@ struct StartErinnerungen: View {
         if isOn {
             let isAllowed = await Reminders.requestPermission()
             guard tap.isCurrent else { return }
-            guard isAllowed else { isDenied = true; return }
+            guard isAllowed else { isDenied = true; denials += 1; return }
         }
         isDenied = false
         answers[keyPath: path] = isOn

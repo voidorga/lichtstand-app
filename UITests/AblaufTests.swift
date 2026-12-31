@@ -166,6 +166,9 @@ final class AblaufTests: XCTestCase {
         answerBody(user) {
             user.toggle("Morgenbericht"); user.expect("iOS zeigt keine Mitteilungen von Lichtstand"); user.settle(); user.photograph("hindernisse-mitteilungen", in: self)
             XCTAssertEqual(user.element("Morgenbericht", in: .switch).value as? String, "0", "Der Schalter ist an, obwohl iOS nichts zeigt")
+            let settings = user.app.buttons["iPhone-Einstellungen öffnen"].firstMatch
+            XCTAssertTrue(user.isReachable(settings), "„iPhone-Einstellungen öffnen“ ist nicht zu sehen")
+            XCTAssertLessThanOrEqual(settings.frame.maxY, user.app.buttons["Weiter"].firstMatch.frame.minY, "„iPhone-Einstellungen öffnen“ liegt unter „Weiter“")
         }
         // Auf dem kleinen iPhone stehen die Angaben in dieser Schrift untereinander.
         let start = user.app.frame.height < 740 ? "Ziele berechnen" : "Ohne Halten berechnen"
@@ -183,9 +186,9 @@ final class AblaufTests: XCTestCase {
         Bediener.release(.rechenweg); user.expect("Schritt 11 von 12", timeout: 20)
         // Auf der Karte „Ziele“ zählt dann der gemessene Verbrauch, sichtbar und mit seiner Herkunft.
         user.expect("Berechnet aus deinen Angaben und Apple Health.", timeout: 20); user.expect("2.400"); user.settle(); user.photograph("hindernisse-ziele", in: self)
-        // Verkleinert wird ein Name höchstens auf 0,6. Ist die Karte dafür zu schmal, endet er mit „…“.
+        // Ist die Karte schmaler, steht der Name viel kleiner da als „Protein“ und „Fett“ oder endet mit „…“.
         let size = UIFont.preferredFont(forTextStyle: .footnote, compatibleWith: UITraitCollection(preferredContentSizeCategory: .extraExtraExtraLarge)).pointSize
-        let needed = ("Kohlenhydrate" as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: size, weight: .semibold)]).width * 0.62 + 28
+        let needed = ("Kohlenhydrate" as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: size, weight: .semibold)]).width * 0.8 + 28
         let carbs = user.app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Kohlenhydrate' AND label CONTAINS '292'")).firstMatch
         XCTAssertTrue(carbs.exists, "Die Karte „Kohlenhydrate“ fehlt"); XCTAssertGreaterThanOrEqual(carbs.frame.width, needed, "„Kohlenhydrate“ ist abgeschnitten")
         user.tap("Zurück"); user.expect("Deine Daten sind da")

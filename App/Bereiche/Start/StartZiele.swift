@@ -14,8 +14,8 @@ struct StartZiele: View {
     /// Kommt die Seite aus dem Berechnen, wandert die große Zahl von dort in die Karte und der Rest steigt nacheinander auf.
     let run: Berechnung?
     @Environment(\.dynamicTypeSize) private var typeSize
-    /// So schmal darf „Kohlenhydrate“ werden, knapp zwei Drittel der vollen Breite. Darunter endete es mit „…“.
-    @ScaledMetric(relativeTo: .footnote) private var leastName: CGFloat = 56
+    /// So schmal darf „Kohlenhydrate“ werden, gut vier Fünftel der vollen Breite. Darunter stünde es viel kleiner da als „Protein“ und „Fett“.
+    @ScaledMetric(relativeTo: .footnote) private var leastName: CGFloat = 72
     /// Weg der Zahl vom goldenen Bild bis hierher. `nil`: Er ist noch nicht bekannt.
     @State private var way: CGSize?
     @State private var isSettled = false
