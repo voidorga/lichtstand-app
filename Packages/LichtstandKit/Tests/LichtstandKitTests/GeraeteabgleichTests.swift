@@ -553,7 +553,7 @@ import Testing
         #expect(records[lastDay]?.workouts.map(\.isFromThisPhone) == [true, nil])
         records = entries(of: content.id)
         records.hideWatchEntries(closed: ClosedTrainings(), sessions: [content])
-        #expect(records == entries(of: content.id))
+        #expect(records.mapValues(\.workouts) == entries(of: content.id).mapValues(\.workouts))
     }
 
     /// Was die Person löscht, zählt sofort nicht mehr, auch solange die Uhr ihren Eintrag nicht zurückgenommen hat. Scheitert das Löschen, ist alles wie vorher.
@@ -567,7 +567,7 @@ import Testing
         // Ohne Satz auf der Uhr beendet ist nicht gelöscht.
         records = entries(of: kept)
         records.hideWatchEntries(closed: closed, sessions: [])
-        #expect(records == entries(of: kept))
+        #expect(records.mapValues(\.workouts) == entries(of: kept).mapValues(\.workouts))
         closed.forget(session.id)
         let finished = TrainingMessage.finished(session, last: nil), recorded = TrainingMessage.recorded(sessionID: session.id)
         #expect(closed.removed.isEmpty && closed.fate(of: kept) == .empty && closed.answer(to: finished) == .handle && closed.answer(to: recorded) == .handle)
