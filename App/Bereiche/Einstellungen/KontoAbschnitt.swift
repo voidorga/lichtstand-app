@@ -80,7 +80,7 @@ struct KontoAbschnitt: View {
             }
             .accessibilityElement(children: .combine)
             access
-            Button(action: askToLeave) { KontoWartezeile(title: flow.step == .checking ? "Wird geprüft" : flow.step == .signingOut ? "Wird abgemeldet" : "Abmelden", isWaiting: [.checking, .signingOut].contains(flow.step)) }
+            Button(action: askToLeave) { KontoWartezeile(title: leaveTitle, isWaiting: leaveTitle != "Abmelden") }
                 .formularZeile(isLocked: flow.isBusy)
                 .rueckfrage("Abmelden?", isPresented: $asksToLeave) {
                     Button("Abmelden", role: .destructive) { signOut(separates: false) }
@@ -133,10 +133,21 @@ struct KontoAbschnitt: View {
         .sheet(isPresented: $showsCode) { KontoCode() }
     }
 
+    private var leaveTitle: String {
+        switch flow.step {
+        case .checking: "Wird geprüft"
+        case .signingOut: "Wird abgemeldet"
+        default: "Abmelden"
+        }
+    }
+
     /// Fragt zuerst den Server nach der eigenen KI, wenn dieses iPhone es noch nicht weiß. Ungeprüft heißt nie „keine“.
     private func askToLeave() {
         Task {
             guard let found = await flow.checkOwnAI() else { return }
+            // Zeigt sich dabei, dass die Anmeldung weg ist, gibt es nichts mehr zu fragen.
+            await server.refreshAccess()
+            guard server.access == .ready else { return }
             switch found {
             case .absent: asksToLeave = true
             case .connected: asksToLeaveOwnAI = true

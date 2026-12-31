@@ -256,7 +256,8 @@ final class AppModel {
         // Klappt es nicht, versucht es das nächste Öffnen wieder.
         guard (try? await ServerZugang.shared.signOut(only: user)) == true else { return }
         answerWithoutClaude()
-        tell("Du hast Lichtstand in den iPhone-Einstellungen von deinem Apple-Konto getrennt. Deine Werte und Einträge sind noch da. Im Profil kannst du dich wieder anmelden.", title: "Abgemeldet")
+        // Wer getrennt hat, weiß die App nicht sicher. Deshalb steht hier nur, was gilt.
+        tell("Lichtstand ist nicht mehr mit deinem Apple-Konto verbunden. Deine Werte und Einträge sind noch da. Im Profil kannst du dich wieder anmelden.", title: "Abgemeldet")
     }
 
     /// Fehlt der Zugang zu Claude, antwortet Lichtstand selbst und sagt warum. Im Hintergrund wartet das: Dort sähe den Hinweis niemand.

@@ -32,7 +32,7 @@ enum NachgestelltesApple {
     nonisolated static var needsInvite: Bool { [.angemeldet, .bleibt, .loeschenVerloren, .entzogen].contains(fall) }
 
     /// Was der Schlüsselbund dazu weiß.
-    nonisolated static var savedFields: String { hasAppleAccount ? #","user":"konto","appleUser":"apple-test","needsInvite":\#(needsInvite)\#(fall == .geloescht ? ",\"deletingSince\":0" : "")"# : fall == nil ? "" : #","user":"konto""# }
+    nonisolated static var savedFields: String { hasAppleAccount ? #","user":"konto","appleUser":"apple-test","needsInvite":\#(needsInvite)"# + (fall == .geloescht ? #","deletingSince":0"# : "") : fall == nil ? "" : #","user":"konto""# }
 
     static let answer = AppleProof(token: "test", nonce: "test", user: "apple-test").map { AppleAntwort(proof: $0, firstName: "Kim") }
 
