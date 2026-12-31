@@ -87,6 +87,11 @@ public enum Theme {
         public static let shade = Color.black.opacity(0.28)
         /// Die laufende Pause.
         public static let restFill = Color.white
+        // Routinen und Übungen. `segment`: Grund eines Umschalters, `tile`: Kachel eines Satzes.
+        public static let segment = Theme.hex(0x17181B), tile = Theme.hex(0x43454D)
+        public static let link = Theme.hex(0x7DB1FF), curve = Theme.hex(0xEA854B)
+        /// Muskelkarte: Umriss, Muskel in Ruhe, Hauptmuskel und was mithilft.
+        public static let body = Theme.hex(0x3C3E47), muscle = Theme.hex(0x5B5E69), mainMuscle = Theme.hex(0xF1A842), helper = Theme.hex(0xA87C42)
     }
 
     /// Planseiten und die Seite vor dem Start, Werte aus dem freigegebenen Entwurf.

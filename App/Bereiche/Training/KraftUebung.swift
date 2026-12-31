@@ -112,7 +112,7 @@ struct KraftUebungKarte: View {
         let isBesideRest = showsRest && rest != .running && rest != .planned
         return VStack(spacing: 0) {
             KraftZeile(set: binding(set), title: title, mark: set.kind.trainingMark ?? "\(block.sets.number(of: set))", isTimed: isTimed,
-                       hasNoWeight: exercise?.equipment == .bodyweight, stand: stand, focus: focus, press: { perform(.press(set)) }, choose: { perform(.choose(set)) })
+                       hasNoWeight: exercise?.equipment == .bodyweight, showsWeight: exercise?.countsRepsOnly != true, stand: stand, focus: focus, press: { perform(.press(set)) }, choose: { perform(.choose(set)) })
             if stand == .running, isTimed, let goal = set.seconds, goal > 0 { KraftHalten(control: control, goal: goal) }
             if isRecord, !isBesideRest { KraftRekord().padding(.vertical, Theme.Space.xs) }
             if showsRest {

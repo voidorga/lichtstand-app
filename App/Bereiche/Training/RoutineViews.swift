@@ -2,214 +2,245 @@ import LichtstandKit
 import LichtstandUI
 import SwiftUI
 
-/// Alle Routinen: starten, anlegen, bearbeiten, duplizieren, löschen.
+/// Alle Routinen nach Kategorie, angeheftete oben: starten, anlegen, bearbeiten, ordnen, löschen.
 struct RoutinenView: View {
     @Environment(AppModel.self) private var model
     @Environment(TrainingAblauf.self) private var flow
-    @State private var editing: Routine?
+    @State private var sheet: RoutinenBlatt?
     @State private var toDelete: Routine?
+    @State private var category: String?
+
+    private var routines: [Routine] { model.data.routines }
+    private var categories: [String] { RoutineShelf.names(in: routines) }
+    /// Mit der letzten Routine verschwindet auch die Kategorie, dann steht wieder alles da.
+    private var chosen: String? { categories.first { RoutineShelf.isSame($0, category) && category != nil } }
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 10) {
-                if model.data.routines.isEmpty {
-                    EmptyNote(symbol: "list.bullet.rectangle", title: "Noch keine Routine", text: "Leg fest, welche Übungen zusammengehören. Danach startest du mit einem Tipp.",
-                              actionTitle: "Routine anlegen") { editing = Routine(name: "") }
+            VStack(alignment: .leading, spacing: 0) {
+                if routines.isEmpty { empty } else {
+                    if !categories.isEmpty { filter }
+                    ForEach(RoutineShelf.sections(routines, only: chosen)) { section in block(section) }
                 }
-                ForEach(model.data.routines) { routine in card(routine) }
             }
-            .padding(Theme.Space.l)
+            .padding(.top, Theme.Space.s).padding(.bottom, Theme.Space.xxl)
         }
-        .unterLeisteAusblenden().trainingScreen()
+        .unterLeisteAusblenden().pageBackground()
         .navigationTitle("Routinen").navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .primaryAction) { Button { editing = Routine(name: "") } label: { Image(systemName: "plus") }.accessibilityLabel("Routine anlegen") }
+            if !routines.isEmpty {
+                ToolbarItem(placement: .primaryAction) { Button { sheet = .edit(Routine(name: "")) } label: { Image(systemName: "plus") }.accessibilityLabel("Neue Routine") }
+            }
         }
-        .sheet(item: $editing) { routine in RoutineEditor(routine: routine) }
+        .sheet(item: $sheet) { sheet in
+            switch sheet {
+            case .edit(let routine): RoutineEditor(routine: routine)
+            case .reorder(let routine): TrainingReihenfolge(blocks: routine.blocks, name: routine.name) { ids in model.change(routine) { $0.blocks = $0.blocks.ordered(by: ids) } }
+            case .category(let routine): KategorieBlatt(routine: routine) { name in model.change(routine) { $0.routineCategory = name } }
+            }
+        }
+        .rueckfrage("Routine löschen?", isPresented: Binding(get: { toDelete != nil }, set: { if !$0 { toDelete = nil } }), presenting: toDelete) { routine in
+            Button("Routine löschen", role: .destructive) { model.delete(routine) }
+            Button("Abbrechen", role: .cancel) { toDelete = nil }
+        } message: { routine in Text(model.deleteMessage(for: routine)) }
+    }
+
+    private var empty: some View {
+        FitnessLeer("Noch keine Routine", "Leg deine Übungen einmal fest und starte sie danach mit einem Tipp.", isDashed: true) {
+            GeraetZeichen(.barbell, size: 43)
+        } actions: {
+            FitnessKnopf("Routine anlegen") { sheet = .edit(Routine(name: "")) }.frame(maxWidth: 260)
+            FitnessLink("Ohne Routine starten") { flow.start(TrainingStart(title: "Freies Training"), model: model) }
+        }
+        .padding(.horizontal, Theme.Space.l)
+    }
+
+    private var filter: some View {
+        FitnessReihe {
+            FitnessWahl("Alle", isOn: chosen == nil) { category = nil }
+            ForEach(categories, id: \.self) { name in FitnessWahl(name, isOn: RoutineShelf.isSame(name, chosen)) { category = name } }
+        }
+    }
+
+    private func block(_ section: RoutineSection) -> some View {
+        VStack(alignment: .leading, spacing: Theme.Space.s) {
+            if let title = section.title {
+                Text.ganz(title).font(.footnote.weight(.semibold)).foregroundStyle(Theme.textSoft).padding(.horizontal, Theme.Space.xs).padding(.top, 18).accessibilityAddTraits(.isHeader)
+            }
+            ForEach(section.routines) { routine in card(routine) }
+        }
+        .padding(.horizontal, Theme.Space.l)
     }
 
     private func card(_ routine: Routine) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .top, spacing: 14) {
-                TrainingSymbol("figure.strengthtraining.traditional", color: Theme.strength, size: 44)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text.ganz(routine.name).font(.headline).foregroundStyle(Theme.text)
-                    Text.ganz(model.summary(of: routine)).font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
-                    if !routine.note.isEmpty { Text.ganz(routine.note).font(.footnote).foregroundStyle(Theme.textFaint) }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                Menu {
-                    Button("Bearbeiten", systemImage: "pencil") { editing = routine }
-                    Button("Duplizieren", systemImage: "plus.square.on.square") { duplicate(routine) }
-                    Button("Löschen", systemImage: "trash", role: .destructive) { toDelete = routine }
-                } label: { Image(systemName: "ellipsis").font(.body.weight(.semibold)).foregroundStyle(Theme.textSoft).tapSquare() }
-                .accessibilityLabel("Optionen für \(routine.name)")
-            }
-            Button(ganz: "Starten", systemImage: "play.fill") { flow.start(TrainingStart(title: routine.name, routineID: routine.id), model: model) }
-                .buttonStyle(.trainingNebenBreit).accessibilityLabel("\(routine.name) starten")
-        }
-        .glassCard()
-        .rueckfrage("„\(routine.name)“ löschen?", isPresented: Binding(get: { toDelete?.id == routine.id }, set: { if !$0 { toDelete = nil } })) {
-            Button("Löschen", role: .destructive) { model.update(\.routines) { $0.removeAll { $0.id == routine.id } } }
-            Button("Abbrechen", role: .cancel) { toDelete = nil }
-        } message: { Text(deleteMessage(routine)) }
+        RoutineKarte(routine: routine, detail: detail(routine), open: { sheet = .edit(routine) },
+                     start: { flow.start(TrainingStart(title: routine.name, routineID: routine.id), model: model) }, menu: menu(routine))
     }
 
-    private func deleteMessage(_ routine: Routine) -> String {
-        let isPlanned = model.data.plans.contains { plan in plan.status != .finished && plan.trainingUnits.contains { $0.routineID == routine.id } }
-        return isPlanned ? "Ein Plan benutzt sie. Diese Einheiten starten danach ohne Übungen. Deine Trainings bleiben." : "Deine Trainings bleiben."
+    private func menu(_ routine: Routine) -> some View {
+        let isPinned = routine.isPinned == true
+        return Menu {
+            Button(isPinned ? "Lösen" : "Anheften", systemImage: isPinned ? "pin.slash" : "pin") { model.change(routine) { $0.isPinned = isPinned ? nil : true } }
+            Button("Bearbeiten", systemImage: "pencil") { sheet = .edit(routine) }
+            if routine.blocks.count > 1 { Button("Reihenfolge ändern", systemImage: "arrow.up.arrow.down") { sheet = .reorder(routine) } }
+            Button("Kategorie ändern", systemImage: "square.grid.2x2") { sheet = .category(routine) }
+            Button("Duplizieren", systemImage: "plus.square.on.square") { duplicate(routine) }
+            Section { Button("Routine löschen", systemImage: "trash", role: .destructive) { toDelete = routine } }
+        } label: { FitnessKreis("ellipsis", size: 38, fill: Theme.Fitness.group, hasRim: false) }
+            .buttonStyle(.plain).accessibilityLabel("Optionen für \(routine.name)")
+    }
+
+    private func detail(_ routine: Routine) -> String {
+        let last: Date? = model.finishedSessions.filter { $0.routineID == routine.id }.map(\.start).max()
+        return TrainingText.joined([TrainingText.count(routine.blocks.count, "Übung", "Übungen"), last.map { "zuletzt \(TrainingText.shortDate($0))" }].compactMap { $0 })
     }
 
     private func duplicate(_ routine: Routine) {
-        var copy = routine
-        copy.id = UUID(); copy.rename(byApp: "\(routine.name) (Kopie)")
-        for b in copy.blocks.indices {
-            copy.blocks[b].id = UUID()
-            for s in copy.blocks[b].sets.indices { copy.blocks[b].sets[s].id = UUID() }
-        }
         model.update(\.routines) { list in
-            let i = list.firstIndex { $0.id == routine.id } ?? list.count - 1
-            list.insert(copy, at: min(i + 1, list.count))
+            guard let i = list.firstIndex(where: { $0.id == routine.id }) else { return }
+            list.insert(list[i].duplicate(named: RoutineShelf.copyName(of: list[i].name, among: list.map(\.name))), at: i + 1)
         }
+    }
+}
+
+private enum RoutinenBlatt: Identifiable {
+    case edit(Routine), reorder(Routine), category(Routine)
+    var id: String {
+        switch self {
+        case .edit(let routine): "edit-\(routine.id)"
+        case .reorder(let routine): "reorder-\(routine.id)"
+        case .category(let routine): "category-\(routine.id)"
+        }
+    }
+}
+
+/// Eine Routine in der Liste: Tipp öffnet sie, rechts starten und das Menü.
+private struct RoutineKarte<Options: View>: View {
+    let routine: Routine, detail: String, open: () -> Void, start: () -> Void
+    let menu: Options
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Space.xs)) : AnyLayout(HStackLayout(spacing: 0))
+        layout {
+            Button(action: open) {
+                HStack(spacing: 13) {
+                    if !typeSize.isAccessibilitySize { RoutineBild(routine: routine, size: 42) }
+                    VStack(alignment: .leading, spacing: 1) {
+                        // Das Zeichen hängt am Text, sonst stünde es bei zwei Zeilen neben beiden.
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            Text.ganz(routine.name).font(.callout.weight(.semibold)).foregroundStyle(Theme.text)
+                            if routine.isPinned == true { Image(systemName: "pin").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.Fitness.tint) }
+                        }
+                        Text.ganz(detail).font(.footnote).foregroundStyle(Theme.textSoft)
+                    }
+                    .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, minHeight: 58, alignment: .leading).contentShape(.rect)
+            }
+            .buttonStyle(.card)
+            .accessibilityLabel(routine.name).accessibilityValue(routine.isPinned == true ? "Angeheftet, \(detail)" : detail).accessibilityHint("Öffnet die Routine zum Bearbeiten")
+            HStack(spacing: 6) {
+                Button(action: start) { FitnessKreis("play.fill", size: 38, fill: Theme.Fitness.knob, hasRim: false) }.buttonStyle(.tap).accessibilityLabel("\(routine.name) starten")
+                menu
+            }
+        }
+        .padding(.vertical, Theme.Space.xs).padding(.leading, 14).padding(.trailing, 5)
+        .background(Theme.card, in: .rect(cornerRadius: 25, style: .continuous))
+        .overlay { RoundedRectangle(cornerRadius: 25, style: .continuous).strokeBorder(Theme.Fitness.rimSoft, lineWidth: 1) }
     }
 }
 
 extension AppModel {
-    func summary(of routine: Routine) -> String {
-        routine.blocks.isEmpty ? "Noch ohne Übungen" : routine.blocks.map { "\($0.sets.count)\u{00A0}×\u{00A0}\(exerciseName($0.exerciseID))" }.joined(separator: ", ")
+    func change(_ routine: Routine, _ change: (inout Routine) -> Void) {
+        update(\.routines) { list in if let i = list.firstIndex(where: { $0.id == routine.id }) { change(&list[i]) } }
+    }
+    func delete(_ routine: Routine) { update(\.routines) { $0.removeAll { $0.id == routine.id } } }
+
+    /// Nennt die Pläne, die ihre Übungen verlieren.
+    func deleteMessage(for routine: Routine) -> String {
+        let plans: [String] = data.plans.filter { plan in plan.status != .finished && plan.trainingUnits.contains { $0.routineID == routine.id } }.map(\.name)
+        switch plans.count {
+        case 0: return "„\(routine.name)“ verschwindet aus deiner Liste. Deine erledigten Trainings bleiben."
+        case 1: return "„\(routine.name)“ verschwindet auch aus dem Plan „\(plans[0])“. Deine erledigten Trainings bleiben."
+        default: return "„\(routine.name)“ verschwindet auch aus \(plans.count) Plänen. Deine erledigten Trainings bleiben."
+        }
     }
 }
 
-/// Routine anlegen oder bearbeiten. Arbeitet auf einer Kopie, gesichert wird erst mit „Sichern“.
-struct RoutineEditor: View {
+/// Kategorie einer Routine wählen oder eine neue anlegen. Gesichert wird erst mit „Übernehmen“.
+struct KategorieBlatt: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    private let original: Routine
-    @State private var draft: Routine
-    @State private var sheet: KraftSheet?
-    @State private var asksDiscard = false
-    @FocusState private var focus: SatzFeld?
+    private let name: String, save: (String?) -> Void
+    @State private var chosen: String?
+    @State private var isWriting = false
+    @State private var text = ""
+    @FocusState private var isFocused: Bool
 
-    init(routine: Routine) { original = routine; _draft = State(initialValue: routine) }
+    init(routine: Routine, save: @escaping (String?) -> Void) {
+        name = routine.name; self.save = save
+        _chosen = State(initialValue: RoutineShelf.cleaned(routine.routineCategory))
+    }
 
-    private var cleanName: String { draft.name.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var names: [String] {
+        let known = RoutineShelf.names(in: model.data.routines)
+        // Eine eben erst vergebene steht noch an keiner gesicherten Routine.
+        guard let chosen, !known.contains(where: { RoutineShelf.isSame($0, chosen) }) else { return known }
+        return known + [chosen]
+    }
 
     var body: some View {
-        NavigationStack {
-            ScrollView { content.padding(Theme.Space.l) }
-                .scrollDismissesKeyboard(.interactively)
-                .unterLeisteAusblenden().trainingScreen()
-                .navigationTitle(original.name.isEmpty ? "Neue Routine" : "Routine").navigationBarTitleDisplayMode(.inline)
-                .toolbar { bar; keyboard }
-        }
-        .interactiveDismissDisabled(draft != original)
-        .sheet(item: $sheet) { sheet in sheetContent(sheet) }
-    }
-
-    private var content: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            VStack(alignment: .leading, spacing: Theme.Space.m) {
-                TextField(leise: "Name der Routine", text: $draft.name).font(.title3.weight(.semibold)).frame(minHeight: 44).tippKasten()
-                Divider().overlay(Theme.line)
-                TextField(leise: "Notiz", text: $draft.note, axis: .vertical).font(.subheadline).frame(minHeight: 44).tippKasten()
-            }
-            .foregroundStyle(Theme.text).glassCard()
-            ForEach(Array(draft.blocks.enumerated()), id: \.element.id) { index, block in card(block, at: index) }
-            if draft.blocks.isEmpty {
-                EmptyNote(symbol: "dumbbell", title: "Noch keine Übung", text: "Wähle die Übungen aus. Sätze, Gewicht und Pause stellst du danach ein.",
-                          actionTitle: "Übungen hinzufügen") { sheet = .add }
-            } else {
-                HStack(spacing: Theme.Space.xs) {
-                    Button(ganz: "Übung hinzufügen", systemImage: "plus") { sheet = .add }.buttonStyle(.trainingNebenBreit)
-                    InfoButton("Zahlen in der Routine", "Beim Start stehen deine Werte vom letzten Mal drin. Die Zahlen hier gelten, solange es noch keine gibt.").infoAtEdge()
+        CompactSheet("Kategorie", subtitle: name.isEmpty ? nil : name, look: .fitness, pinsActions: true, discards: true) {
+            VStack(spacing: Theme.Space.s) {
+                ForEach(names, id: \.self) { item in
+                    let count = RoutineShelf.count(item, in: model.data.routines)
+                    row(item, detail: count == 0 ? nil : TrainingText.count(count, "Routine", "Routinen"), isOn: !isWriting && RoutineShelf.isSame(chosen, item)) { choose(item) }
                 }
+                row("Ohne Kategorie", detail: nil, isOn: !isWriting && chosen == nil) { choose(nil) }
+                if isWriting { field } else { newButton }
             }
+        } actions: {
+            FitnessKnopf("Übernehmen") { save(result); dismiss() }.disabled(isWriting && result == nil)
         }
+        .haptic(.select, trigger: chosen)
     }
 
-    private func card(_ block: ExerciseBlock, at index: Int) -> some View {
-        KraftBlockKarte(
-            block: Binding(get: { draft.blocks.first { $0.id == block.id } ?? block },
-                           set: { new in if let i = draft.blocks.firstIndex(where: { $0.id == block.id }) { draft.blocks[i] = new } }),
-            exercise: model.exercise(block.exerciseID), position: index, count: draft.blocks.count, focus: $focus,
-            perform: { perform($0, on: block) })
-    }
+    /// Ein getippter Name, den es schon gibt, meint die vorhandene Kategorie.
+    private var result: String? { isWriting ? RoutineShelf.known(text, among: names) : chosen }
+    private func choose(_ name: String?) { isWriting = false; isFocused = false; chosen = name }
 
-    @ToolbarContentBuilder private var bar: some ToolbarContent {
-        ToolbarItem(placement: .cancellationAction) {
-            Button("Abbrechen") { if draft == original { dismiss() } else { asksDiscard = true } }
-                .confirmationDialog("Änderungen verwerfen?", isPresented: $asksDiscard, titleVisibility: .visible) {
-                    Button("Verwerfen", role: .destructive) { dismiss() }
+    private func row(_ title: String, detail: String?, isOn: Bool, action: @escaping () -> Void) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+        return Button(action: action) {
+            HStack(spacing: Theme.Space.m) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text.ganz(title).font(.callout.weight(.semibold)).foregroundStyle(Theme.text)
+                    if let detail { Text.ganz(detail).font(.footnote).foregroundStyle(Theme.Fitness.mid) }
                 }
-        }
-        ToolbarItem(placement: .confirmationAction) { Button("Sichern", action: save).disabled(cleanName.isEmpty || draft.blocks.isEmpty) }
-    }
-
-    private var focused: (block: ExerciseBlock, exercise: Exercise?)? {
-        guard let focus, let block = draft.blocks.block(containing: focus.setID) else { return nil }
-        return (block, model.exercise(block.exerciseID))
-    }
-    private var weightStep: Double { focused?.exercise?.trainingWeightStep ?? 2.5 }
-
-    private var keyboard: some ToolbarContent {
-        TrainingTastatur(field: focus, stepText: stepText, showsPlates: focus?.part == .weight && focused?.exercise?.equipment == .barbell,
-                         step: { up in if let field = focus { draft.blocks.step(field, up: up, weightStep: weightStep) } },
-                         plates: { openPlates() },
-                         next: { focus = focus.flatMap { draft.blocks.field(after: $0) } },
-                         done: { finishTyping() })
-    }
-    private var stepText: String {
-        guard let focus, let block = focused?.block else { return "" }
-        return TrainingSets.stepText(focus, block: block, weightStep: weightStep)
-    }
-    private func openPlates() {
-        guard let field = focus, let set = draft.blocks.flatMap(\.sets).first(where: { $0.id == field.setID }) else { return }
-        focus = nil; sheet = .plates(set.weightKg)
-    }
-    /// Schließt die Tastatur auch dann, wenn Name oder Notiz den Fokus haben.
-    private func finishTyping() {
-        focus = nil
-        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
-    }
-
-    private func perform(_ action: KraftAktion, on block: ExerciseBlock) {
-        switch action {
-        case .addSet: draft.blocks.addSet(to: block.id, timed: TrainingSets.isTimed(block, model.exercise(block.exerciseID)))
-        case .moveUp: draft.blocks.shift(block.id, by: -1)
-        case .moveDown: draft.blocks.shift(block.id, by: 1)
-        case .reorder: focus = nil; sheet = .reorder
-        case .linkNext: draft.blocks.linkWithNext(block.id)
-        case .unlink: draft.blocks.unlink(block.id)
-        case .replace: sheet = .replace(block.id)
-        case .remove: draft.blocks.removeBlock(block.id)
-        case .detail: sheet = .detail(block.exerciseID)
-        case .plates(let weight): focus = nil; sheet = .plates(weight)
-        }
-    }
-
-    @ViewBuilder private func sheetContent(_ sheet: KraftSheet) -> some View {
-        switch sheet {
-        case .add:
-            UebungsAuswahl(title: "Übungen", allowsMany: true) { list in draft.blocks.append(contentsOf: list.map { model.newBlock(for: $0) }) }
-        case .replace(let id):
-            UebungsAuswahl(title: "Übung ersetzen", allowsMany: false) { list in
-                guard let exercise = list.first, let i = draft.blocks.firstIndex(where: { $0.id == id }) else { return }
-                let group = draft.blocks[i].supersetGroup
-                draft.blocks[i] = model.newBlock(for: exercise)
-                draft.blocks[i].supersetGroup = group
+                .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                if isOn { Image(systemName: "checkmark").font(.system(size: 13, weight: .bold)).foregroundStyle(Theme.onAccent).frame(width: 26, height: 26).background(Theme.selected, in: .circle) }
             }
-        case .detail(let id): UebungDetailSheet(exerciseID: id)
-        case .plates(let weight): ScheibenRechner(weight: weight)
-        case .reorder: TrainingReihenfolge(blocks: draft.blocks) { draft.blocks = $0 }
+            .padding(.horizontal, Theme.Space.l).padding(.vertical, Theme.Space.s).frame(minHeight: 58)
+            .background(isOn ? Theme.cardStrong : Theme.Fitness.group, in: shape)
+            .overlay { shape.strokeBorder(isOn ? Theme.selected : Theme.Fitness.rimSoft, lineWidth: isOn ? 2 : 1) }.contentShape(shape)
         }
+        .buttonStyle(.card(nil)).accessibilityAddTraits(isOn ? .isSelected : [])
     }
 
-    private func save() {
-        var routine = draft
-        routine.name = cleanName
-        model.update(\.routines) { list in
-            if let i = list.firstIndex(where: { $0.id == routine.id }) { list[i] = routine } else { list.append(routine) }
+    private static let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+    private var newButton: some View {
+        Button { text = ""; isWriting = true; Task { isFocused = true } } label: {
+            Label(ganz: "Neue Kategorie", systemImage: "plus").labelStyle(ZeichenUeberText()).font(.callout.weight(.semibold)).foregroundStyle(Theme.text)
+                .padding(.horizontal, Theme.Space.l).padding(.vertical, Theme.Space.s).frame(maxWidth: .infinity, minHeight: 54, alignment: .leading)
+                .overlay { Self.shape.strokeBorder(Theme.Fitness.barRim, style: StrokeStyle(lineWidth: 1.5, dash: [5, 5])) }.contentShape(Self.shape)
         }
-        dismiss()
+        .buttonStyle(.card)
+    }
+    private var field: some View {
+        TextField(leise: "Neue Kategorie", text: $text).submitLabel(.done).focused($isFocused).accessibilityLabel("Name der Kategorie")
+            .font(.callout.weight(.semibold)).foregroundStyle(Theme.text).padding(.horizontal, Theme.Space.l).padding(.vertical, Theme.Space.s).frame(minHeight: 58)
+            .background(Theme.cardStrong, in: Self.shape).overlay { Self.shape.strokeBorder(Theme.selected, lineWidth: 2) }.tippKasten($isFocused)
+            .onChange(of: text) { if text.count > RoutineShelf.longestName { text = String(text.prefix(RoutineShelf.longestName)) } }
     }
 }

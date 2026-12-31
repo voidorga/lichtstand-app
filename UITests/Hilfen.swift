@@ -550,6 +550,9 @@ struct Bediener {
         if tab == "Eintragen" { _ = Rueckruf.wait(5) { isReachable(app.buttons["Wasser"].firstMatch) } }
     }
 
+    /// Das Suchfeld der Übungen. Es ist selbst gezeichnet, je nach iOS gilt es XCTest als Suchfeld oder als Textfeld.
+    var exerciseSearch: XCUIElement { app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Übung suchen")).firstMatch }
+
     /// Titel eines offenen Blatts: die Kopfleiste einer ganzen Seite oder die Überschrift eines `CompactSheet`. Ein Knopf mit demselben Namen zählt nicht.
     func sheetTitle(_ title: String) -> XCUIElement {
         app.descendants(matching: .any).matching(NSPredicate(format: "(identifier == 'blatt-titel' AND label == %@) OR (elementType == %d AND identifier == %@)", title, XCUIElement.ElementType.navigationBar.rawValue, title)).firstMatch

@@ -421,7 +421,7 @@ final class AppModel {
         guard let loaded = cache.loaded, recalculation.isUpToDate else { return }
         let snapshot = Snapshot(output: output, day: .today, record: records[.today], profile: done.input.profile, now: done.now, isDemo: done.isDemo)
         // Mit den Gewichten vom letzten Mal, sonst müsste man sie auf der Uhr jedes Mal neu eindrehen.
-        let routines = data.routines.map { StrengthMath.filled($0, from: done.input.strength) }
+        let routines = data.routines.map { StrengthMath.filled($0, from: done.input.strength) { exercise($0) } }
         SnapshotPublisher.publish(snapshot, from: loaded, routines: routines, exercises: exercises,
                                   maxHeartRate: HeartZones.maxHeartRate(profile: done.input.profile, peaks: pulsePeaks, on: done.now))
         Abgleich.shared.changed()

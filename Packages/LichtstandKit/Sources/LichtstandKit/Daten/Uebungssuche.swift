@@ -36,13 +36,17 @@ public struct ExerciseSearch: Sendable {
         init(_ exercise: Exercise) {
             self.exercise = exercise
             name = Text(exercise.name)
-            primary = Text(exercise.primary.map(\.name).joined(separator: " "))
-            secondary = Text(exercise.secondary.map(\.name).joined(separator: " "))
-            equipment = Text(exercise.equipment.name)
+            primary = Text(Self.shown(exercise.primary))
+            secondary = Text(Self.shown(exercise.secondary))
+            equipment = Text(Self.both(exercise.equipment.name, exercise.equipment.choiceName))
             // Eigene Übungen haben eine zufällige ID, die niemand sucht.
             english = Text(exercise.id.hasPrefix("eigen-") ? "" : exercise.id)
             letter = name.words.first?.first.map { $0.isLetter ? $0.uppercased() : "#" } ?? "#"
         }
+
+        /// Beide Namen, die die App zeigt: „Oberschenkel vorn“ und „Beine vorne“.
+        private static func shown(_ muscles: [Muscle]) -> String { muscles.map { both($0.name, $0.shortName) }.joined(separator: " ") }
+        private static func both(_ name: String, _ short: String) -> String { name == short ? name : name + " " + short }
 
         /// Je kleiner, desto besser: erst alle Wortanfänge (Name, Muskel, Gerät, ID), zuletzt Treffer mitten im Wort.
         func rank(_ spellings: [String]) -> Int? {
@@ -110,11 +114,13 @@ public struct ExerciseSearch: Sendable {
 
     /// Alphabetisch; bei Suchbegriff der genaue Name zuerst, dann Wortanfänge, Treffer mitten im Wort zuletzt.
     public func matches(_ query: String = "", muscle: Muscle? = nil, equipment: Equipment? = nil) -> [Exercise] {
+        matches(query, filter: ExerciseFilter(muscles: Set([muscle].compactMap { $0 }), equipment: Set([equipment].compactMap { $0 })))
+    }
+
+    /// Dasselbe mit mehreren Muskeln und Geräten zugleich: einer der Muskeln und eines der Geräte.
+    public func matches(_ query: String = "", filter: ExerciseFilter) -> [Exercise] {
         let typed = Self.words(query)
-        let pool = entries.filter { entry in
-            (muscle.map { entry.exercise.primary.contains($0) || entry.exercise.secondary.contains($0) } ?? true)
-                && (equipment.map { entry.exercise.equipment == $0 } ?? true)
-        }
+        let pool = entries.filter { filter.allows($0.exercise) }
         // Nur Zeichen wie „-“ oder ein Bildzeichen: das ist eine Suche ohne Treffer, keine leere Suche.
         if typed.isEmpty { return query.allSatisfy(\.isWhitespace) ? pool.map(\.exercise) : [] }
         let variants = Self.variants(typed).map(Query.init)
@@ -201,8 +207,8 @@ public struct ExerciseSearch: Sendable {
         add("bauch,bauchmuskeln,abs", [.abs])
         add("core", core)
         add("gesass,gesaess,glutes,po", [.glutes])
-        add("quads,quadrizeps,oberschenkel vorn", [.quads])
-        add("hamstrings,beinbizeps,oberschenkel hinten", [.hamstrings])
+        add("quads,quadrizeps,oberschenkel vorn,beine vorne,beine vorn", [.quads])
+        add("hamstrings,beinbizeps,oberschenkel hinten,beine hinten", [.hamstrings])
         add("adduktoren", [.adductors])
         add("waden,calves", [.calves])
         add("beine,legs", legs)

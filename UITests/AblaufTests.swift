@@ -404,11 +404,11 @@ final class AblaufTests: XCTestCase {
         user.settle(); user.photograph("routinen-leer", in: self)
         user.tap(new)
         user.type("Mein Rumpf", into: user.app.textFields["Name der Routine"])
-        user.tap("Fertig"); user.tap("Übungen hinzufügen")
-        let field = user.app.searchFields.firstMatch
+        user.tap("Fertig"); user.tap("Übung hinzufügen")
+        let field = user.exerciseSearch
         XCTAssertTrue(field.waitForExistence(timeout: 15))
         user.tap(field); field.typeText("trap bar")
-        user.tap("Kreuzheben mit der Trap Bar"); user.tap("1 hinzufügen"); user.tap("Sichern")
+        user.tap("Kreuzheben mit der Trap Bar auswählen"); user.tap("1 Übung hinzufügen"); user.tap("Sichern")
         user.expect("Mein Rumpf starten"); user.settle()
         XCTAssertFalse(new.exists, "Der leere Platz bleibt neben der eigenen Routine stehen")
         user.photograph("routinen-eigene", in: self)

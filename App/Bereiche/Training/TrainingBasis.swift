@@ -178,14 +178,15 @@ extension AppModel {
         if record(DayKey(workout.start))?.workouts.contains(where: { $0.id == workout.id }) == true { setEffort(effort, for: workout) }
     }
 
+
     // MARK: Krafteinheiten vorbereiten
 
     func progress(_ exerciseID: String) -> ExerciseProgress { StrengthMath.progress(for: exerciseID, in: finishedSessions) }
 
     /// Sätze einer Vorlage mit den Werten vom letzten Mal füllen, Satzart für Satzart.
     func prefilled(_ block: ExerciseBlock) -> ExerciseBlock {
-        var fresh = StrengthMath.filled(block, from: finishedSessions)
-        fresh.id = UUID()
+        var fresh = StrengthMath.filled(block, from: finishedSessions) { exercise($0) }
+        fresh.id = UUID(); fresh.countingSetAt = nil
         for i in fresh.sets.indices { fresh.sets[i].id = UUID() }
         return fresh
     }
@@ -199,7 +200,7 @@ extension AppModel {
         } else {
             sets = last.map(\.fresh)
         }
-        return ExerciseBlock(exerciseID: exercise.id, sets: sets, restSeconds: rest(for: exercise))
+        return ExerciseBlock(exerciseID: exercise.id, sets: sets, restSeconds: rest(for: exercise)).fitted(to: exercise)
     }
 
     /// Zuletzt trainierte Übungen, die neueste zuerst.
@@ -319,12 +320,13 @@ enum TrainingSets {
     static func counted(_ blocks: [ExerciseBlock], exerciseID: String) -> [StrengthSet] {
         blocks.filter { $0.exerciseID == exerciseID }.flatMap(\.sets).filter { $0.done && $0.kind.countsAsWork }
     }
+    /// Womit ein neuer Satz beginnt. Bei vorhandenen Sätzen zählt nur `StrengthSet.isTimed`: An der Tastatur lässt sich jede Übung umstellen.
+    static func startsTimed(_ block: ExerciseBlock, _ exercise: Exercise?) -> Bool { block.sets.last?.isTimed ?? exercise?.isTimed ?? false }
     /// Beschriftung der Schritte über der Tastatur.
     static func stepText(_ field: SatzFeld, block: ExerciseBlock, weightStep: Double) -> String {
         if field.part == .weight { return TrainingText.weight(weightStep) }
         return block.sets.first { $0.id == field.setID }?.isTimed == true ? "5" : "1"
     }
-    static func isTimed(_ block: ExerciseBlock, _ exercise: Exercise?) -> Bool { exercise?.isTimed ?? block.sets.contains { $0.seconds != nil } }
 }
 
 extension Array where Element == ExerciseBlock {
@@ -353,18 +355,6 @@ extension Array where Element == ExerciseBlock {
         self[i].supersetGroup = nil
         normalizeSupersets()
     }
-    /// Supersätze bestehen nur aus benachbarten Übungen und haben mindestens zwei.
-    mutating func normalizeSupersets() {
-        var next = 1, i = 0
-        while i < count {
-            guard let group = self[i].supersetGroup else { i += 1; continue }
-            var end = i + 1
-            while end < count, self[end].supersetGroup == group { end += 1 }
-            for j in i..<end { self[j].supersetGroup = end - i > 1 ? next : nil }
-            if end - i > 1 { next += 1 }
-            i = end
-        }
-    }
     mutating func shift(_ id: UUID, by offset: Int) {
         guard let i = firstIndex(where: { $0.id == id }), indices.contains(i + offset) else { return }
         swapAt(i, i + offset)
@@ -381,12 +371,6 @@ extension Array where Element == ExerciseBlock {
                                         reps: last?.reps ?? (timed ? 0 : 8), seconds: timed ? (last?.seconds ?? 30) : nil, restSeconds: last?.restSeconds))
     }
 
-    /// Reihenfolge der Eingabefelder für „Weiter“.
-    func field(after field: SatzFeld) -> SatzFeld? {
-        let all = flatMap(\.sets).flatMap { [SatzFeld(setID: $0.id, part: .weight), SatzFeld(setID: $0.id, part: .amount)] }
-        guard let i = all.firstIndex(of: field), i + 1 < all.count else { return nil }
-        return all[i + 1]
-    }
     /// Plus und Minus über der Tastatur.
     mutating func step(_ field: SatzFeld, up: Bool, weightStep: Double) {
         for b in indices {

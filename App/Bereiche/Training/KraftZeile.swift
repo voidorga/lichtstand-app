@@ -7,8 +7,8 @@ struct KraftZeile: View {
     /// `ready`: als Nächstes dran.
     enum Stand { case open, ready, running, done }
     @Binding var set: StrengthSet
-    /// `title`: zum Vorlesen, „Satz 2“ oder „Aufwärmsatz 1“. `hasNoWeight`: Übung ohne Gerät, dort steht ohne Zusatzgewicht „ohne“.
-    let title: String, mark: String, isTimed: Bool, hasNoWeight: Bool, stand: Stand
+    /// `title`: zum Vorlesen, „Satz 2“ oder „Aufwärmsatz 1“. `hasNoWeight`: Übung ohne Gerät, dort steht ohne Zusatzgewicht „ohne“. `showsWeight`: `false` bei Übungen, die nur Wiederholungen zählen.
+    let title: String, mark: String, isTimed: Bool, hasNoWeight: Bool, showsWeight: Bool, stand: Stand
     let focus: FocusState<SatzFeld?>.Binding
     /// `choose` öffnet die Satzart.
     let press: () -> Void, choose: () -> Void
@@ -20,12 +20,12 @@ struct KraftZeile: View {
         if typeSize >= .xxxLarge {
             VStack(spacing: Theme.Space.s) {
                 HStack { kind; Spacer(minLength: 0); button }
-                weight
+                if showsWeight { weight }
                 amount
             }
             .padding(.vertical, Theme.Space.xs)
         } else {
-            HStack(spacing: 9) { kind; weight; amount; button }
+            HStack(spacing: 9) { kind; if showsWeight { weight }; amount; button }
         }
     }
 

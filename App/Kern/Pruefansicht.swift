@@ -229,6 +229,7 @@ enum Pruefansicht: String, CaseIterable {
         case .planBearbeiten: if let plan = model.data.plans.first { PlanEditor(plan: plan, isNew: false) }
         case .routineBearbeiten: if let routine = model.data.routines.first { RoutineEditor(routine: routine) }
         case .uebungen: UebungsAuswahl(title: "Übungen", allowsMany: true) { _ in }
+        case .eigeneUebung: EigeneUebungView()
         case .verwalten: TagebuchVerwaltenView()
         case .menge: if let tag = model.data.tags.first(where: { $0.id == "alcohol" }) { TagebuchMengeSheet(tag: tag, day: .today) }
         case .lebensmittel: EssenEigenesView(name: "Linsensuppe") { _ in }
@@ -289,7 +290,6 @@ enum Pruefansicht: String, CaseIterable {
         case .einheitVerpasst: PlanBeispiel(show: .missed)
         case .routinen: RoutinenView()
         case .uebung: if let id = model.data.routines.first?.blocks.first?.exerciseID { UebungDetailView(exerciseID: id) }
-        case .eigeneUebung: EigeneUebungView { _ in }
         case .katalog: UebungenView()
         case .puls: PulsView()
         case .altersverlauf: if let report = model.output.bioAge { AltersVerlaufView(report: report) }

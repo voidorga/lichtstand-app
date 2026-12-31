@@ -22,7 +22,7 @@ final class UnterseitenTests: XCTestCase {
         let next = user.element("Bankdrücken an der Multipresse", in: .button)
         for _ in 0..<25 where !(next.exists && next.isHittable) { user.app.swipeUp(velocity: .slow) }
         XCTAssertTrue(next.exists && next.isHittable, "Liste endet zu früh")
-        let rows = user.app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Bankdrücken,")).allElementsBoundByIndex
+        let rows = user.app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Bankdrücken, Langhantel")).allElementsBoundByIndex
         XCTAssertTrue(rows.contains { $0.isHittable }, "„Bankdrücken“ fehlt über „Bankdrücken an der Multipresse“")
     }
 
