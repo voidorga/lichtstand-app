@@ -296,7 +296,8 @@ final class KraftTests: XCTestCase {
         XCTAssertEqual(weight.value as? String, "162,5")
         user.tap("Satz abhaken")
         XCTAssertTrue(user.app.buttons["Satz 1 wieder öffnen"].firstMatch.waitForExistence(timeout: 8), "Der Satz ist nicht abgehakt")
-        XCTAssertEqual(field("Satz 2, Gewicht in Kilogramm", user).value as? String, "162,5", "Der nächste gleiche Satz ist nicht ausgefüllt")
+        user.photograph("kraft-ausgefuellt", in: self)
+        XCTAssertTrue(waitFor(field("Satz 2, Gewicht in Kilogramm", user), value: "162,5"), "Der nächste gleiche Satz ist nicht ausgefüllt")
 
         user.tap("Nächsten Satz starten"); user.expect("Satz 2 läuft"); user.expect("Neuer Rekord")
         user.settle(); user.photograph("kraft-rekord", in: self)
