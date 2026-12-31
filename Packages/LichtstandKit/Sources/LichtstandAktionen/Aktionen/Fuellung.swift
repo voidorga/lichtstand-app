@@ -71,7 +71,7 @@ public extension ReadContext {
         day.steps = record?.steps; day.activeKcal = record?.activeKcal; day.exerciseMinutes = record?.exerciseMinutes
         day.vo2Max = record?.vo2Max; day.weightKg = record?.weightKg; day.bodyFat = record?.bodyFat
         day.waterMl = record?.waterMl; day.caffeineMg = record?.caffeineMg
-        day.goal = report.nutrition?.goal; day.waterGoalMl = report.nutrition?.waterGoalMl
+        day.goal = report.nutrition?.goal; day.usualGoal = report.nutrition?.scoreGoal; day.waterGoalMl = report.nutrition?.waterGoalMl
         return day
     }
 
@@ -97,10 +97,12 @@ private extension UserCollections {
 public extension ChatFacts {
     /// Vom Profil nur das Alter in ganzen Jahren und das Geschlecht.
     /// `usesMemory`: ob dieses Gespräch Gemerktes kennt. Ausgeschaltet ist es immer leer.
+    /// `today`: Bericht von heute, daraus geht nur hervor, welche Werte geschätzt sind.
     /// `consent`: ohne Vorgabewert, davon hängt ab, ob das Ziel aus dem Profil mitgeht.
-    init(_ own: UserCollections, page: ShownPage?, valuesFrom: Date?, gap: HealthGap? = nil, consent: ClaudeConsent, usesMemory: Bool = true, isConfidential: Bool = false) {
+    init(_ own: UserCollections, page: ShownPage?, valuesFrom: Date?, gap: HealthGap? = nil, today: DayReport? = nil, consent: ClaudeConsent, usesMemory: Bool = true, isConfidential: Bool = false) {
         let sex: String? = switch own.profile.sex { case .female: "weiblich"; case .male: "männlich"; case .unspecified: nil }
         self.init(ageYears: own.profile.age().map { Int($0) }, sex: sex, page: page, valuesFrom: valuesFrom, gap: gap)
+        onlyEstimated = today?.onlyEstimated ?? []
         personalGoal = OutgoingGoal(own.profile.personalGoal, consent)
         let isOn = usesMemory && own.settings.usesMemory
         memories = isOn ? own.memories.shareable : []; remembers = isOn && !isConfidential
@@ -123,7 +125,7 @@ public extension CoachValues {
             func vital(_ kind: VitalReport.Kind) -> Double? { report.vitals.first { $0.kind == kind }?.value }
             days[key] = Day(day: key, sleep: report.sleep.map { ShareableSleep($0) }, recovery: report.recovery, load: report.load, stress: report.stress, energy: report.energy?.withoutAlarm,
                             vitals: report.vitals.map(\.withoutCount), nutrition: report.nutrition, hrv: vital(.hrv),
-                            restingHeartRate: vital(.restingHeartRate))
+                            restingHeartRate: vital(.restingHeartRate), onlyEstimated: report.onlyEstimated)
         }
         training = output.training
         // Dieser Text geht ungefragt an das Modell auf dem iPhone.
@@ -158,7 +160,7 @@ private extension ShareableSleep {
         let plan = report.tonight
         self.init(score: report.score, headline: report.headline, parts: report.parts,
                   asleepMinutes: report.asleepMinutes, inBedMinutes: report.inBedMinutes, needMinutes: report.needMinutes, debtMinutes: report.debtMinutes, napMinutes: report.napMinutes,
-                  efficiency: report.efficiency, awakenings: report.awakenings, stageMinutes: report.stageMinutes, bedtime: report.bedtime, wakeTime: report.wakeTime,
+                  efficiency: report.knowsWake ? report.efficiency : nil, awakenings: report.knowsWake ? report.awakenings : nil, stageMinutes: report.stageMinutes, bedtime: report.bedtime, wakeTime: report.wakeTime,
                   // Folgt der Plan dem Wecker, verrieten beide Uhrzeiten seine Zeit.
                   tonight: Tonight(needMinutes: plan.needMinutes, times: plan.followsAlarm ? nil : (bedtime: plan.bedtime, wakeTime: plan.wakeTime)))
     }

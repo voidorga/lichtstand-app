@@ -27,13 +27,18 @@ struct ProfilZielwerte: View {
     private var sleep: Double { profile.ownSleepGoal ?? SleepGoal(age: age).recommended }
     /// Vor den ersten Werten ist der Verbrauch nicht bekannt, eine Zahl spränge gleich danach.
     private var kcal: String? { profile.kcalGoal == nil && model.awaitsFirstValues ? nil : "\(Format.number(model.foodGoal(on: model.day).kcal)) kcal" }
+    /// Angepasst wird nur mit Bewegung aus Apple Health, sonst verspräche die Zeile zu viel.
+    private var kcalDetail: String? {
+        if profile.adjustsGoalDaily, !model.awaitsFirstValues, GoalSuggestion(profile: profile, records: model.records).canAdjustDaily { return "Jeden Tag angepasst" }
+        return profile.kcalGoal == nil ? "Automatisch" : nil
+    }
     private var water: String { "\(Format.number(profile.waterGoalMl / 1000, digits: profile.waterGoalMl.truncatingRemainder(dividingBy: 100) == 0 ? 1 : 2)) l" }
     private var weight: String { profile.weightGoalKg.map { "\(Format.number($0, digits: $0.rounded() == $0 ? 0 : 1)) kg" } ?? "Kein Ziel" }
 
     var body: some View {
         Section {
             ZielwertZeile(title: "Schlaf", symbol: "moon.fill", color: Theme.sleep, value: Format.duration(sleep), detail: profile.ownSleepGoal == nil ? "Nach Empfehlung" : nil) { open(.sleep) }
-            ZielwertZeile(title: "Kalorien und Protein", symbol: "fork.knife", color: Theme.nutrition, value: kcal, detail: profile.kcalGoal == nil ? "Automatisch" : nil) { open(.nutrition) }
+            ZielwertZeile(title: "Kalorien und Protein", symbol: "fork.knife", color: Theme.nutrition, value: kcal, detail: kcalDetail) { open(.nutrition) }
             ZielwertZeile(title: "Wasser", symbol: "drop.fill", color: Theme.water, value: water) { open(.nutrition) }
             ZielwertZeile(title: "Gewicht", symbol: "scalemass.fill", color: Theme.load, value: weight) { open(.nutrition) }
         } header: {

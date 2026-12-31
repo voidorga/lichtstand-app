@@ -27,16 +27,6 @@ final class SchriftTests: XCTestCase {
         weather.photograph("gross-blatt-belastung", in: self)
     }
 
-    /// Neben und unter dem „i“ bleibt jedes Feld frei.
-    func testAngaben() {
-        let user = Bediener(options: Self.large)
-        user.tap("Los geht"); user.settle()
-        let small = user.smallTargets(); XCTAssertTrue(small.isEmpty, "Zu kleine Knöpfe: \(small.joined(separator: ", "))")
-        let info = user.element("Erklärung zu Größe", in: .button).frame, field = user.app.textFields["Größe in cm"].frame
-        XCTAssertFalse(info.insetBy(dx: 0.5, dy: 0.5).intersects(field), "Das „i“ \(info) liegt auf dem Feld \(field)")
-        user.photograph("gross-angaben", pages: 3, in: self)
-    }
-
     private static let large = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
     private func show(_ screens: [String], pages: Int) {
         showScreens(screens, pages: pages, prefix: "gross-", options: Self.large)

@@ -93,6 +93,8 @@ enum Halt: String, CaseIterable, Sendable {
     case laden
     /// Eine Meldung, die sonst nach ein paar Sekunden von selbst verschwindet, siehe `Kurzmeldung`.
     case meldung
+    /// In der Einrichtung, mit `-rechenweg-haelt` die goldene Seite, mit `-werte-halten` die Werte auf dem Weg in die Kugel, mit `-lesen-haelt` das Lesen aus Apple Health, mit `-flug-haelt` der Flug der Ringe.
+    case rechenweg, werte, lesen, flug
 
     var name: String { "lichtstand.weiter.\(rawValue)" }
     private static let lock = NSLock()

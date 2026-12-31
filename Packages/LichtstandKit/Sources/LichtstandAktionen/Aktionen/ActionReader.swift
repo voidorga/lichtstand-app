@@ -66,10 +66,13 @@ public enum ActionReader {
 
     // MARK: Tage
 
-    static func row(_ day: DayKey, _ context: ReadContext, meals: [DayKey: [MealEntry]]) -> DayRow {
+    static func row(_ day: DayKey, _ channel: ActionSpec.Channel, _ context: ReadContext, meals: [DayKey: [MealEntry]]) -> DayRow {
         let ids = context.meals.map(\.id)
         let own = (meals[day] ?? []).map { MealRow(meal: $0, id: ShortID.text($0.id, among: ids), calendar: context.calendar) }
-        return DayRow(day: context.days[day] ?? ShareableDay(day: day), calendar: context.calendar, meals: own)
+        var values = context.days[day] ?? ShareableDay(day: day)
+        // Das angepasste Ziel verriete die Bewegung des Tages. Auf dem Server liegt je Bereich nur ein Stand für alle Verbindungen, auch für die ohne „Belastung“.
+        if channel == .mcp { values.goal = values.usualGoal }
+        return DayRow(day: values, calendar: context.calendar, meals: own)
     }
     private static func mealsByDay(_ context: ReadContext) -> [DayKey: [MealEntry]] {
         Dictionary(grouping: context.meals.filter { $0.date <= context.now }) { DayKey($0.date, calendar: context.calendar) }
@@ -77,7 +80,7 @@ public enum ActionReader {
 
     private static func days(_ table: Table<DayRow>, _ arguments: JSONValue, _ channel: ActionSpec.Channel, _ context: ReadContext) throws -> JSONValue {
         let period = try period(arguments, context), meals = mealsByDay(context)
-        let rows = period.days.map { day in (day: day, value: table.object(row(day, context, meals: meals))) }
+        let rows = period.days.map { day in (day: day, value: table.object(row(day, channel, context, meals: meals))) }
             .filter { ($0.value.fields?.count ?? 0) > 1 }      // nur ein Datum: An dem Tag wurde nichts gemessen
         if usesWeeks(period, channel) { return frame(period, context, ["weeks": .array(weeks(rows, table, period))]) }
         return frame(period, context, ["days": .array(rows.map(\.value))])
@@ -241,7 +244,7 @@ public enum ActionReader {
 
     /// Der Beitrag eines Bereichs zu `get_overview`. Der Export benutzt dieselbe Funktion.
     static func overview(_ area: ShareArea, _ channel: ActionSpec.Channel, _ context: ReadContext) -> JSONValue {
-        func today(_ table: Table<DayRow>) -> JSONValue { table.object(row(context.today, context, meals: mealsByDay(context))) }
+        func today(_ table: Table<DayRow>) -> JSONValue { table.object(row(context.today, channel, context, meals: mealsByDay(context))) }
         switch area {
         case .sleep: return today(Tables.sleep)
         case .recovery: return today(Tables.recovery)

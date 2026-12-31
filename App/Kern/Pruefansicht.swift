@@ -72,7 +72,7 @@ enum Pruefansicht: String, CaseIterable {
     /// `-ladefehler`: Apple Health liefert nichts, sondern meldet einen Fehler. `-ohnehealth`: Das Gerät hat kein Apple Health.
     static let loadProblem: HealthProblem? = arguments.contains("-ohnehealth") ? .unavailable : arguments.contains("-ladefehler") ? .locked : nil
 
-    /// `-ladefehler-einmal`: Nur das erste Lesen aus Apple Health scheitert, das zweite wartet auf `Halt.laden`.
+    /// `-ladefehler-einmal`: Nur das erste Lesen aus Apple Health scheitert, das zweite wartet auf `Halt.laden`. Zählt auch das Lesen in der Einrichtung.
     static let failsOnce = arguments.contains("-ladefehler-einmal")
     @MainActor private static var reads = 0
     @MainActor static func failOnce() async throws {
@@ -82,8 +82,17 @@ enum Pruefansicht: String, CaseIterable {
         if reads == 2 { await Halt.laden.wait() }
     }
 
+    /// `-schreiben-abgelehnt`: Getränke und Gewicht nimmt Apple Health nicht an, als hätte die Person das Schreiben im Dialog abgelehnt.
+    static let refusesWriting = arguments.contains("-schreiben-abgelehnt")
+
     /// `-zugriffgefragt`: Der Dialog von Apple Health gilt als beantwortet.
     static let hasAskedForHealth = arguments.contains("-zugriffgefragt")
+
+    /// `-start-fertig`: Die Einrichtung öffnet gleich ihre letzte Seite, für Tests, denen es um etwas danach geht. Gilt nur für das erste Mal.
+    @MainActor static var startsAtFinish = arguments.contains("-start-fertig")
+
+    /// `-ohne-dialog`: Die Einrichtung öffnet den Dialog von Apple Health nicht. Je Simulator kommt er nur einmal, und ihn braucht nur ein Test.
+    static let skipsHealthDialog = arguments.contains("-ohne-dialog")
 
     /// `-meldung-steht`: Was sonst nach Sekunden verschwindet, bleibt bis zum Ruf, siehe `Kurzmeldung`.
     static let holdsNotices = arguments.contains("-meldung-steht")
@@ -127,12 +136,24 @@ enum Pruefansicht: String, CaseIterable {
     /// `-nacht`: Zu eigenen Daten kommt die letzte Nacht, als stünde sie in Apple Health, siehe `Ladeprobe`.
     static let hasNight = arguments.contains("-nacht")
 
+    /// `-bewegung`: dazu zwei Wochen mit Ruhe- und Aktivitätsverbrauch und Schritten, zusammen 2.400 kcal am Tag.
+    static let hasMovement = arguments.contains("-bewegung")
+
+    /// `-rechenweg-haelt`: Der Rechenweg der Einrichtung wartet viermal auf `Halt.rechenweg`.
+    static let holdsSteps = arguments.contains("-rechenweg-haelt")
+    /// `-werte-halten`: Beim Berechnen wartet jeder Durchgang nach dem ersten Wert auf `Halt.werte`.
+    static let holdsValues = arguments.contains("-werte-halten")
+    /// `-lesen-haelt`: Das Lesen aus Apple Health in der Einrichtung wartet auf `Halt.lesen`.
+    static let holdsReading = arguments.contains("-lesen-haelt")
+    /// `-flug-haelt`: Der Flug der Ringe wartet an seinen drei Stellen aus `Ringflug.stops` auf `Halt.flug`.
+    static let holdsFlight = arguments.contains("-flug-haelt")
+
     /// `-streichen`: Die Diagramme auf Schlaf, Erholung, Stress, Belastung, Energie und Puls öffnen sich, als läge schon ein Finger darauf. So sind Strich und Punkt auf einem Bild zu sehen.
     static let showsScrub = arguments.contains("-streichen")
 
     /// `-funkeln`: Die Sterne bewegen sich auch im Simulator. Sonst stehen sie dort still, damit Bilder vergleichbar bleiben.
     static let twinkles = arguments.contains("-funkeln")
-    /// `-bewegung-reduziert`: als wäre „Bewegung reduzieren“ in iOS eingeschaltet, bisher nur für die Sterne.
+    /// `-bewegung-reduziert`: als wäre „Bewegung reduzieren“ in iOS eingeschaltet, für die Sterne und die Einrichtung.
     static let reducesMotion = arguments.contains("-bewegung-reduziert")
     /// `-transparenz-reduziert`: als wäre „Transparenz reduzieren“ eingeschaltet, bisher nur für das Motiv unter dem Bild (`PagePatternLayer`).
     static let reducesTransparency = arguments.contains("-transparenz-reduziert")
@@ -142,6 +163,8 @@ enum Pruefansicht: String, CaseIterable {
 
     /// `-mitteilungen-haengen`: Der Mitteilungsdienst von iOS antwortet nie.
     static let blocksNotices = arguments.contains("-mitteilungen-haengen")
+    /// `-mitteilungen-abgelehnt` und `-mitteilungen-erlaubt`: Antwort auf die Frage von iOS nach Mitteilungen, ohne dass der Dialog erscheint.
+    static let noticeAnswer: Bool? = arguments.contains("-mitteilungen-abgelehnt") ? false : arguments.contains("-mitteilungen-erlaubt") ? true : nil
 
     /// `-laeuft-ab`: Die App gilt als selbst installiert und läuft in fünf Tagen ab.
     static let expiresSoon = arguments.contains("-laeuft-ab")
@@ -202,6 +225,47 @@ enum Pruefansicht: String, CaseIterable {
     @MainActor static func dropVariability(_ records: inout [DayKey: DayRecord]) {
         if arguments.contains("-ohne-hrv"), let last = records.keys.max() { records[last]?.dropVariability() }
     }
+    /// `-ringfall wenige|leer|training|dauer|nacht|frueher|ohneanstrengung`: Die Beispieldaten ergeben geschätzte oder leere Ringe.
+    enum RingCase: String {
+        /// Drei Nächte: Die Erholung ist geschätzt.
+        case wenige
+        /// Apple Health hat noch nichts geliefert.
+        case leer
+        /// Kein Apple Health, heute ein Training mit Anstrengung.
+        case training
+        /// Die Quelle nennt heute nur die Schlafdauer.
+        case dauer
+        /// Kurz nach Mitternacht: frühere Tage haben Werte, heute noch nichts.
+        case nacht
+        /// Kein Apple Health, das letzte Training ist zwei Tage her.
+        case frueher
+        /// Kein Apple Health, heute ein Training ohne Puls und Anstrengung.
+        case ohneanstrengung
+
+        var lacksHealth: Bool { [.training, .frueher, .ohneanstrengung].contains(self) }
+
+        func shape(_ records: inout [DayKey: DayRecord]) {
+            guard let last = records.keys.max() else { return }
+            switch self {
+            case .wenige: records = records.filter { $0.key > last.adding(-3) }
+            case .leer: records = [:]
+            case .nacht: records[last] = nil
+            case .training, .frueher, .ohneanstrengung:
+                let day = self == .frueher ? last.adding(-2) : last
+                var only = DayRecord(day: day)
+                let start = day.start().addingTimeInterval(8 * 3600)
+                only.workouts = [Workout(kind: .running, start: start, end: start.addingTimeInterval(45 * 60), heartRate: [], effort: self == .ohneanstrengung ? nil : 6, isManual: true)]
+                records = [day: only]
+            case .dauer:
+                guard let night = records[last]?.sleep else { return }
+                records[last]?.sleep = SleepSession(segments: [SleepSegment(start: night.start, end: night.end, stage: .asleep)])
+            }
+        }
+    }
+    static let ringCase: RingCase? = {
+        guard let i = arguments.firstIndex(of: "-ringfall"), arguments.indices.contains(i + 1) else { return nil }
+        return RingCase(rawValue: arguments[i + 1])
+    }()
     /// `-hoechstpuls`: zwei gemerkte Höchstwerte aus älteren Trainings.
     static let pulsePeaks: [PulsePeak]? = arguments.contains("-hoechstpuls") ? [204.0, 199].enumerated().map { index, bpm in
         PulsePeak(id: UUID(), date: DayKey.today.adding(-80 - 7 * index).start().addingTimeInterval(18 * 3600), bpm: bpm)

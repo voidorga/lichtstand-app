@@ -19,7 +19,7 @@ extension AppModel: ActionHost {
     var sharedLines: [Memory] { data.sharedLines(ServerZugang.shared.consent) }
     func chatFacts(_ consent: ClaudeConsent, usesMemory: Bool = true, isConfidential: Bool = false) -> ChatFacts {
         ChatFacts(data, page: lastPage, valuesFrom: showsSamples ? clock : lastRefresh, gap: needsHealthAccess ? .noAccess : cache.loaded == nil ? .notLoaded : nil,
-                  consent: consent, usesMemory: usesMemory, isConfidential: isConfidential)
+                  today: output.days[.today], consent: consent, usesMemory: usesMemory, isConfidential: isConfidential)
     }
 
     /// Die Werte von jetzt, samt allem, was eben erst eingetragen wurde.

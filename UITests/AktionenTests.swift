@@ -150,8 +150,8 @@ final class AktionenTests: XCTestCase {
 
     /// Eigene Daten: Die Zeile und der Eintrag überstehen einen Neustart, danach nimmt „Rückgängig“ genau ihn zurück.
     func testNeustartUndRueckgaengig() {
-        var user = Bediener()
-        user.tap("Los geht"); user.tap("Weiter"); user.tap("Später"); user.tap("Weiter"); user.tap("Lichtstand öffnen")
+        var user = Bediener(options: ["-start-fertig"])
+        user.tap("Lichtstand öffnen")
         user.open(tab: "Eintragen"); user.tap("250 ml"); user.expectWater("250 ml")
         openCoach(user)
         write("300 ml Wasser", user)
@@ -175,8 +175,8 @@ final class AktionenTests: XCTestCase {
 
     /// Meldet Apple Health beim Start einen Fehler, stehen die eigenen Einträge trotzdem da.
     func testEigeneWerteTrotzLadefehler() {
-        var user = Bediener()
-        user.tap("Los geht"); user.tap("Weiter"); user.tap("Später"); user.tap("Weiter"); user.tap("Lichtstand öffnen")
+        var user = Bediener(options: ["-start-fertig"])
+        user.tap("Lichtstand öffnen")
         user.open(tab: "Eintragen"); user.tap("250 ml"); user.expectWater("250 ml"); user.settle()
         user.app.terminate()
         user = Bediener(launching: ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE", "-ladefehler"])
@@ -190,9 +190,10 @@ final class AktionenTests: XCTestCase {
         user.app.terminate()
         // Hat das Gerät kein Apple Health, hilft weder ein neuer Versuch noch der Zugriff.
         user = Bediener(launching: ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE", "-ohnehealth", "-zugriffgefragt"])
-        user.expect("Kein Apple Health", timeout: 20); user.settle()
-        for (tab, picture) in [("Übersicht", "uebersicht"), ("Journal", "journal")] {
-            user.open(tab: tab); user.expect("Kein Apple Health"); user.settle()
+        // Auf der Übersicht sagt es die Karte unter den Ringen und nennt, was trotzdem geht.
+        user.expect("Noch keine Belastung", timeout: 20); user.settle()
+        for (tab, picture, title) in [("Übersicht", "uebersicht", "Noch keine Belastung"), ("Journal", "journal", "Kein Apple Health")] {
+            user.open(tab: tab); user.expect(title); user.settle()
             for name in ["Erneut versuchen", "Zugriff erlauben"] { XCTAssertFalse(user.app.buttons[name].exists, "\(tab): „\(name)“ bewirkt hier nichts") }
             user.photograph("ohne-health-" + picture, in: self)
         }

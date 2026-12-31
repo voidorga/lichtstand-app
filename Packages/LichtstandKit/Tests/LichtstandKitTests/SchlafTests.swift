@@ -3,7 +3,7 @@ import Testing
 @testable import LichtstandKit
 
 @Suite struct SchlafTests {
-    func score(_ s: SleepSession) -> Double { today { $0.sleep = s }.sleep!.score }
+    func score(_ s: SleepSession) -> Double { today { $0.sleep = s }.sleep!.score! }
 
     @Test func mehrSchlafGibtMehrPunkte() {
         let scores = [3.0, 4, 5, 6, 7, 7.5, 8].map { score(sleep(until: at(lastDay, 7), hours: $0)) }
@@ -138,7 +138,7 @@ import Testing
         let short = report(20, 1), long = report(90, 1), broken = report(90, 5), calm = report(0, 1)
         #expect(points(short, "efficiency") > 99.9 && points(short, "continuity") > 99.9)
         #expect(points(long, "efficiency") < 25 && points(long, "continuity") > 99.9)
-        #expect(calm.score - broken.score > 18)
+        #expect(calm.score! - broken.score! > 18)
         // Ab 65 Jahren sind 30 Minuten und zwei Wachphasen normal.
         let older = report(30, 2, birth: 1950), younger = report(30, 2)
         #expect(points(older, "efficiency") > 99.9 && points(older, "continuity") > 99.9)
@@ -193,7 +193,7 @@ import Testing
     @Test func abweichungKostet() {
         let same = report { _ in 7 }, late = report { $0 == 0 ? 8 : 7 }, far = report { $0 == 0 ? 10 : 7 }
         #expect(points(same) > 99.9 && abs(points(late) - 65) < 0.1 && abs(points(far)) < 0.1)
-        #expect(late.regularity?.valueText == "1 Std." && same.score > late.score && late.score > far.score)
+        #expect(late.regularity?.valueText == "1 Std." && same.score! > late.score! && late.score! > far.score!)
         // Eine einzelne späte Nacht davor verschiebt die übliche Zeit nicht.
         let outlier = report { $0 == 3 ? 10 : 7 }
         #expect(points(outlier) > 99.9)
@@ -214,14 +214,14 @@ import Testing
     /// Schichtarbeit: Wer wechselt, hat keine übliche Zeit und verliert dafür keine Punkte.
     @Test func fehltBeiSchichten() {
         let shifts = report(28) { ($0 / 5) % 2 == 0 ? 7 : 15 }, steady = report(28) { _ in 15 }
-        #expect(shifts.regularity == nil && shifts.score > 85)
+        #expect(shifts.regularity == nil && shifts.score! > 85)
         #expect(points(steady) > 99.9)
     }
 
     /// Wöchentlicher Wechsel: Im Fenster stehen immer sieben gegen sieben Nächte. Gilt für jeden Abstand der Schichten und jeden Tag der Woche.
     @Test(arguments: [4.0, 7, 8], [0, 3, 6]) func fehltBeimWochenwechsel(gap: Double, start: Int) {
         let shifts = report(28) { (($0 + start) / 7) % 2 == 0 ? 7 : 7 + gap }
-        #expect(shifts.regularity == nil && shifts.score > 85)
+        #expect(shifts.regularity == nil && shifts.score! > 85)
     }
 
     /// Fehlt eine Nacht, überwiegt eine Schicht. Der Wechsel bleibt trotzdem erkannt.
@@ -247,10 +247,10 @@ import Testing
     /// Kostet nur die Verschiebung, nennt die Überschrift keinen anderen Grund.
     @Test(arguments: [7.75, 8, 9]) func ueberschriftOhneFalschenGrund(hours: Double) {
         let night = run(history(20) { offset, r in
-            r.sleep = sleep(until: at(r.day, offset == 0 ? 10 + hours - 8 : 7), hours: offset == 0 ? hours : 8, stages: false)
+            r.sleep = sleep(until: at(r.day, offset == 0 ? 10 + hours - 8 : 7), hours: offset == 0 ? hours : 8)
             r.heartRate = []
         }).days[lastDay]!.sleep!
-        #expect(night.headline == (hours < 8 ? "Solide Nacht" : "Sehr guter Schlaf"), "\(night.score)")
+        #expect(night.headline == (hours < 8 ? "Solide Nacht" : "Sehr guter Schlaf"), "\(night.score ?? -1)")
         for word in ["kurz", "wenig", "wach"] { #expect(!night.headline.contains(word), "\(night.headline)") }
         #expect(SleepScore.headline(82, parts: night.parts, missing: 0) == "Solide Nacht" && SleepScore.headline(60, parts: night.parts, missing: 0) == "Schwache Nacht")
     }
@@ -271,7 +271,7 @@ import Testing
     @Test func bleibtAufDerSchlafseite() {
         let far = report { $0 == 0 ? 10 : 7 }
         #expect(far.regularity != nil && !far.parts.contains { $0.name == "Regelmäßigkeit" } && far.allParts.count == far.parts.count + 1)
-        #expect(!far.headline.contains("egelm") && abs(far.allParts.score - far.score) < 1e-9)
+        #expect(!far.headline.contains("egelm") && abs(far.allParts.score - far.score!) < 1e-9)
     }
 }
 

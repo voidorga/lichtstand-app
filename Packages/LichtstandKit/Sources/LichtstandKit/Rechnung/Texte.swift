@@ -29,6 +29,9 @@ enum Text {
         return m % 60 == 0 ? "\(m / 60) Std." : "\(m / 60) Std. \(m % 60) Min."
     }
 
+    /// „es fehlte 1 Std.“, aber „es fehlten 45 Min.“ und „es fehlten 1 Std. 10 Min.“.
+    static func isSingular(minutes: Double) -> Bool { ["1 Std.", "1 Min."].contains(duration(abs(minutes))) }
+
     /// Setzt einen Punkt, wenn der Satz nicht schon mit einem endet („8 Std. 40 Min.“).
     static func sentence(_ text: String) -> String { text.hasSuffix(".") ? text : text + "." }
 
@@ -40,4 +43,9 @@ enum Text {
     }
 
     static func count(_ n: Int, _ one: String, _ many: String) -> String { "\(n) \(n == 1 ? one : many)" }
+}
+
+/// Zeitwort zu einer Dauer, die fehlt. Für die Oberfläche, die ihre Zeiten selbst schreibt.
+public enum Shortfall {
+    public static func verb(minutes: Double) -> String { Text.isSingular(minutes: minutes) ? "fehlte" : "fehlten" }
 }

@@ -51,6 +51,9 @@ public enum Theme {
     public static let nightTop = hex(0x2A3152), nightPage = hex(0x151929), nightCard = hex(0x23283E), nightLine = hex(0x333A58), nightTrack = hex(0x181C2E)
     // Glaskugel des Begleiters
     public static let orbTop = hex(0x646778), orbBottom = hex(0x26272D)
+    // Goldene Seite, aus der in der Einrichtung die Ziele entstehen: Verlauf von innen nach außen, Schrift, Karte und Zahlen auf dunklen Scheiben
+    public static let sun = [Gradient.Stop(color: hex(0xFFF0C4), location: 0), .init(color: hex(0xFFD98A), location: 0.3), .init(color: hex(0xF9BE68), location: 0.62), .init(color: hex(0xF08B3A), location: 1)]
+    public static let sunInk = hex(0x2B1A08), sunInkSoft = hex(0x5A3E1B), sunCard = hex(0xFFFAEC), sunText = hex(0xFFF8E6)
 
     static func hex(_ value: UInt32) -> Color {
         Color(red: Double((value >> 16) & 0xFF) / 255, green: Double((value >> 8) & 0xFF) / 255, blue: Double(value & 0xFF) / 255)
@@ -134,7 +137,7 @@ public struct Ramp: Sendable {
     public static let water = Ramp(0xBFE2FF, 0x6CB6F5, 0x3D82D8)
     /// Energiebilanz: Defizit, ausgeglichen, Überschuss.
     public static let balance = Ramp(0xF07A3A, 0xE9E7DC, 0x6A64DC)
-    static let orb = Ramp(0xFFE9A6, 0xF9BE68, 0xF08B3A)
+    public static let orb = Ramp(0xFFE9A6, 0xF9BE68, 0xF08B3A)
 }
 
 public extension Font {

@@ -5,7 +5,7 @@ extension LineBreaks {
     /// `|`: Hier darf ein Trennstrich stehen. Alles steht mit kleinem Anfangsbuchstaben da und gilt auch für den großen.
     /// `Scripts/pruefe.sh` verlangt jedes ab 10 Buchstaben, das die App zeigt.
     public static let longWords = """
-        schlaf|ziel wechseln|den
+        schlaf|ziel wechseln|den schwer|punkt wich|tigsten all|gemeiner über|springst
         abbau|produkt abduktoren|maschine ab|gebrochen ab|geschlossen ab|geschlos|sene ab|geschlos|senen ab|gestützter ab|schwächung absenk|phase ab|sicherung
         ab|verlangen ab|wechselnd abwehr|zellen achter|kreisen adduktoren|maschine aktuali|siere aktuali|sieren aktuali|siert aktuali|sierung all|gemeines
         alltags|werte alltags|werten alters|gruppe alters|skala aneinander|gedrückt aneinander|gehängt an|gefangener an|geheftete an|gehobenem an|genommenen an|gestrengt
@@ -33,7 +33,7 @@ extension LineBreaks {
         er|wachsener erythro|zyten essens|qualität fang|stangen fang|stiften fang|stopper fehl|geschlagen ferritin|wert fersen|rutschen fett|teilchen
         filter|kaffee filter|leistung finger|rollen finger|spitzen fisch|stäbchen fort|geschritten fort|geschrit|tene fort|laufend fort|schritt fort|schritte
         foto|grafieren foto|grafierst frage|zeichen franken|stein frei|gegeben frei|gegebene frei|gegebenen front|ablage front|kniebeuge frosch|sprünge
-        frucht|barkeit frucht|gummi frucht|joghurt früchte|müsli funktio|nieren fußball|spiel fußball|training gallen|wegen ganz|tägigen ge|antwortet
+        frucht|barkeit frucht|gummi frucht|joghurt früchte|müsli funktio|nieren fußball|spiel fußball|training gallen|wegen ganz|tägigen ge|messener ge|antwortet
         geburts|datum geburts|tage ge|frierender gegen|einander|pressen gegen|einander|schlagen gegen|ellbogen gegen|gewicht gegen|gleich gegenüber|liegenden
         gegenüber|liegendes gelenk|freundlich gemüse|suppe genauig|keit ge|polsterte geräte|sicherung gesamt|chole|sterin gesamt|eiweiß gesamt|menge
         ge|schlechts geschlechts|hormon ge|schlossenen ge|schrieben ge|schätzten ge|schätzter ge|schätztes ge|schützter ge|schütztes ge|speichert
@@ -129,6 +129,6 @@ extension LineBreaks {
         grenz|werte grenz|werten um|rechnung zusammen|hing emp|feh|lungen pflanzen|öl gesät|tigten schwings|hackl zu|gesetz|tem aus|drücklich ein|stufung curry|wurst salami|pizza fach|gesell|schaften ver|tretbar zar|garza|deh dahinter|steht
         durch|atmen ein|gestuft for|dernder gemüt|licher ge|steigert hin|gehörte ordent|lich ordent|liche schwäch|ster schwie|rige
         un|gewöhn|liche un|gewohnte un|gewohnter ver|fassung ver|nünftig vorher|sagen vor|sichtig
-        aller|dings dran|bleibst recht|liches
+        aller|dings dran|bleibst recht|liches ruhe|verbrauch
         """.split(whereSeparator: \.isWhitespace).map(String.init)
 }

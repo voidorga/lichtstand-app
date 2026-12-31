@@ -22,6 +22,13 @@ final class AppModel {
     private(set) var needsHealthAccess = false
     /// Das Laden scheiterte, weil dieses Gerät kein Apple Health hat oder es sperrt. Ein neuer Versuch ändert daran nichts.
     private(set) var lacksHealth = false
+    /// Woher die drei Ringe ihre Werte bekommen können.
+    var healthSource: HealthSource {
+        #if DEBUG
+        if Pruefansicht.ringCase?.lacksHealth == true { return .unavailable }
+        #endif
+        return lacksHealth || !HealthGateway.isAvailable ? .unavailable : needsHealthAccess ? .notConnected : .connected
+    }
     var hasFailed: Bool { if case .failed = phase { true } else { false } }
     /// Letzter Fehler beim Speichern oder Schreiben nach Apple Health; die Oberfläche zeigt ihn als Hinweis.
     var notice: String? { didSet { noticeTitle = nil } }
@@ -360,7 +367,7 @@ final class AppModel {
             let demo = await Task.detached(priority: .userInitiated) { DemoData.make() }.value
             guard accept(demo.input.records, hasAccess: true, for: ticket) else { return false }
             userData.show(sample: UserCollections(demo: demo), for: day)
-            Pruefansicht.keepOnlyWatch(&userData); Pruefansicht.coverAge(&userData)
+            Pruefansicht.keepOnlyWatch(&userData); if Pruefansicht.ringCase != nil { userData.change(\.sessions) { $0 = [] }; userData.change(\.meals) { $0 = [] } }; Pruefansicht.coverAge(&userData)
         }
         await recalculation.calculateNow()
         return true
@@ -414,7 +421,7 @@ final class AppModel {
     private var calculation: Calculation {
         var records = cache.records
         #if DEBUG
-        Pruefansicht.markBlood(&records); Pruefansicht.dropVariability(&records)
+        Pruefansicht.markBlood(&records); Pruefansicht.dropVariability(&records); Pruefansicht.ringCase?.shape(&records)
         #endif
         let input = EngineInput(
             records: records, profile: data.profile, strength: data.sessions.filter { $0.end != nil },
@@ -532,6 +539,19 @@ final class AppModel {
     /// Kehrt zurück, sobald der Wert dort oder auf der Platte liegt. Neu gerechnet wird danach, darauf wartet hier niemand.
     /// Einen Hinweis gibt es nur, wenn etwas schiefging, nicht wenn nie nach Zugriff gefragt wurde.
     func enter(_ value: LocalValue) async {
+        if let problem = await place(value) { reportUnsynced("Der Eintrag", problem) }      // zuletzt, damit das offene Blatt ihn gleich abholt
+    }
+
+    /// Das Gewicht aus der Einrichtung. Wer das Schreiben gerade selbst abgelehnt hat, braucht dazu keinen Hinweis, er erschiene mitten im Öffnen der Übersicht.
+    /// Der Wert bleibt in Lichtstand, und beim nächsten eigenen Eintrag kommt der Hinweis wie sonst.
+    func enterFromStart(_ value: LocalValue) async {
+        guard let problem = await place(value) else { return }
+        if case HealthProblem.writeDenied = problem { return }
+        reportUnsynced("Der Eintrag", problem)
+    }
+
+    /// Liefert, warum etwas nur in Lichtstand liegt.
+    private func place(_ value: LocalValue) async -> (any Error)? {
         var isWritten = true, problem: Error?
         let ticket = cache.beginWrite()
         if showsSamples {
@@ -541,13 +561,16 @@ final class AppModel {
             catch HealthProblem.notAsked { isWritten = false }
             catch { isWritten = false; problem = error }
         }
-        guard !isWritten else { cache.endWrite(ticket) { $0.add(value) }; return }
+        guard !isWritten else { cache.endWrite(ticket) { $0.add(value) }; return nil }
         cache.endWrite(ticket, nil); userData.keep(value)
-        do { try await saveNow() } catch { notice = "Sichern fehlgeschlagen: \(error.localizedDescription)"; return }
-        if let problem { reportUnsynced("Der Eintrag", problem) }      // zuletzt, damit das offene Blatt ihn gleich abholt
+        do { try await saveNow() } catch { notice = "Sichern fehlgeschlagen: \(error.localizedDescription)"; return nil }
+        return problem
     }
 
     private func write(_ value: LocalValue) async throws {
+        #if DEBUG
+        if Pruefansicht.refusesWriting { throw HealthProblem.writeDenied(value.drink?.title ?? "dein Gewicht") }
+        #endif
         if let drink = value.drink { try await health.save(drink, value.amount, at: value.date, id: value.id) }
         else { try await health.saveWeight(value.amount, at: value.date, id: value.id) }
     }
@@ -664,17 +687,40 @@ final class AppModel {
         await refresh()
     }
 
-    func finishOnboarding(profile: UserProfile, weather: Bool) async {
-        update(\.profile, recompute: false) { $0 = profile; $0.name = UserProfile.trimmed(profile.name) }
-        update(\.settings, recompute: false) { $0.onboardingDone = true; $0.weatherEnabled = weather }
+    /// Übernimmt die Antworten der Einrichtung. Ab jetzt zeigt die App die Übersicht, ihre Werte kommen mit `loadAfterOnboarding`.
+    func finishOnboarding(_ answers: StartAnswers, weather: Bool) {
+        update(\.profile, recompute: false) { $0 = answers.profile }
+        update(\.settings, recompute: false) { answers.apply(to: &$0); $0.onboardingDone = true; $0.weatherEnabled = weather }
+        #if DEBUG
+        Pruefansicht.startsAtFinish = false
+        #endif
         NachtFrage.skipToday()
         recalculation.discard()      // bis zum Ende des ersten Ladens gibt es keinen Beleg
         // Das erste Laden nach der Einrichtung liest alles und dauert am längsten.
         // `loading`: Sonst hielten Karten und Check-ins den leeren Stand für fertig.
         phase = .loading
         awaitsFirstValues = true; Startmessung.begin(); Startmessung.mark(.appShown)
-        await refresh()
     }
+
+    /// `first`: was die Einrichtung schon aus Apple Health gelesen hat. Damit steht die Übersicht sofort, alles Ältere folgt im Hintergrund. `nil`: Es wird erst gelesen.
+    func loadAfterOnboarding(first: [DayKey: DayRecord]?) async {
+        if let first, await showFirst(first) { Task { await refresh() } } else { await refresh() }
+    }
+
+    private func showFirst(_ records: [DayKey: DayRecord]) async -> Bool {
+        let ticket = cache.ticket
+        var isAllowed = await health.access() != .neverAsked
+        #if DEBUG
+        if Pruefansicht.hasAskedForHealth { isAllowed = true }
+        #endif
+        guard isAllowed, cache.isCurrent(ticket), accept(records, hasAccess: true, for: ticket) else { return false }
+        needsHealthAccess = false; lacksHealth = false
+        await recalculation.calculateNow()
+        guard cache.isCurrent(ticket) else { return false }
+        lastRefresh = Date(); finishLoading(.ready)
+        return true
+    }
+
     /// Ob es geklappt hat. Wenn nicht, steht der Grund schon in `notice`.
     @discardableResult func eraseAll() async -> Bool {
         isErasing = true; defer { isErasing = false }

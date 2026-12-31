@@ -14,7 +14,8 @@ struct ShareableDay: Sendable {
     var steps: Double?, activeKcal: Double?, exerciseMinutes: Double?
     var vo2Max: Double?, weightKg: Double?, bodyFat: Double?
     var waterMl: Double?, caffeineMg: Double?
-    var goal: Nutrients?, waterGoalMl: Double?
+    /// `goal` steht in der App, `usualGoal` ist das eines üblichen Tages.
+    var goal: Nutrients?, usualGoal: Nutrients?, waterGoalMl: Double?
     var fitness: Double?, fatigue: Double?
 }
 
@@ -25,9 +26,12 @@ public struct ShareableSleep: Sendable {
         /// `nil`: Diese Zeiten bleiben in der App. Wer sie liest, muss auch ohne sie auskommen.
         public let times: (bedtime: Date, wakeTime: Date)?
     }
-    public let score: Double, headline: String, parts: [ScorePart]
+    /// `nil`: nur geschätzt, das bleibt in der App.
+    public let score: Double?, headline: String, parts: [ScorePart]
     public let asleepMinutes: Double, inBedMinutes: Double, needMinutes: Double, debtMinutes: Double, napMinutes: Double
-    public let efficiency: Double, awakenings: Int, stageMinutes: [SleepStage: Double]
+    /// `nil`: Die Quelle kennt keine Wachzeit, „100 %“ und „0“ wären erfunden.
+    public let efficiency: Double?, awakenings: Int?
+    public let stageMinutes: [SleepStage: Double]
     public let bedtime: Date, wakeTime: Date
     public let tonight: Tonight
 }

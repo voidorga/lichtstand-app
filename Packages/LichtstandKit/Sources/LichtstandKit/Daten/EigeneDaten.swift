@@ -235,6 +235,8 @@ public struct AppSettings: Codable, Sendable, Equatable {
     var hasNewJournal = true
     /// „Nicht jetzt“ auf die Frage nach dem Namen. Die Übersicht fragt dann nicht mehr.
     public var skipsNameQuestion = false
+    /// Schwerpunkt aus der Einrichtung, steht in der Übersicht als Erstes unter den Ringen. `nil`: keiner gewählt.
+    public var focus: Focus?
 
     public enum CoachProvider: String, Codable, Sendable, CaseIterable { case rules, onDevice, claude }
 
@@ -259,6 +261,7 @@ public struct AppSettings: Codable, Sendable, Equatable {
         assistantCards = try c.decodeIfPresent(Bool.self, forKey: .assistantCards) ?? d.assistantCards
         hasNewJournal = try c.decodeIfPresent(Bool.self, forKey: .hasNewJournal) ?? false
         skipsNameQuestion = try c.decodeIfPresent(Bool.self, forKey: .skipsNameQuestion) ?? d.skipsNameQuestion
+        focus = try? c.decodeIfPresent(Focus.self, forKey: .focus)
     }
 
     /// Ob die Übersicht nach dem Namen fragt.

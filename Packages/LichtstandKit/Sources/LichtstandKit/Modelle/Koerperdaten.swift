@@ -170,6 +170,10 @@ public struct UserProfile: Codable, Sendable, Equatable {
     public var seenAgeWeek: DayKey?
     /// `nil`: keins eingetragen, auch in Dateien aus der Zeit davor.
     public var personalGoal: PersonalGoal?
+    /// „Wie aktiv bist du?“, freiwillig. `nil`: nicht beantwortet, auch in Dateien aus der Zeit davor.
+    public var activity: ActivityLevel?
+    /// Wann „Jeden Tag anpassen“ an war. `nil`: noch nie, auch in Dateien aus der Zeit davor. Geändert nur mit `adjustGoalDaily`.
+    var goalAdjustments: [GoalAdjustment]?
     public init() {}
 
     /// Für die Begrüßung. `nil`: kein Name, Leerraum zählt nicht. Verlässt das iPhone nie.
