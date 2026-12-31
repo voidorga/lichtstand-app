@@ -521,7 +521,7 @@ guarded "Datenexport" 'UserExport' "Den Export erzeugen nur die Einstellungen." 
 guarded "Privates aus dem Krafttraining" \
   'reflection|exerciseNotes|uebungsnotizen|(^|[^A-Za-z])(startedAt|finishedAt|interruptions)([^A-Za-z]|$)|TrainingInterruption|LiveTraining|\.live([^A-Za-z]|$)|[nN]ote(Drafts|Texts)' \
   "Es bleibt auf dem iPhone in App/Bereiche/Training. Nach außen geht nur das Training aus Fuellung.swift, das ohne diese Angaben neu aufgebaut wird." \
-  App/Bereiche/Training/ App/Bereiche/Assistent/Kanarie.swift "$kit"/Ablauf/{Satzablauf,Notizentwurf}.swift "$kit"/Modelle/{Training,FremderText}.swift "$kit"/Daten/{Ablage,EigeneDaten,Markierwerte}.swift \
+  App/Bereiche/Training/ App/Bereiche/Assistent/Kanarie.swift "$kit"/Ablauf/{Satzablauf,Geraeteabgleich,Notizentwurf}.swift "$kit"/Modelle/{Training,Trainingsnachricht,FremderText}.swift "$kit"/Daten/{Ablage,EigeneDaten,Markierwerte}.swift \
   Packages/LichtstandKit/Sources/LichtstandHealth/HealthWrite.swift
 # Die Live-Aktivität ist die eine Ausnahme: Sie bekommt die Uhren, die gerade laufen (Satz, Pause, Training), damit iOS sie weiterzählt, sonst nichts davon.
 # Welche das sind, legt nur `KraftStand` fest (Test `kanarieImStand`), und kein anderes Widget, keine Uhr und kein Assistent darf ihn benutzen.
@@ -552,8 +552,8 @@ hits=$(grep -rnE 'StrengthMath\.records?\(' App --include='*.swift' | grep -v '/
 hits=$(grep -rnE '\\\.sessions[,)].*\.(remove(All|First|Last|Subrange)?\(|removeAll *\{|filter)|deleteStrengthSession\(|hasStrengthSession\(' App --include='*.swift' | grep -vE '^App/Kern/AppModel\.swift:|end == nil|\.append\(')
 [ -n "$hits" ] && report "Krafttraining am gemeinsamen Weg vorbei gelöscht. Lösung: model.deleteSession(id), dann verschwinden auch der Eintrag in Apple Health und der Haken im Plan." "$hits"
 # Zwei Wege zum selben Zustand liefen auseinander: Haken ohne Zeit, Pause neben einem laufenden Satz, Reste neben der Trainingsdatei.
-# `done` lässt sich außerhalb des Pakets gar nicht setzen (`internal(set)`), das merkt aber erst der Bau auf dem Mac. Offen steht nur `markDone` für die Uhr.
-hits=$(grep -rnE '\.done[[:space:]]*(\.toggle\(|=[^=])|StrengthSet\([^)]*done:|markDone' App --include='*.swift' | grep -vE 'self\.done =|case \.done ='
+# `done` lässt sich außerhalb des Pakets gar nicht setzen (`internal(set)`), das merkt aber erst der Bau auf dem Mac. Auch die Uhr hatte früher ihren eigenen Ablauf.
+hits=$(grep -rnE '\.done[[:space:]]*(\.toggle\(|=[^=])|StrengthSet\([^)]*done:|\]\.markDone|StrengthFlow' App Watch --include='*.swift' | grep -vE 'self\.done =|case \.done ='
   grep -HnE '^ *public var ([^/]*[ ,])?done *: *Bool' "$kit"/Modelle/Training.swift)
 [ -n "$hits" ] && report "Satz am Ablauf vorbei abgehakt. Lösung: StrengthSession.startSet und finishSet benutzen, dort stehen Zeiten, Pause und nächster Schritt." "$hits"
 # Immer erst Play, dann Haken. In einer öffentlichen Erweiterung wäre `check` ohne `internal` auch in der App zu sehen.
