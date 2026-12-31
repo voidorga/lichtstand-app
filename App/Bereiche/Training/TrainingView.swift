@@ -55,7 +55,7 @@ struct TrainingView: View {
         notes
         FremdeKarten(areas: [.training])
         HinweisStapel(items: Kartenvorrat.shared.items(model.trainingBriefings(on: day), on: .fitness, day: day, model)).id(day)
-        TrainingPlanAbschnitt(day: day)
+        TrainingPlanAbschnitt(day: day) { page = .plans }
         TrainingTag(day: day)
         TrainingRoutinen()
         // Ohne Apple Health und ohne eigene Einträge bleiben die Auswertungen weg, statt drei leere Karten zu zeigen.
@@ -236,6 +236,8 @@ private struct TrainingTagesauswahl: View {
 private struct TrainingPlanAbschnitt: View {
     @Environment(AppModel.self) private var model
     let day: DayKey
+    /// Öffnet die Seite an der Navigation. Ein Link hier verschwände mit dem Start des ersten Plans, während die Seite dahinter noch offen ist.
+    let openPlans: () -> Void
 
     var body: some View {
         TrainingAbschnitt("Trainingspläne") {
@@ -245,7 +247,7 @@ private struct TrainingPlanAbschnitt: View {
                 NavigationLink { PlanDetailView(planID: plan.id) } label: { PlanKarte(plan: plan, day: day) }.buttonStyle(.card)
                 GeaendertVon(planID: plan.id)
             } else {
-                NavigationLink { PlaeneView() } label: { choose }.buttonStyle(.card)
+                Button(action: openPlans) { choose }.buttonStyle(.card)
             }
         }
     }
