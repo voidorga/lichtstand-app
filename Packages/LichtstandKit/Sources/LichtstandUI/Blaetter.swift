@@ -126,7 +126,7 @@ private struct SheetGlass: ViewModifier {
     @ActiveGlass private var glass
     func body(content: Content) -> some View {
         content.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .background { Theme.page.opacity(isFull || !glass.isOn ? 1 : 0.6).ignoresSafeArea() }
+            .background { Theme.page.opacity(isFull || !glass.isOn ? 1 : glass.shine.tint).ignoresSafeArea() }
     }
 }
 #endif

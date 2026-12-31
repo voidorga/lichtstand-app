@@ -185,9 +185,10 @@ final class BilderTests: XCTestCase {
 
     /// Beim Rollen wird nur verschoben. Vorher ruckelten diese Seiten: Kippte die Hand, malte SwiftUI bis zu 300 Glaskanten in der Sekunde neu, und manche Blöcke des Motivs bei jedem Schritt.
     /// Zählen statt Zeit messen, denn wie schnell der Mac zeichnet, sagt nichts über ein iPhone.
+    /// Beide Regler unter Appearance stehen dabei ganz oben: Mehr Stärke darf nichts zusätzlich malen.
     func testRollen() {
         for (screen, sign) in [("schlaf", "Schlafphasen"), ("erholung", "Heute, "), ("belastung", "Heute, "), ("stress", "Heute, ")] {
-            let user = Bediener(screen, options: ["-wackeln"]); user.expect(sign, timeout: 20); user.settle()
+            let user = Bediener(screen, options: ["-wackeln"] + Self.strongest); user.expect(sign, timeout: 20); user.settle()
             guard let before = user.drawings() else { XCTFail("\(screen): Die App antwortet nicht"); continue }
             for _ in 0..<3 { user.app.swipeUp() }
             for _ in 0..<3 { user.app.swipeDown() }
@@ -277,9 +278,80 @@ final class BilderTests: XCTestCase {
         user.tap(user.app.tabBars.buttons["Eintragen"]); user.settle(); user.photograph("ohneglas-plus", in: self)
     }
 
+    private static let strongest = ["-glasstufe", "5", "-neigungsstufe", "5"]
+
+    /// Beide Enden der Regler vor jeder Kulisse, gekippt und mit einem Blatt und dem Menü über der Seite. An diesen Bildern lässt sich der Kontrast nachmessen.
+    func testGlasStaerke() {
+        var shots: [CGImage] = []
+        for (step, name) in [("-5", "schwach"), ("0", "vorgabe"), ("5", "stark")] {
+            let options = ["-wetter", "-glasstufe", step, "-neigungsstufe", step, "-neigung", "0.087"]
+            for scenery in ["weather", "dunes", "sky", "none"] {
+                let user = Bediener("heute", options: options + ["-kulisse", scenery]); user.expect("Heute", timeout: 20); user.settle()
+                if scenery == "none", let image = user.app.screenshot().image.cgImage { shots.append(image) }
+                user.photograph("glas-\(name)-\(scenery)", pages: 2, in: self)
+                guard scenery == "weather" else { continue }
+                user.tap(user.app.tabBars.buttons["Eintragen"]); user.settle(); user.photograph("glas-\(name)-plus", in: self)
+            }
+            showScreens(["schlaf", "tagebuch", "koerper", "schlafziel"], pages: 1, prefix: "glas-\(name)-", options: options)
+        }
+        guard shots.count == 3 else { return XCTFail("Es fehlen Bilder zum Vergleichen: \(shots.count) von 3") }
+        for (index, name) in [(0, "schwach"), (2, "stark")] {
+            guard let share = difference(shots[1], shots[index], by: 6) else { XCTFail("Die Bilder lassen sich nicht vergleichen"); continue }
+            XCTContext.runActivity(named: "GLASSTÄRKE \(name) und Vorgabe: \(String(format: "%.3f", share * 100)) % anders") { _ in }
+            XCTAssertGreaterThan(share, 0.0005, "\(name) sieht aus wie die Vorgabe")
+        }
+    }
+
+    /// Jeder Regler ändert nur das Seine. Ruht das Licht, sieht nur „Stärke des Glases“ anders aus, gekippt auch „Stärke der Neigung“. Vertauscht oder vergessen fiele das hier auf.
+    func testReglerJeFuerSich() {
+        let glass = ["-glasstufe", "5"], light = ["-neigungsstufe", "5"]
+        func picture(_ options: [String], _ name: String) -> CGImage? {
+            let user = Bediener("heute", options: ["-wetter", "-kulisse", "none"] + options); user.expect("Heute", timeout: 20); user.settle()
+            user.photograph("einzeln-\(name)", in: self)
+            return user.app.screenshot().image.cgImage
+        }
+        func share(_ first: CGImage?, _ second: CGImage?, _ name: String) -> Double? {
+            guard let first, let second, let share = difference(first, second, by: 6) else { XCTFail("\(name): Die Bilder lassen sich nicht vergleichen"); return nil }
+            XCTContext.runActivity(named: "REGLER \(name): \(String(format: "%.3f", share * 100)) % anders") { _ in }
+            return share
+        }
+        let calm = picture([], "ruhig-vorgabe"), calmGlass = picture(glass, "ruhig-glas"), calmLight = picture(light, "ruhig-neigung")
+        if let changed = share(calm, calmGlass, "ruhig, Glas auf 5"), let same = share(calm, calmLight, "ruhig, Neigung auf 5") {
+            XCTAssertGreaterThan(changed, 0.002, "„Stärke des Glases“ ändert nichts")
+            XCTAssertLessThan(same, changed / 4, "„Stärke der Neigung“ ändert das Glas, obwohl das Licht ruht")
+        }
+        let tilt = ["-neigung", "0.087"]
+        let tilted = picture(tilt, "gekippt-vorgabe"), tiltedGlass = picture(tilt + glass, "gekippt-glas"), tiltedLight = picture(tilt + light, "gekippt-neigung")
+        for (first, second, name) in [(tilted, tiltedGlass, "gekippt, Glas auf 5"), (tilted, tiltedLight, "gekippt, Neigung auf 5"), (tiltedGlass, tiltedLight, "gekippt, Glas gegen Neigung")] {
+            if let changed = share(first, second, name) { XCTAssertGreaterThan(changed, 0.0005, "\(name): kein Unterschied") }
+        }
+    }
+
+    /// Zwischen zwei Stufen losgelassen steht der Knopf genauso da wie auf der Stufe selbst, auch in der Mitte.
+    func testReglerRastetEin() {
+        let user = Bediener("einstellungen"); user.tap("Appearance"); user.expect("Wetter anzeigen", timeout: 20); user.settle()
+        for (name, short) in [("Stärke des Glases", "glas"), ("Stärke der Neigung", "neigung")] {
+            let slider = user.app.sliders[name].firstMatch; _ = user.reach(slider)
+            func picture(_ place: String) -> CGImage? {
+                user.settle(); user.photograph("rastet-\(short)-\(place)", in: self)
+                return slider.screenshot().image.cgImage
+            }
+            func share(_ first: CGImage?, _ second: CGImage?) -> Double? { first.flatMap { first in second.flatMap { difference(first, $0, rows: 0...1) } } }
+            let middle = picture("mitte")
+            // Jeder Zug ändert die Stufe. Verliert der Simulator einen, fällt es am Wert auf, statt dass der Test nichts prüft.
+            user.slide(name, from: 0, to: 2); XCTAssertEqual(slider.value as? String, "2 Stufen stärker", name); let second = picture("zwei")
+            user.slide(name, from: 2, to: 0.4); XCTAssertEqual(slider.value as? String, "Vorgabe", name); let nearMiddle = picture("mitte-daneben")
+            user.slide(name, from: 0, to: 1.6); XCTAssertEqual(slider.value as? String, "2 Stufen stärker", name); let nearSecond = picture("zwei-daneben")
+            guard let off = share(middle, nearMiddle), let offSecond = share(second, nearSecond), let apart = share(middle, second) else { XCTFail("\(name): Die Bilder lassen sich nicht vergleichen"); continue }
+            XCTContext.runActivity(named: "RASTET \(name): Mitte \(String(format: "%.3f", off * 100)) %, zwei \(String(format: "%.3f", offSecond * 100)) %, zwei Stufen \(String(format: "%.3f", apart * 100)) % anders") { _ in }
+            XCTAssertGreaterThan(apart, 0.01, "\(name): Der Knopf ist auf den Bildern nicht zu sehen, so prüft der Test nichts")
+            XCTAssertLessThan(max(off, offSecond), apart / 10, "\(name): Der Knopf bleibt zwischen zwei Stufen stehen")
+        }
+    }
+
     /// Ausgeschaltet kommt keine Neigung mehr an: Der Zähler läuft beim Rollen nur mit, solange das Licht ihr folgt.
     func testLichtFolgtDerNeigung() {
-        let user = Bediener("einstellungen", options: ["-wackeln"]); user.tap("Appearance"); user.expect("Wetter anzeigen", timeout: 20); user.settle()
+        let user = Bediener("einstellungen", options: ["-wackeln"] + Self.strongest); user.tap("Appearance"); user.expect("Wetter anzeigen", timeout: 20); user.settle()
         func tiltsWhileScrolling() -> Int? {
             guard let before = user.drawings() else { return nil }
             for _ in 0..<2 { user.app.swipeUp(); user.app.swipeDown() }

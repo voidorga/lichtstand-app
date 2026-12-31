@@ -140,14 +140,21 @@ private struct GlasAbschnitt: View {
     var body: some View {
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
         Section {
-            layout { choice(true, "Mit Glas"); choice(false, "Ohne Glas") }
-                .accessibilityElement(children: .contain).accessibilityLabel("Glasoptik")
-                .listRowInsets(EdgeInsets())
+            VStack(spacing: 10) {
+                layout { choice(true, "Mit Glas"); choice(false, "Ohne Glas") }
+                    .accessibilityElement(children: .contain).accessibilityLabel("Glasoptik")
+                if glass.isOn {
+                    StaerkeRegler(title: "Stärke des Glases", level: Binding(get: { model.data.settings.glassLevel }, set: { level in model.update(\.settings, recompute: false) { $0.glassLevel = level } }))
+                        .padding(.horizontal, Theme.Space.l).padding(.top, Theme.Space.m).padding(.bottom, Theme.Space.xs)
+                        .background(Theme.card, in: .rect(cornerRadius: Theme.Radius.card, style: .continuous))
+                }
+            }
+            .listRowInsets(EdgeInsets())
         } header: { FormTitel("Glasoptik") } footer: {
             if glass.reducesTransparency {
                 Sperrgrund(text: "In den iOS-Einstellungen ist „Transparenz reduzieren“ an. Deshalb gilt hier „Ohne Glas“.")
             } else {
-                Text.ganz("„Ohne Glas“ zeigt ruhige, feste Flächen ohne Durchscheinen und Spiegelung. Die Leiste unten gehört zu iOS und bleibt aus Glas.")
+                Text.ganz("„Ohne Glas“ zeigt ruhige, feste Flächen ohne Durchscheinen und Spiegelung. Die Leiste unten gehört zu iOS und bleibt aus Glas." + (glass.isOn ? " Der Regler ändert Karten, Ringe und Blätter. Leisten und Knöpfe aus Glas zeichnet iOS, sie bleiben gleich." : ""))
             }
         }
         .listRowBackground(Color.clear)
@@ -221,6 +228,13 @@ private struct NeigungAbschnitt: View {
                 FarbLabel("Licht folgt der Neigung", "iphone.radiowaves.left.and.right", Theme.load, detail: needsGlass ? "Nur mit Glas" : nil)
             }
             .disabled(glass.tiltBlock != nil)
+            if glass.movesLight {
+                VStack(spacing: Theme.Space.s) {
+                    StaerkeRegler(title: "Stärke der Neigung", level: Binding(get: { model.data.settings.tiltLevel }, set: { level in model.update(\.settings, recompute: false) { $0.tiltLevel = level } }))
+                    NeigungBeispiel()
+                }
+                .padding(.vertical, Theme.Space.xs)
+            }
         } footer: {
             if glass.tiltBlock == .motion {
                 Sperrgrund(text: "In den iOS-Einstellungen ist „Bewegung reduzieren“ an. Deshalb bleibt das Licht ruhig.")

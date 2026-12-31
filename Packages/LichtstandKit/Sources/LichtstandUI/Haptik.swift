@@ -14,7 +14,7 @@ public enum Haptic: Sendable, CaseIterable {
     case select
     /// Selbst gezeichneter Schalter oder Haken umgelegt.
     case toggle
-    /// Ein Schritt am Schieberegler.
+    /// Ein Schritt am Schieberegler ohne `step`, siehe `StaerkeRegler`. Mit `step` spielt iOS.
     case slide
     /// Im Diagramm auf den nächsten Punkt gestrichen. Spielt `scrub(_:at:)` von selbst.
     case scrub

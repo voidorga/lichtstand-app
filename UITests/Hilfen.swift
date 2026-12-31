@@ -381,6 +381,24 @@ struct Bediener {
         tap(target, at: place, file: file, line: line) { XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '1'"), object: target)], timeout: 15) == .completed }
     }
 
+    /// Zieht einen Regler unter Appearance von einer Stelle zur anderen, beide von −5 bis 5 und auch zwischen zwei Stufen, und nennt, wie oft die App dabei spielte.
+    @discardableResult
+    func slide(_ name: String, from start: Double, to end: Double, file: StaticString = #filePath, line: UInt = #line) -> Int {
+        let slider = app.sliders[name].firstMatch
+        guard slider.waitForExistence(timeout: 8), reach(slider) else { XCTFail("Der Regler „\(name)“ fehlt", file: file, line: line); return 0 }
+        settle()
+        _ = Rueckruf.listens
+        let width = slider.frame.width, before = Rueckruf.haptics
+        // Der Knopf steht nie über dem Ende des Reglers, seine Mitte bleibt rund 19 Punkt davor.
+        func place(_ step: Double) -> XCUICoordinate {
+            let share = CGFloat(step + 5) / 10, across = 19 + (width - 38) * share
+            return slider.coordinate(withNormalizedOffset: CGVector(dx: across / width, dy: 0.5))
+        }
+        timed("Regler „\(name)“") { place(start).press(forDuration: 0.1, thenDragTo: place(end), withVelocity: .slow, thenHoldForDuration: 0.3) }
+        _ = Rueckruf.wait(1) { false }
+        return Rueckruf.haptics - before
+    }
+
     /// Zieht die Seite am linken Rand, dort liegt kein Knopf, und hält am Ende an. Höhen und Abstand vom Rand als Anteil des Bildschirms.
     /// `.slow` ohne Schwung, sonst rollt die Seite weiter als der Finger.
     func drag(from start: CGFloat, to end: CGFloat, x: CGFloat = 0.02, velocity: XCUIGestureVelocity = .default) {

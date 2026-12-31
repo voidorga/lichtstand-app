@@ -19,7 +19,8 @@ struct RootView: View {
             .tint(Theme.text)
             .preferredColorScheme(.dark)
             .ohneSilbentrennung()
-            .livingGlass(usesGlass: model.data.settings.usesGlass, followsTilt: model.data.settings.lightFollowsTilt)
+            .livingGlass(usesGlass: model.data.settings.usesGlass, followsTilt: model.data.settings.lightFollowsTilt,
+                         glassLevel: model.data.settings.glassLevel, tiltLevel: model.data.settings.tiltLevel)
             .tippwache()
             #if DEBUG
             .overlay(alignment: .topLeading) { AnfragenZaehler() }

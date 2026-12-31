@@ -1059,6 +1059,7 @@ final class AblaufTests: XCTestCase {
         XCTAssertFalse(on.isSelected, "Beide Glasarten sind gewählt")
         user.expectBelow("Nur mit Glas")
         XCTAssertFalse(tilt.isEnabled, "Ohne Glas lässt sich das Licht noch schalten"); XCTAssertEqual(tilt.value as? String, "0")
+        XCTAssertEqual(user.app.sliders.count, 0, "Ohne Glas steht dort noch ein Regler")
         user.settle(); user.photograph("appearance-ohne-glas", in: self)
 
         let bar = user.app.navigationBars["Appearance"]
@@ -1073,6 +1074,44 @@ final class AblaufTests: XCTestCase {
         XCTAssertTrue(tilt.isEnabled, "Mit Glas ist das Licht noch gesperrt"); XCTAssertEqual(tilt.value as? String, "1")
     }
 
+    /// Beide Regler in beide Richtungen: Jede Stufe spielt höchstens einmal, die Mitte ist wieder die Vorgabe, und die Wahl übersteht einen Neustart. Ohne ihren Schalter sind sie weg.
+    func testGlasRegler() {
+        let names = ["Stärke des Glases", "Stärke der Neigung"], own = ["-eigene", "-zugriffgefragt"]
+        func open(_ options: [String]) -> Bediener {
+            let user = Bediener("einstellungen", options: own + options)
+            user.tap("Appearance"); user.expect("Wetter anzeigen", timeout: 20); user.settle()
+            return user
+        }
+        func value(_ name: String, _ user: Bediener) -> String { user.app.sliders[name].firstMatch.value as? String ?? "" }
+        var user = open(["-frisch"])
+        for (name, short) in zip(names, ["glas", "neigung"]) {
+            let slider = user.app.sliders[name].firstMatch
+            _ = user.reach(slider); XCTAssertEqual(value(name, user), "Vorgabe", name)
+            user.settle(); user.photograph("regler-\(short)-vorgabe", in: self)
+            // Eine Stufe, eine Haptik. Beim langen Ziehen darf der Simulator Stufen überspringen, doppelt spielt trotzdem keine.
+            XCTAssertEqual(user.slide(name, from: 0, to: 1), 1, "\(name): Haptiken für eine Stufe"); XCTAssertEqual(value(name, user), "1 Stufe stärker", name)
+            XCTAssertEqual(user.slide(name, from: 1, to: 0), 1, "\(name): Haptiken für eine Stufe zurück"); XCTAssertEqual(value(name, user), "Vorgabe", name)
+            for (from, to, wanted) in [(0, 5, "5 Stufen stärker"), (5, -5, "5 Stufen schwächer"), (-5, 0, "Vorgabe"), (0, name == names[0] ? 5 : -5, name == names[0] ? "5 Stufen stärker" : "5 Stufen schwächer")] {
+                let count = user.slide(name, from: Double(from), to: Double(to))
+                XCTAssertEqual(value(name, user), wanted, "\(name) von \(from) nach \(to)")
+                XCTAssertTrue((1...abs(to - from)).contains(count), "\(name) von \(from) nach \(to): \(count) Haptiken")
+                user.settle(); user.photograph("regler-\(short)-\(to)", in: self)
+            }
+        }
+        user = open([])
+        for (name, wanted) in zip(names, ["5 Stufen stärker", "5 Stufen schwächer"]) {
+            _ = user.reach(user.app.sliders[name].firstMatch); XCTAssertEqual(value(name, user), wanted, "\(name) ist nach dem Neustart vergessen")
+        }
+        user.toggle("Licht folgt der Neigung")
+        XCTAssertTrue(user.app.sliders[names[1]].waitForNonExistence(timeout: 10), "Ohne „Licht folgt der Neigung“ steht der Regler noch da")
+        user.settle(); user.photograph("regler-ohne-neigung", in: self)
+        user.toggle("Licht folgt der Neigung", turnsOn: true)
+        XCTAssertTrue(user.app.sliders[names[1]].waitForExistence(timeout: 10), "Der Regler kommt nicht zurück"); XCTAssertEqual(value(names[1], user), "5 Stufen schwächer")
+        let off = user.app.buttons["Ohne Glas"].firstMatch; _ = user.reach(off); user.tap(off) { off.isSelected }
+        user.settle(); XCTAssertEqual(user.app.sliders.count, 0, "Ohne Glas steht dort noch ein Regler")
+        user.photograph("regler-ohne-glas", in: self)
+    }
+
     /// „Transparenz reduzieren“ und „Bewegung reduzieren“ sperren, was dann nichts bewirkt, und nennen den Grund.
     func testAppearanceGesperrt() {
         for (option, sentence, locksGlass) in [("-transparenz-reduziert", "Nur mit Glas", true), ("-bewegung-reduziert", "Deshalb bleibt das Licht ruhig", false)] {
@@ -1084,6 +1123,8 @@ final class AblaufTests: XCTestCase {
             user.expectBelow(sentence)
             let tilt = user.element("Licht folgt der Neigung", in: .switch)
             XCTAssertFalse(tilt.isEnabled, "\(option): Das Licht lässt sich noch schalten"); XCTAssertEqual(tilt.value as? String, "0")
+            XCTAssertFalse(user.app.sliders["Stärke der Neigung"].exists, "\(option): Der Regler für die Neigung steht noch da")
+            if locksGlass { XCTAssertFalse(user.app.sliders["Stärke des Glases"].exists, "\(option): Der Regler für das Glas steht noch da") }
             user.settle(); user.photograph("appearance\(option)", in: self)
         }
     }

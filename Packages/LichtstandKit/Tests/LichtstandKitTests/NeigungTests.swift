@@ -26,17 +26,17 @@ struct NeigungTests {
         #expect(GlassTilt.center(9) == GlassTilt.center(1))
     }
 
-    @Test func ruhigeHandZeichnetNichtsNeu() {
-        var tilt = GlassTilt()
+    @Test(arguments: [GlassLevel.weakest, .standard, .strongest]) func ruhigeHandZeichnetNichtsNeu(level: GlassLevel) {
+        var tilt = GlassTilt(level: level)
         let hand: [Double] = (0..<500).map { 0.012 * sin(Double($0)) }
         let count = redraws(&tilt, hand)
         #expect(count == 0)
         #expect(tilt.place == 0)
     }
 
-    @Test func wandertSanftUndKommtZurRuhe() {
-        var tilt = GlassTilt()
-        let goal = GlassTilt.target(gravityX: 0.3)
+    @Test(arguments: [GlassLevel.weakest, .standard, .strongest]) func wandertSanftUndKommtZurRuhe(level: GlassLevel) {
+        var tilt = GlassTilt(level: level)
+        let goal = GlassTilt.target(gravityX: 0.3, level: level)
         var last = 0.0, steps: [Double] = []
         for _ in 0..<100 {
             _ = tilt.take(gravityX: 0.3)
@@ -45,7 +45,7 @@ struct NeigungTests {
         // Kein Sprung, kein Überschwingen, nach einer halben Sekunde fast da.
         #expect(steps.allSatisfy { $0 <= abs(goal) * GlassTilt.share + 0.0001 })
         #expect(steps.prefix(Int(GlassTilt.rate / 2)).reduce(0, +) > abs(goal) * 0.9)
-        #expect(tilt.place >= goal && abs(tilt.place - goal) <= GlassTilt.calm)
+        #expect(tilt.place >= goal && abs(tilt.place - goal) <= tilt.calm)
         // Danach steht es, solange die Hand ruhig bleibt.
         let count = redraws(&tilt, [Double](repeating: 0.303, count: 100))
         #expect(count == 0)
@@ -56,7 +56,7 @@ struct NeigungTests {
         let slow: [Double] = (0...1000).map { 0.4 * Double($0) / 1000 }
         let count = redraws(&tilt, slow)
         #expect(count > 0)
-        #expect(abs(tilt.place - GlassTilt.target(gravityX: 0.4)) <= GlassTilt.threshold)
+        #expect(abs(tilt.place - GlassTilt.target(gravityX: 0.4)) <= tilt.threshold)
     }
 
     @Test func unbrauchbareMessung() {
