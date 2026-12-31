@@ -12,6 +12,8 @@ struct FotoAufnahme<Status: View>: View {
     private struct Draft { let photo: CleanPhoto, image: UIImage, date: Date }
 
     let note: String, openPhotos: (() -> Void)?
+    /// Ein Blatt liegt darüber. Solange ruht die Kamera.
+    var isCovered = false
     var keepsAtOnce = false
     var overlay: AnyView?
     @ViewBuilder let status: () -> Status
@@ -33,8 +35,9 @@ struct FotoAufnahme<Status: View>: View {
             .umbruchwache()
             // Größer nähmen die Knöpfe auf einem kleinen iPhone dem Bild den Platz.
             .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-            .task { await camera.open() }
+            .task { if !isCovered { await camera.open() } }
             .onDisappear { camera.close() }
+            .onChange(of: isCovered) { _, covered in if covered { camera.close() } else { Task { await camera.open() } } }
             .onChange(of: scenePhase) { _, phase in if phase == .active, camera.phase == .denied || camera.phase == .broken { Task { await camera.open() } } }
             .onChange(of: picked) { if let item = picked { picked = nil; read(date: nil) { try? await item.loadTransferable(type: Data.self) } } }
     }
@@ -116,7 +119,7 @@ struct FotoAufnahme<Status: View>: View {
                             .background(LinearGradient(colors: [Theme.Fitness.albumTop, Theme.Fitness.albumEnd], startPoint: .topLeading, endPoint: .bottomTrailing), in: .rect(cornerRadius: 17, style: .continuous))
                             .overlay { RoundedRectangle(cornerRadius: 17, style: .continuous).strokeBorder(Theme.Fitness.barRim, lineWidth: 1) }.contentShape(.rect)
                     }
-                    .buttonStyle(.tap).accessibilityLabel("Fotos öffnen")
+                    .buttonStyle(.tap).disabled(camera.isShooting || isReading).accessibilityLabel("Fotos öffnen")
                 } else { empty }
                 Spacer()
                 Button(action: shoot) {
@@ -125,7 +128,7 @@ struct FotoAufnahme<Status: View>: View {
                 .buttonStyle(.tap).disabled(!canShoot).opacity(camera.phase == .live ? 1 : 0.4).accessibilityLabel("Foto aufnehmen").accessibilityIdentifier("ausloeser")
                 Spacer()
                 if camera.canSwitch {
-                    Button { Task { await camera.switchSide() } } label: { FotoKnopf("arrow.triangle.2.circlepath.camera", size: 54, fill: Theme.Fitness.glass, hasRim: false) }
+                    Button { Task { if await !camera.switchSide(), camera.phase == .live { fail(.notSwitched) } } } label: { FotoKnopf("arrow.triangle.2.circlepath.camera", size: 54, fill: Theme.Fitness.glass, rim: Theme.Fitness.rim) }
                         .buttonStyle(.tap).disabled(!canShoot).accessibilityLabel("Kamera wechseln")
                 } else { empty }
             }
@@ -248,14 +251,14 @@ enum FotoEingang {
 
 /// Runder Knopf über einem Foto.
 struct FotoKnopf: View {
-    let symbol: String, size: CGFloat, fill: Color, sign: Color, hasRim: Bool
-    init(_ symbol: String, size: CGFloat = 46, fill: Color = Theme.Fitness.cameraKnob, sign: Color = Theme.text, hasRim: Bool = true) {
-        self.symbol = symbol; self.size = size; self.fill = fill; self.sign = sign; self.hasRim = hasRim
+    let symbol: String, size: CGFloat, fill: Color, sign: Color, rim: Color
+    init(_ symbol: String, size: CGFloat = 46, fill: Color = Theme.Fitness.cameraKnob, sign: Color = Theme.text, rim: Color = Theme.Fitness.barRim) {
+        self.symbol = symbol; self.size = size; self.fill = fill; self.sign = sign; self.rim = rim
     }
     var body: some View {
         Image(systemName: symbol).font(.system(size: size * 0.4, weight: .semibold)).foregroundStyle(sign)
             .frame(width: size, height: size).background(fill, in: .circle)
-            .overlay { if hasRim { Circle().strokeBorder(Theme.Fitness.barRim, lineWidth: 1) } }.contentShape(.circle)
+            .overlay { Circle().strokeBorder(rim, lineWidth: 1) }.contentShape(.circle)
     }
 }
 

@@ -104,6 +104,8 @@ struct TeilenInhalt: View {
                 let isOn = item == overlay
                 Button { withAnimation(.snappy) { position = item } } label: {
                     Capsule().fill(isOn ? Theme.text : Theme.Fitness.dot).frame(width: isOn ? 18 : 7, height: 7).tapSquare()
+                        // Die Flächen überlappen sich wie im Entwurf. Ein Tipp gilt dem Punkt, der ihm am nächsten liegt.
+                        .contentShape(.interaction, Rectangle().size(width: 20, height: 44).offset(x: 12))
                 }
                 .buttonStyle(.tap(.select)).accessibilityLabel("Overlay \(item.rawValue)").accessibilityAddTraits(isOn ? .isSelected : [])
             }
@@ -230,7 +232,8 @@ private struct TeilVorschau: View {
         let scale = height / CGFloat(ShareFormat.story.height), side = CGFloat(format.width) * scale, tall = CGFloat(format.height) * scale, shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
         ScrollView(.horizontal) {
             HStack(spacing: 28) {
-                ForEach(ShareOverlay.allCases) { item in
+                // `scrollPosition` vergleicht mit der Kennung aus `ForEach`, sie braucht deshalb denselben Typ.
+                ForEach(ShareOverlay.allCases, id: \.self) { item in
                     ZStack {
                         shape.fill(Theme.Fitness.pane).frame(width: side * 0.935, height: tall * 0.874)
                             .visualEffect { content, proxy in content.opacity(Self.distance(proxy)) }

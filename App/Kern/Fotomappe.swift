@@ -5,7 +5,7 @@ import SwiftUI
 import UIKit
 
 enum FotoFehler: LocalizedError {
-    case unreadable, notLoaded, notSaved, notRemoved, outdated, full, trainingGone, notChanged, notTaken, notDrawn
+    case unreadable, notLoaded, notSaved, notRemoved, outdated, full, trainingGone, notChanged, notTaken, notDrawn, notSwitched
 
     var errorDescription: String? {
         switch self {
@@ -19,6 +19,7 @@ enum FotoFehler: LocalizedError {
         case .notChanged: "Die Sicherung ließ sich nicht umstellen. Versuch es noch einmal."
         case .notTaken: "Das Foto hat nicht geklappt. Versuch es noch einmal."
         case .notDrawn: "Das Bild ließ sich nicht erstellen. Versuch es noch einmal."
+        case .notSwitched: "Die andere Kamera startet nicht. Versuch es noch einmal."
         }
     }
 }

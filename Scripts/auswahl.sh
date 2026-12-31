@@ -149,7 +149,7 @@ App/Bereiche/Training/TrainingsfotosBeispiel.swift||Kopfleiste/testTraining Kraf
 App/Bereiche/Training/Fotosicherung.swift||Kraft/testTrainingsfotoInFotosSichern Kraft/testTeilenFertig
 App/Bereiche/Training/Fotostreifen.swift||Kraft/testTrainingsfotosImDetail Kraft/testTeilenFertig
 App/Bereiche/Training/Trainingsfotos*||Kraft/testTrainingsfotos Kraft/testTrainingsfotosFehler Kraft/testTrainingsfotosGross Kopfleiste/testTraining
-App/Bereiche/Training/TrainingKamera.swift||Kraft/testTrainingsfotos Kraft/testTrainingsfotosFehler
+App/Bereiche/Training/TrainingKamera.swift||Kraft/testTrainingsfotos Kraft/testTrainingsfotosFehler Kraft/testWiederholungenNachDerKamera
 App/Bereiche/Training/Kamera*||Kraft/testTrainingsfotos Kraft/testTrainingsfotosFehler
 App/Bereiche/Training/Foto*||Kraft/testTrainingsfotos Kraft/testTrainingsfotosFehler Kraft/testTrainingsfotosGross
 App/Bereiche/Training/KraftAnzeige.swift||Kraft/testInsel Unterseiten/testLiveAktivitaet KraftLeiste/testNeustartUndLoeschen KraftLeiste/testDatenwechsel

@@ -93,7 +93,7 @@ struct AbschlussKamera: View {
 
     var body: some View {
         let facts = model.shareFacts(session), generation = model.dataGeneration
-        FotoAufnahme(note: "Kommt zu „\(session.title)“.", openPhotos: { showsPhotos = true }, keepsAtOnce: true, overlay: AnyView(text(facts))) {
+        FotoAufnahme(note: "Kommt zu „\(session.title)“.", openPhotos: { showsPhotos = true }, isCovered: showsPhotos, keepsAtOnce: true, overlay: AnyView(text(facts))) {
             if let line = facts.summary {
                 FotoKapsel {
                     HStack(spacing: Theme.Space.s) {

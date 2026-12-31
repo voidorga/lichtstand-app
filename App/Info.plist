@@ -71,8 +71,8 @@
 	<key>NSMotionUsageDescription</key>
 	<string>Lichtstand lässt das Licht auf den Karten der Neigung deines iPhones folgen. Die Bewegungsdaten bleiben auf dem Gerät und werden nicht gespeichert.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
-	<string>Lichtstand legt ein Trainingsfoto in deine Fotos, wenn du dort auf „Sichern“ tippst. Deine übrigen Fotos sieht die App nicht.</string>
+	<string>Lichtstand legt ein Trainingsfoto oder ein Bild zum Teilen in deine Fotos, wenn du auf „Sichern“ oder „Bild sichern“ tippst. Deine übrigen Fotos sieht die App nicht.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Mit der Kamera liest Lichtstand Strichcodes von Lebensmitteln und fotografiert dein Essen, wenn du das willst. Diese Bilder werden nicht gespeichert. Außerdem scannst du damit auf Wunsch Befunde und andere Dokumente und nimmst dein Profilbild und Fotos während deines Trainings auf. Sie bleiben auf deinem iPhone und in dessen Sicherung, Trainingsfotos nur, wenn du das einschaltest. Ein Foto verlässt dein iPhone nur mit deiner Zustimmung, um dein Essen zu schätzen oder deine Frage im Gespräch zu beantworten.</string>
+	<string>Mit der Kamera liest Lichtstand Strichcodes von Lebensmitteln und fotografiert dein Essen, wenn du das willst. Diese Bilder werden nicht gespeichert. Außerdem scannst du damit auf Wunsch Befunde und andere Dokumente und nimmst dein Profilbild und Fotos während und nach deinem Training auf. Sie bleiben auf deinem iPhone und in dessen Sicherung, Trainingsfotos nur, wenn du das einschaltest. Ein Foto verlässt dein iPhone nur mit deiner Zustimmung, um dein Essen zu schätzen oder deine Frage im Gespräch zu beantworten, oder wenn du es selbst teilst.</string>
 </dict>
 </plist>

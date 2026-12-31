@@ -16,6 +16,8 @@ struct KraftView: View {
     @State private var showsCamera = false
     /// Das Foto, das gerade dazukam. Der Hinweis verschwindet von selbst.
     @State private var savedPhoto: StoredPhoto?
+    /// Wartet, bis die Kamera zu ist. Vorher sähe und hörte es niemand.
+    @State private var keptPhoto: StoredPhoto?
     /// Geräte mit Balken für die Home-Geste halten unten schon Platz frei.
     @State private var hasHomeBar = true
     @FocusState private var focus: SatzFeld?
@@ -30,7 +32,7 @@ struct KraftView: View {
                 .onChange(of: control.current?.id) { Task { await control.rowSettled(); if focus == nil { showCurrent(reader) } } }
         }
         // Von „Wiederholungen eintragen“ auf dem Sperrbildschirm. War die Seite noch offen, erscheint sie nicht neu.
-        .onChange(of: control.fieldRequests) { if sheet == nil { openMissingField() } }
+        .onChange(of: control.fieldRequests) { openMissingField() }
         .background { KraftGrund(stage: control.stage) }
         .umbruchwache()
         // Hinter dem Abschluss steht schon wieder die App. Dafür verschwinden Seite und Blattgrund.
@@ -41,19 +43,21 @@ struct KraftView: View {
         // Zum Knopf der Leiste. Hier außen, weil sie verschwindet, sobald ein Feld offen ist.
         .haptic(at: .bar, of: control)
         .modifier(KraftSignale(control: control))
-        // Unter der Kamera läuft die Seite weiter, sonst käme dort eine Mitteilung zum Pausenende und der Bildschirm ginge aus.
-        .onDisappear { control.saveNow(); if !showsCamera || control.isClosed { setVisible(false) } }
-        .fullScreenCover(isPresented: $showsCamera, onDismiss: { if !control.isClosed { setVisible(true) } }) { TrainingKamera(training: control.id, kept: { savedPhoto = $0 }) }
+        // Unter Kamera und großem Foto läuft die Seite weiter, sonst käme dort eine Mitteilung zum Pausenende und der Bildschirm ginge aus.
+        // Schließt alles auf einmal, meldet es die Wurzel (`OffenesTraining`).
+        .onDisappear { control.saveNow(); if !isCovered || control.isClosed { Self.setVisible(false) } }
+        .fullScreenCover(isPresented: $showsCamera, onDismiss: cameraClosed) { TrainingKamera(training: control.id, kept: { keptPhoto = $0 }) }
         .task(id: savedPhoto?.id) {
-            guard savedPhoto != nil else { return }
+            guard let id = savedPhoto?.id else { return }
             AccessibilityNotification.Announcement("Foto gesichert").post()
             await Kurzmeldung.wait(.seconds(2.5))
-            if !Task.isCancelled { savedPhoto = nil }
+            // Auch, wenn inzwischen eine andere Seite darüberliegt: Danach soll derselbe Hinweis nicht noch einmal kommen.
+            if savedPhoto?.id == id { savedPhoto = nil }
         }
         .onChange(of: scenePhase) { _, phase in if phase != .active { control.saveNow() } }
         // Nach dem Sichern schließt mit dem Abschluss auch diese Seite, egal ob über einen Knopf oder durch Wischen.
-        .sheet(item: $sheet, onDismiss: { if control.finished != nil { dismiss() } }) { sheet in sheetContent(sheet) }
-        .onChange(of: control.finished == nil) { setVisible(false) }
+        .sheet(item: $sheet, onDismiss: { if control.finished != nil { dismiss() } else { openMissingField() } }) { sheet in sheetContent(sheet) }
+        .onChange(of: control.finished == nil) { Self.setVisible(false) }
         .rueckfrage("Training beenden?", isPresented: $asksFinish) {
             if control.doneSets > 0 { Button("Beenden und sichern") { Haptic.tap.play(); afterQuestion { sheet = .finish } } }
             Button("Training verwerfen", role: .destructive) { Haptic.tap.play(); afterQuestion { asksDiscard = true } }
@@ -71,26 +75,38 @@ struct KraftView: View {
     }
 
     /// Während des Trainings bleibt der Bildschirm an, und das Pausenende kommt als Haptik und Ton.
-    private func setVisible(_ visible: Bool) {
+    static func setVisible(_ visible: Bool) {
         UIApplication.shared.isIdleTimerDisabled = visible
         KraftMitteilung.isTrainingVisible = visible
     }
 
     private func appear(_ reader: ScrollViewProxy) {
-        setVisible(true)
+        // Unter dem Abschluss kommt die Seite noch einmal hervor, etwa hinter einem großen Foto. Dann ist das Training schon zu Ende.
+        guard !control.isClosed else { return }
+        Self.setVisible(true)
         photos.load(control.id, model)
         control.showActivity()
         Task { showCurrent(reader) }
         openMissingField()
     }
 
-    /// Öffnet das Feld, dem beim Haken außerhalb der Seite die Menge fehlte.
+    /// Ein Blatt, die Kamera oder ein Foto liegt über der Seite.
+    private var isCovered: Bool { showsCamera || sheet != nil }
+
+    private func cameraClosed() {
+        guard !control.isClosed else { return }
+        savedPhoto = keptPhoto; keptPhoto = nil
+        openMissingField()
+    }
+
+    /// Öffnet das Feld, dem beim Haken außerhalb der Seite die Menge fehlte. Liegt etwas darüber, wartet es, bis das zu ist.
     private func openMissingField() {
-        guard let field = control.missingField else { return }
+        guard !isCovered, let field = control.missingField else { return }
         control.missingField = nil
         Task {
             // Vorher ist das Blatt noch unterwegs, und iOS öffnete keine Tastatur.
             try? await Task.sleep(for: .milliseconds(600))
+            guard !isCovered else { control.missingField = field; return }
             guard control.set(field.setID)?.done == false else { return }
             focus = field
             // Der Haken war in der kleinen Leiste, dort hat es niemand gehört. Mit Vorrang, sonst ginge es unter, wenn VoiceOver zum Feld springt.

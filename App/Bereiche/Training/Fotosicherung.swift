@@ -7,8 +7,9 @@ import SwiftUI
 /// Der einzige Weg dorthin (`Scripts/pruefe.sh`).
 @MainActor @Observable final class Fotosicherung {
     private(set) var isBusy = false
-    /// Zählt mit, damit der Hinweis nach jedem gesicherten Foto neu erscheint.
-    private(set) var savedCount = 0
+    /// „Bild gesichert“ steht da. Hier und nicht in der Ansicht: Verschwindet die kurz unter einer anderen Seite, meldete sie sonst dasselbe Foto noch einmal.
+    private(set) var showsSaved = false
+    @ObservationIgnored private var notice: Task<Void, Never>?
     var isDenied = false
     var hasFailed = false
 
@@ -20,7 +21,17 @@ import SwiftUI
         isBusy = true
         defer { isBusy = false }
         guard await Self.isAllowed() else { isDenied = true; return false }
-        do { try await Self.write(file, date: date); savedCount += 1; Haptic.success.play(); return true } catch { Haptic.warning.play(); hasFailed = true; return false }
+        do { try await Self.write(file, date: date); Haptic.success.play(); tell(); return true } catch { Haptic.warning.play(); hasFailed = true; return false }
+    }
+
+    private func tell() {
+        notice?.cancel()
+        showsSaved = true
+        AccessibilityNotification.Announcement("Bild gesichert").post()
+        notice = Task {
+            await Kurzmeldung.wait(.seconds(2.5))
+            if !Task.isCancelled { showsSaved = false }
+        }
     }
 
     private nonisolated static func isAllowed() async -> Bool {
@@ -42,26 +53,18 @@ import SwiftUI
 /// „Bild gesichert“, verschwindet von selbst.
 struct FotosicherungMeldung: View {
     let saving: Fotosicherung
-    @State private var isShown = false
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
 
     var body: some View {
         ZStack {
-            if isShown {
+            if saving.showsSaved {
                 FotoMeldung(text: "Bild gesichert") {
                     Image(systemName: "checkmark").font(.system(size: 17, weight: .semibold)).foregroundStyle(Theme.Fitness.onSign).padding(.leading, Theme.Space.xs)
                 }
                 .transition(.opacity)
             }
         }
-        .animation(reducesMotion ? nil : .easeOut(duration: 0.25), value: isShown).allowsHitTesting(false)
-        .task(id: saving.savedCount) {
-            guard saving.savedCount > 0 else { return }
-            isShown = true
-            AccessibilityNotification.Announcement("Bild gesichert").post()
-            await Kurzmeldung.wait(.seconds(2.5))
-            if !Task.isCancelled { isShown = false }
-        }
+        .animation(reducesMotion ? nil : .easeOut(duration: 0.25), value: saving.showsSaved).allowsHitTesting(false)
     }
 }
 
