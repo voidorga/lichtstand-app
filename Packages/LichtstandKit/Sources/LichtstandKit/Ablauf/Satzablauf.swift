@@ -110,6 +110,18 @@ public extension StrengthSession {
         return max(0, seconds)
     }
 
+    /// Zeit in den erledigten Sätzen, ohne die Pausen dazwischen. `nil`, sobald einem davon Beginn oder Ende fehlt: Dann wäre die Summe zu klein.
+    var secondsInSets: TimeInterval? {
+        let done: [StrengthSet] = blocks.flatMap(\.sets).filter(\.done)
+        guard !done.isEmpty else { return nil }
+        var sum: TimeInterval = 0
+        for set in done {
+            guard let from = set.startedAt, let to = set.finishedAt else { return nil }
+            sum += activeSeconds(from: from, to: to)
+        }
+        return sum
+    }
+
     /// So lange war nach diesem Satz wirklich Pause: bis der nächste begann. `nil`, solange keiner begonnen hat oder die Zeiten fehlen.
     func restTaken(after id: UUID) -> TimeInterval? {
         guard let place = self.place(of: id), let finished = blocks[place.block].sets[place.set].finishedAt else { return nil }
