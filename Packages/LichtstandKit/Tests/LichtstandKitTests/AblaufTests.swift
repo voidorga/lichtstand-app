@@ -115,6 +115,15 @@ import Testing
         #expect(undo.authorName == "Assistent")
     }
 
+    /// Der gespeicherte Name bleibt, wie er in alten Einträgen steht, nur die Anzeige heißt anders.
+    @Test func verbindungOhneNamen() throws {
+        let source = ChangeRecord.Source.connection(id: UUID(), name: ChangeRecord.Source.unknownName)
+        let record = ChangeRecord(id: UUID(), date: Date(timeIntervalSince1970: 0), source: source, actionID: "log_drink", summary: "300 ml Wasser", state: .applied)
+        let data = try JSONEncoder().encode(record)
+        #expect(String(decoding: data, as: UTF8.self).contains("Eigene KI") && record.authorName == "Eine verbundene KI" && record.authorAfterVon == "einer verbundenen KI" && source.shortName == "die KI")
+        #expect(try JSONDecoder().decode(ChangeRecord.self, from: data) == record)
+    }
+
     /// Der Nutzer hat das Objekt schon selbst entfernt: Nach seiner Bestätigung ist die Zeile abgeschlossen.
     @Test func zuruecknehmenNachEigenemLoeschen() async throws {
         let calls: [(String, JSONValue)] = [

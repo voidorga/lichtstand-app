@@ -43,6 +43,7 @@ struct BlutalterKarte: View {
         case .missing(let day, let names, let inexact):
             card(missing(day, names, inexact)) {
                 Button(ganz: "Fehlende eintragen") {
+                    Haptic.tap.play()
                     let wanted = PhenoAge.markerIDs.filter { id in LabCatalog.find(id).map { (names + inexact).contains($0.name) } ?? false }
                     entry = Missing(day: day, markers: wanted)
                 }
@@ -53,7 +54,7 @@ struct BlutalterKarte: View {
             card(check(day, names)) { EmptyView() }
         case .noBirthDate:
             card("Dafür braucht Lichtstand dein Geburtsdatum.") {
-                NavigationLink { ProfilView() } label: { Text.ganz("Profil öffnen") }.buttonStyle(.glass).controlSize(.large)
+                NavigationLink { ProfilView().arrivalHaptic() } label: { Text.ganz("Profil öffnen") }.buttonStyle(.glass).controlSize(.large)
             }
         case .outOfAge:
             card("Die Formel ist für 20 bis 84 Jahre geprüft.") { EmptyView() }

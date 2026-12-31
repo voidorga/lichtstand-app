@@ -67,7 +67,7 @@ struct FotoBlatt: View {
                         sources
                         // Ohne ein weiteres Foto gäbe es hierzu nichts zu beachten.
                         reports
-                        Text.ganz("Claude bekommt das Foto mit deiner Frage und mit jeder weiteren in diesem Gespräch. Lichtstand verkleinert es, entfernt Ort und Aufnahmedaten und speichert es nicht. Achte darauf, was sonst darauf zu sehen ist.")
+                        Text.ganz("Das Foto geht mit deiner Frage und mit jeder weiteren in diesem Gespräch an Claude von Anthropic. Lichtstand verkleinert es, entfernt Ort und Aufnahmedaten und speichert es nicht. Achte darauf, was sonst darauf zu sehen ist.")
                             .font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -79,7 +79,7 @@ struct FotoBlatt: View {
             .unterLeisteAusblenden().untenFest { Notrufzeile.talk.onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { barHeight = $0 } }
             .pageBackground(Theme.sleep)
             .navigationTitle("Foto anhängen").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { Haptic.tap.play(); dismiss() } } }
         }
         .blattHoehe(detents)
         .task { await server.loadAccount() }
@@ -105,7 +105,7 @@ struct FotoBlatt: View {
     private var sources: some View {
         VStack(spacing: 0) {
             if hasCamera {
-                Button { openCamera() } label: { row("Foto aufnehmen", "camera.fill") }.buttonStyle(.plain)
+                Button { openCamera() } label: { row("Foto aufnehmen", "camera.fill") }.buttonStyle(.tap)
                 Divider().overlay(Theme.line).padding(.leading, Theme.Space.l)
             }
             picker
@@ -116,7 +116,7 @@ struct FotoBlatt: View {
     @ViewBuilder private var picker: some View {
         #if DEBUG
         if Probefoto.isOn {
-            Button { take(Probefoto.next()?.photo) } label: { row("Foto auswählen", "photo.fill") }.buttonStyle(.plain)
+            Button { take(Probefoto.next()?.photo) } label: { row("Foto auswählen", "photo.fill") }.buttonStyle(.tap)
         } else { systemPicker }
         #else
         systemPicker
@@ -124,7 +124,7 @@ struct FotoBlatt: View {
     }
 
     private var systemPicker: some View {
-        PhotosPicker(selection: $picked, matching: .images) { row(isReading ? "Foto wird gelesen" : "Foto auswählen", "photo.fill") }.buttonStyle(.plain)
+        PhotosPicker(selection: $picked, matching: .images) { row(isReading ? "Foto wird gelesen" : "Foto auswählen", "photo.fill") }.buttonStyle(.tap)
     }
 
     private func row(_ title: String, _ symbol: String) -> some View {
@@ -171,7 +171,7 @@ struct FotoBlatt: View {
     private var reports: some View {
         VStack(alignment: .leading, spacing: 2) {
             Label { Text.ganz("Bitte keine Befunde fotografieren.").fontWeight(.semibold).foregroundStyle(Theme.text) } icon: { Image(systemName: "hand.raised.fill").foregroundStyle(Theme.attention) }.labelStyle(ZeichenUeberText())
-            Text.ganz("Lichtstand wertet keine Laborbefunde aus. Laborwerte trägst du unter Körper selbst ein, sie bleiben auf deinem iPhone.").font(.footnote).foregroundStyle(Theme.textSoft)
+            Text.ganz("Fotos im Gespräch wertet Lichtstand nicht als Befund aus. Leg ihn in Biologie unter „Dokumente“ ab. Dort liest ihn nur dein iPhone.").font(.footnote).foregroundStyle(Theme.textSoft)
         }
         .font(.subheadline).fixedSize(horizontal: false, vertical: true)
     }
@@ -211,7 +211,7 @@ struct AnhangLeiste: View {
                 Button(action: remove) {
                     Image(systemName: "xmark").font(.system(size: 13, weight: .bold)).foregroundStyle(Theme.textSoft).tapSquare()
                 }
-                .buttonStyle(.plain).accessibilityLabel("Foto entfernen")
+                .buttonStyle(.tap).accessibilityLabel("Foto entfernen")
             }
             .padding(Theme.Space.xs).glassEffect(.regular, in: .rect(cornerRadius: 18)).padding(.horizontal, Theme.Space.l)
             if showsQuestions { questions }
@@ -225,7 +225,7 @@ struct AnhangLeiste: View {
             GlassEffectContainer(spacing: Theme.Space.s) {
                 HStack(spacing: Theme.Space.s) {
                     ForEach(PhotoQuestion.allCases, id: \.self) { question in
-                        Button { ask(question) } label: {
+                        Button { Haptic.tap.play(); ask(question) } label: {
                             Label(question.rawValue, systemImage: question.symbol).lineLimit(1).font(.footnote.weight(.semibold)).foregroundStyle(Theme.text).padding(.horizontal, Theme.Space.xs).frame(minHeight: 32)
                         }
                         .buttonStyle(.glass)

@@ -7,16 +7,17 @@ import SwiftUI
 /// `discards`: Das X verwirft Eingetragenes, weil erst eine Handlung speichert. VoiceOver liest dann „Abbrechen“ statt „Schließen“.
 /// `subtitle`: ruhige Zeile unter dem Titel, etwa die Übung. `look`: im Bereich Fitness `.fitness`, dort sind X und Flächen größer und grauer.
 public struct CompactSheet<Content: View, Actions: View>: View {
-    private let title: String, subtitle: String?, look: SheetLook, pinsActions: Bool, discards: Bool, link: SheetLink?, content: Content, actions: Actions, discard: (() -> Void)?
+    private let title: String, subtitle: String?, look: SheetLook, pinsActions: Bool, discards: Bool, isLocked: Bool, link: SheetLink?, content: Content, actions: Actions, discard: (() -> Void)?
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var headHeight: CGFloat = 0
     @State private var contentHeight: CGFloat = 0
     /// Nur fest stehende Handlungen, sonst zählen sie zum Inhalt.
     @State private var actionHeight: CGFloat = 0
 
-    public init(_ title: String, subtitle: String? = nil, look: SheetLook = .standard, pinsActions: Bool = false, discards: Bool = false, link: SheetLink? = nil,
+    /// `isLocked`: Das X wartet, etwa während des Sicherns. „Abbrechen“ verspräche sonst etwas, das nicht mehr geht.
+    public init(_ title: String, subtitle: String? = nil, look: SheetLook = .standard, pinsActions: Bool = false, discards: Bool = false, isLocked: Bool = false, link: SheetLink? = nil,
                 @ViewBuilder content: () -> Content, @ViewBuilder actions: () -> Actions = { EmptyView() }, discard: (() -> Void)? = nil) {
-        self.title = title; self.subtitle = subtitle; self.look = look; self.pinsActions = pinsActions; self.discards = discards; self.link = link; self.content = content(); self.actions = actions(); self.discard = discard
+        self.title = title; self.subtitle = subtitle; self.look = look; self.pinsActions = pinsActions; self.discards = discards; self.isLocked = isLocked; self.link = link; self.content = content(); self.actions = actions(); self.discard = discard
     }
 
     private var isFull: Bool { typeSize.isAccessibilitySize }
@@ -24,7 +25,7 @@ public struct CompactSheet<Content: View, Actions: View>: View {
 
     public var body: some View {
         VStack(spacing: 0) {
-            SheetHead(title, subtitle: subtitle, look: look, discards: discards, link: link, discard: discard).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headHeight = $0 }
+            SheetHead(title, subtitle: subtitle, look: look, discards: discards, isLocked: isLocked, link: link, discard: discard).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headHeight = $0 }
             ScrollView {
                 VStack(spacing: look == .fitness ? 14 : Theme.Space.xl) {
                     content
@@ -64,15 +65,15 @@ public struct SheetLink {
 
 /// Kopf eines kleinen Blatts. Der Titel steht mittig zwischen zwei gleich breiten Seiten und rollt nicht mit.
 public struct SheetHead: View {
-    private let title: String, subtitle: String?, look: SheetLook, discards: Bool, link: SheetLink?, discard: (() -> Void)?
+    private let title: String, subtitle: String?, look: SheetLook, discards: Bool, isLocked: Bool, link: SheetLink?, discard: (() -> Void)?
     @Environment(\.dismiss) private var dismiss
-    public init(_ title: String, subtitle: String? = nil, look: SheetLook = .standard, discards: Bool = false, link: SheetLink? = nil, discard: (() -> Void)? = nil) {
-        self.title = title; self.subtitle = subtitle; self.look = look; self.discards = discards; self.link = link; self.discard = discard
+    public init(_ title: String, subtitle: String? = nil, look: SheetLook = .standard, discards: Bool = false, isLocked: Bool = false, link: SheetLink? = nil, discard: (() -> Void)? = nil) {
+        self.title = title; self.subtitle = subtitle; self.look = look; self.discards = discards; self.isLocked = isLocked; self.link = link; self.discard = discard
     }
 
     public var body: some View {
         HStack(alignment: .center, spacing: Theme.Space.s) {
-            Button { discard?(); dismiss() } label: { cross.tapSquare() }.buttonStyle(.tap).accessibilityLabel(discards ? "Abbrechen" : "Schließen")
+            Button { discard?(); dismiss() } label: { cross.tapSquare() }.buttonStyle(TapButtonStyle(dims: false)).accessibilityLabel(discards ? "Abbrechen" : "Schließen").disabled(isLocked)
             VStack(spacing: 0) {
                 Text.ganz(title).font(.headline).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("blatt-titel")     // so erkennen die Bedientests ein offenes Blatt ohne Kopfleiste
@@ -105,13 +106,11 @@ public struct SheetHead: View {
 public struct RisingPage<Content: View>: View {
     private let content: Content
     @Environment(\.dismiss) private var dismiss
-    @State private var closings = 0
     public init(@ViewBuilder _ content: () -> Content) { self.content = content() }
     public var body: some View {
         NavigationStack {
-            content.toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { closings += 1; dismiss() } } }
+            content.toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { Haptic.tap.play(); dismiss() } } }
         }
-        .haptic(.tap, trigger: closings)
         .blattHoehe([.large])
     }
 }

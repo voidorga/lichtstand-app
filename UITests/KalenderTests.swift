@@ -118,15 +118,15 @@ final class KalenderTests: XCTestCase {
     /// Ohne „Zustimmen“ bleibt alles aus, danach ist noch kein Kalender gewählt.
     func testZustimmung() {
         let user = open("kalender", "bereit", more: ["-frisch"])
-        user.toggle(Self.reading); user.expect("Darf Claude Termine lesen?"); show("zustimmung", user, pages: 3)
+        user.toggle(Self.reading); user.expect("Darf Lichtstand Intelligence deine Termine lesen?"); show("zustimmung", user, pages: 3)
         user.tap("Nicht jetzt"); user.expect(Self.entering); XCTAssertFalse(isOn(Self.reading, user), "Ohne Zustimmung an")
-        user.toggle(Self.reading); user.expect("Darf Claude Termine lesen?"); user.tap("Zustimmen")
+        user.toggle(Self.reading); user.expect("Darf Lichtstand Intelligence deine Termine lesen?"); user.tap("Zustimmen")
         user.expect("Wähle mindestens einen Kalender"); user.settle()
         XCTAssertTrue(["Arbeit", "Familie", "Feiertage"].allSatisfy { !isOn($0, user) }, "Ein Kalender ist schon gewählt")
         show("keiner-gewaehlt", user)
         user.toggle("Arbeit", turnsOn: true); user.settle()
         XCTAssertFalse(user.element("Wähle mindestens einen Kalender").exists); show("einer-gewaehlt", user, pages: 2); up(user)
-        user.expect("gehen Tag, Uhrzeit und Titel aus den gewählten Kalendern an Claude")
+        user.expect("gehen Tag, Uhrzeit und Titel aus den gewählten Kalendern an Lichtstand Intelligence")
         user.tap("Was hinausgeht"); user.expect("verlassen diese Angaben dein iPhone"); XCTAssertFalse(user.app.buttons["Zustimmen"].exists, "Zum Nachlesen steht noch einmal „Zustimmen“ da"); show("nachlesen", user, pages: 3)
         user.tap("Schließen"); XCTAssertTrue(user.element("verlassen diese Angaben dein iPhone").waitForNonExistence(timeout: 8)); user.settle()
         user.toggle(Self.reading); user.settle(); XCTAssertFalse(user.element("Arbeit", in: .switch).exists, "Nach dem Ausschalten bleibt die Auswahl")
@@ -181,17 +181,15 @@ final class KalenderTests: XCTestCase {
         var user = open("kalender", "teils", more: ["-frisch"])
         user.tap("Aus der Auswahl nehmen"); XCTAssertTrue(user.element("Einen ausgewählten Kalender gibt es").waitForNonExistence(timeout: 8)); XCTAssertTrue(isOn("Arbeit", user), "Der vorhandene Kalender ist mit verschwunden")
         user = Bediener("kalender", options: ["-umbruch", "-zugriffgefragt", "-kalender", "eingetragen"])
-        user.expect("Im Demo-Modus liest und schreibt"); XCTAssertTrue(user.app.buttons["Demo-Modus ausschalten"].isHittable, "Der Weg aus dem Demo-Modus fehlt"); XCTAssertEqual(trainings(listing(user)), 0, "Beispieldaten stehen im Kalender"); show("beispieldaten", user)
-        user.tap("Demo-Modus ausschalten"); user.expect(Self.entering, timeout: 60); user.settle()
-        XCTAssertFalse(user.element("Im Demo-Modus liest und schreibt").exists, "Der Hinweis zum Demo-Modus steht noch da"); XCTAssertTrue(isOn(Self.entering, user), "Das Eintragen ist nach dem Demo-Modus aus")
-        XCTAssertTrue(listing(user).contains("Laufschuhe abholen"), "Der eigene Eintrag ist weg"); show("demo-aus", user)
+        user.expect(Self.entering, timeout: 20); user.settle()
+        XCTAssertEqual(trainings(listing(user)), 0, "Erfundene Pläne stehen im Kalender"); XCTAssertTrue(listing(user).contains("Laufschuhe abholen"), "Der eigene Eintrag ist weg")
     }
 
     /// Ohne Server kommt Claude nicht vor, und es gibt nichts zu lesen. Eintragen geht trotzdem.
     func testOhneClaude() {
         let user = Bediener("kalender", options: Self.own + ["-frisch", "-kalender", "bereit"])
         user.expect(Self.entering); user.settle()
-        XCTAssertFalse(user.element("Claude").exists, "Claude steht auf der Seite"); XCTAssertFalse(user.element("Assistent").exists, "Der Teil zum Lesen steht da")
+        for word in ["Claude", "Lichtstand Intelligence"] { XCTAssertFalse(user.element(word).exists, "\(word) steht auf der Seite") }; XCTAssertFalse(user.element("Assistent").exists, "Der Teil zum Lesen steht da")
         show("ohne-claude", user)
     }
 

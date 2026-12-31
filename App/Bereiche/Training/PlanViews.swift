@@ -94,7 +94,7 @@ struct PlanHaken: View {
         Button { model.setUnit(unit.id, in: planID, done: !unit.isDone) } label: {
             mark(unit.isDone)
         }
-        .buttonStyle(.plain).haptic(.toggle, trigger: unit.isDone)
+        .buttonStyle(.tap(.toggle))
         .accessibilityLabel("\(unit.title) erledigt").accessibilityAddTraits(unit.isDone ? .isSelected : [])
     }
 }
@@ -204,10 +204,10 @@ struct PlanEditor: View {
 
     @ToolbarContentBuilder private var bar: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
-            Button("Abbrechen") { if draft == original { dismiss() } else { asksDiscard = true } }
-                .confirmationDialog("Änderungen verwerfen?", isPresented: $asksDiscard, titleVisibility: .visible) { Button("Verwerfen", role: .destructive) { dismiss() } }
+            Button("Abbrechen") { Haptic.tap.play(); if draft == original { dismiss() } else { asksDiscard = true } }
+                .confirmationDialog("Änderungen verwerfen?", isPresented: $asksDiscard, titleVisibility: .visible) { Button("Verwerfen", role: .destructive) { Haptic.tap.play(); dismiss() } }
         }
-        ToolbarItem(placement: .confirmationAction) { Button("Sichern", action: save).disabled(cleanName.isEmpty || draft.trainingUnits.isEmpty) }
+        ToolbarItem(placement: .confirmationAction) { Button("Sichern", action: { Haptic.tap.play(); save() }).disabled(cleanName.isEmpty || draft.trainingUnits.isEmpty) }
     }
 
     private func duplicateWeek(_ index: Int) {

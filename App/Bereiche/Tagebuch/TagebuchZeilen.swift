@@ -41,8 +41,6 @@ struct TagebuchSkalaBlatt: View {
     /// `nil`: die übliche Frage zur Stimmung oder Menge.
     var question: String?
     let selected: Int?, isMood: Bool
-    /// `nil`, wo eine Meldung nach dem Eintragen schon eine spielt.
-    var haptic: Haptic? = .select
     let pick: (Int?) -> Void
 
     var body: some View {
@@ -51,7 +49,7 @@ struct TagebuchSkalaBlatt: View {
                 Text.ganz(question ?? (isMood ? "Wie geht es dir?" : "Wie viel war es?")).font(.title3.weight(.semibold)).foregroundStyle(Theme.text).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                 TagebuchTagHinweis(day: day)
             }
-            TagebuchSkalaWahl(name: name, selected: selected, isMood: isMood, haptic: haptic) { picked in
+            TagebuchSkalaWahl(name: name, selected: selected, isMood: isMood) { picked in
                 pick(picked)
                 dismiss()
             }
@@ -61,7 +59,7 @@ struct TagebuchSkalaBlatt: View {
                     pick(nil)
                     dismiss()
                 }
-                .buttonStyle(TextButtonStyle(haptic: haptic == nil ? nil : .tap)).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft)
+                .buttonStyle(TextButtonStyle()).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSoft)
             }
         }
     }
@@ -73,7 +71,6 @@ struct TagebuchSkalaWahl: View {
     let name: String
     let selected: Int?
     let isMood: Bool
-    var haptic: Haptic? = .select
     let pick: (Int?) -> Void
 
     /// Ab dieser Schriftgröße passen die Wörter nicht mehr in die Felder und stehen als Enden der Skala darunter.
@@ -128,7 +125,7 @@ struct TagebuchSkalaWahl: View {
             .glassRim(radius: Theme.Radius.row)
             .contentShape(.rect)
         }
-        .buttonStyle(.card(haptic))
+        .buttonStyle(.card(.select))
         .accessibilityLabel("\(name): \(step) von 5, \(TagebuchSkala.word(step, isMood: isMood))")
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }

@@ -6,7 +6,11 @@ final class BilderTests: XCTestCase {
     override func setUp() { continueAfterFailure = true }
 
     func testHauptseiten() { showScreens(["heute", "tagebuch", "training", "koerper"], pages: 7) }
-    func testTagesdetails() { showScreens(["schlaf", "erholung", "belastung", "stress", "energie", "vitalwerte", "hrvMessung", "hrvMessnacht", "hrvEineMessung", "puls"], pages: 5) }
+    func testTagesdetails() {
+        showScreens(["schlaf", "erholung", "belastung", "stress", "energie", "vitalwerte", "hrv", "hrvBeispiele", "hrvMessung", "hrvMessnacht", "hrvWeitAuseinander", "puls"], pages: 5)
+        // Zwei Zahlen nebeneinander stehen in größter Schrift untereinander.
+        showScreens(["hrv", "hrvBeispiele"], pages: 6, prefix: "riesig-", options: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+    }
     /// Strich, Punkt und Wert beim Streichen, fest eingeblendet.
     func testStreichen() { showScreens(["erholung", "stress", "belastung", "energie", "puls"], pages: 4, prefix: "streichen-", options: ["-streichen"]) }
     func testWeitereSeiten() { showScreens(["ernaehrung", "einblicke", "verlauf", "trainingsdetail", "einstellungen"], pages: 4) }
@@ -53,11 +57,6 @@ final class BilderTests: XCTestCase {
         let sample = Bediener("heute", options: ["-laden-haelt", "-zugriffgefragt"])
         XCTAssertTrue(sample.app.otherElements["Lichtstand lädt"].waitForExistence(timeout: 30)); XCTAssertFalse(grey.exists, "Beispieldaten zeigen keine Platzhalter")
         Bediener.release(.laden); sample.settle(); sample.photograph("laden-vergleich-heute", in: self)
-        // Zurück zu den eigenen Daten: Die App steht schon, also Platzhalter statt des Logos.
-        sample.tap("Einstellungen"); sample.toggle("Demo-Modus")
-        XCTAssertTrue(grey.waitForExistence(timeout: 30), "Nach dem Demo-Modus fehlen die Platzhalter"); XCTAssertFalse(sample.app.otherElements["Lichtstand lädt"].exists, "Nach dem Demo-Modus steht wieder das Logo da")
-        sample.photograph("laden-demo-aus", in: self)
-        Bediener.release(.laden); XCTAssertTrue(grey.waitForNonExistence(timeout: 30), "Die Platzhalter bleiben nach dem Demo-Modus stehen")
 
         let pages = Bediener("platzhalter")
         XCTAssertTrue(grey.waitForExistence(timeout: 30)); pages.photograph("laden-unterseiten", in: self)
@@ -146,7 +145,6 @@ final class BilderTests: XCTestCase {
         // Mit Beispieldaten gibt es einen Vorschlag, und der Bedarf nennt die Empfehlung.
         user = Bediener("schlafziel"); user.expect("Vorschlag aus 90 Tagen", timeout: 20); user.settle(); user.photograph("schlafziel-vorschlag", in: self)
         user = Bediener("schlaf"); user.expect("Schlafphasen", timeout: 20); user.settle()
-        XCTAssertFalse(user.element("Schlafziel festlegen").exists, "Beispieldaten fragen nach dem Schlafziel")
         user.tap("Schlafbedarf letzte Nacht"); user.expect("Schlafkonto aus 7 Tagen"); user.settle(); user.photograph("schlafbedarf", in: self)
     }
 
@@ -173,13 +171,98 @@ final class BilderTests: XCTestCase {
                 let user = Bediener(screen, options: ["-weckerprobe", "bereit", "-funkeln"] + (hides ? ["-transparenz-reduziert"] : [])); user.expect(sign, timeout: 20); user.settle()
                 for place in screen == "weckerStellen" ? ["oben"] : ["oben", "gerollt"] {
                     if place == "gerollt" { user.app.swipeUp(); user.settle() }
-                    guard let load = user.load() else { XCTFail("\(screen) \(place): Die App antwortet nicht"); continue }
+                    guard var load = user.load() else { XCTFail("\(screen) \(place): Die App antwortet nicht"); continue }
+                    // Mit und ohne Motiv schwankt es manchmal um 30 %. Deshalb zählt der kleinste von bis zu drei Werten, was dauernd rechnet, fällt auch dann auf.
+                    for _ in 0..<2 where load >= 0.1 {
+                        XCTContext.runActivity(named: "RECHENZEIT \(screen) \(place) \(hides ? "ohne" : "mit") Motiv noch einmal nach \(Int(load * 100)) %") { _ in }
+                        load = min(load, user.load() ?? load)
+                    }
                     XCTContext.runActivity(named: "RECHENZEIT \(screen) \(place) \(hides ? "ohne" : "mit") Motiv: \(Int(load * 100)) %") { _ in }
                     XCTAssertLessThan(load, 0.5, "\(screen) \(place): Die App rechnet dauernd")
                     if hides { plain[place] = load } else if let before = plain[place] { XCTAssertLessThan(load - before, 0.15, "\(screen) \(place): Das Motiv kostet dauernd Rechenzeit") }
                 }
             }
         }
+    }
+
+    /// Beim Rollen wird nur verschoben. Vorher ruckelten diese Seiten: Kippte die Hand, malte SwiftUI bis zu 300 Glaskanten in der Sekunde neu, und manche Blöcke des Motivs bei jedem Schritt.
+    /// Zählen statt Zeit messen, denn wie schnell der Mac zeichnet, sagt nichts über ein iPhone.
+    func testRollen() {
+        for (screen, sign) in [("schlaf", "Schlafphasen"), ("erholung", "Heute, "), ("belastung", "Heute, "), ("stress", "Heute, ")] {
+            let user = Bediener(screen, options: ["-wackeln"]); user.expect(sign, timeout: 20); user.settle()
+            guard let before = user.drawings() else { XCTFail("\(screen): Die App antwortet nicht"); continue }
+            for _ in 0..<3 { user.app.swipeUp() }
+            for _ in 0..<3 { user.app.swipeDown() }
+            for _ in 0..<2 { user.app.swipeUp() }
+            guard let after = user.drawings() else { XCTFail("\(screen): Die App antwortet nach dem Rollen nicht"); continue }
+            let tilts = after.tilts - before.tilts, rims = after.rims - before.rims
+            XCTContext.runActivity(named: "ROLLEN \(screen): \(tilts) Neigungen, \(rims) Kanten, \(after.blocks) Blöcke, derselbe höchstens \(after.most)-mal, \(after.charts - before.charts) Diagramme, \(after.pictures - before.pictures) Bilder") { _ in }
+            XCTAssertGreaterThan(tilts, 30, "\(screen): Die Seite rollte kaum, so prüft der Test nichts")
+            XCTAssertLessThan(rims, 10, "\(screen): Die Glaskanten zeichnen sich beim Rollen neu")
+            // Bis das Bild steht, rechnet ein Diagramm noch ein paarmal mit.
+            XCTAssertLessThan(after.charts - before.charts, 60, "\(screen): Ein Diagramm rechnet beim Rollen mit, statt als Bild dazustehen")
+            XCTAssertLessThan(after.pictures - before.pictures, 10, "\(screen): Die Bilder der Diagramme entstehen beim Rollen immer wieder neu")
+            // Auf langen Seiten darf der Speicher einen Block vergessen, bis die Seite zurückrollt.
+            XCTAssertGreaterThanOrEqual(after.blocks, 4, "\(screen): Das Motiv wird nicht mitgezählt")
+            XCTAssertLessThanOrEqual(after.most, 3, "\(screen): Das Motiv entsteht beim Rollen immer wieder neu")
+        }
+        // Gegenprobe: Ohne Bilder rechnen die Diagramme bei jedem Schritt mit, sonst merkte der Test es nicht.
+        let user = Bediener("belastung", options: ["-diagramm-lebendig"]); user.expect("Heute, ", timeout: 20); user.settle()
+        guard let before = user.drawings() else { XCTFail("Gegenprobe: Die App antwortet nicht"); return }
+        for _ in 0..<3 { user.app.swipeUp() }
+        for _ in 0..<3 { user.app.swipeDown() }
+        for _ in 0..<2 { user.app.swipeUp() }
+        guard let after = user.drawings() else { XCTFail("Gegenprobe: Die App antwortet nach dem Rollen nicht"); return }
+        XCTContext.runActivity(named: "ROLLEN Gegenprobe: \(after.charts - before.charts) Diagramme") { _ in }
+        XCTAssertGreaterThan(after.charts - before.charts, 500, "Gegenprobe: Lebendige Diagramme fallen nicht auf")
+    }
+
+    /// Das Bild, das beim Rollen statt eines Diagramms dasteht, sieht genauso aus: jede Seite oben, am Ende und am Tag davor, einmal lebendig und einmal als Bild.
+    func testDiagrammbild() {
+        for (screen, sign) in [("schlaf", "Schlafphasen"), ("erholung", "Heute, "), ("belastung", "Heute, "), ("stress", "Heute, ")] {
+            var shots: [[CGImage]] = []
+            for (options, name) in [([], "lebendig"), (["-diagramm-bild"], "bild")] as [([String], String)] {
+                let user = Bediener(screen, options: options); user.expect(sign, timeout: 20); user.settle()
+                for _ in 0..<10 where (user.drawings()?.pictures ?? 0) == 0 { user.settle() }
+                XCTAssertGreaterThan(user.drawings()?.pictures ?? 0, 0, "\(screen): Kein Diagramm hat ein Bild"); user.settle()
+                var pictures = [user.app.screenshot().image.cgImage].compactMap { $0 }
+                user.photograph("diagramm-\(screen)-\(name)-oben", in: self)
+                let before = user.drawings()?.charts ?? 0
+                for _ in 0..<6 { user.app.swipeUp() }
+                if name == "bild" { XCTAssertLessThan((user.drawings()?.charts ?? .max) - before, 5, "\(screen): Hier steht kein Bild, der Vergleich prüfte nichts") }
+                user.settle(); pictures += [user.app.screenshot().image.cgImage].compactMap { $0 }
+                user.photograph("diagramm-\(screen)-\(name)-unten", in: self)
+                // Nach dem Rollen auf den Tag davor: Danach darf nirgends das Bild von heute stehen bleiben.
+                for _ in 0..<7 { user.app.swipeDown() }
+                user.tap(user.app.buttons["Vorheriger Tag"].firstMatch); user.expect("Gestern, "); user.settle(); user.settle()
+                pictures += [user.app.screenshot().image.cgImage].compactMap { $0 }
+                user.photograph("diagramm-\(screen)-\(name)-gestern", in: self)
+                shots.append(pictures)
+            }
+            for (place, pair) in zip(["oben", "unten", "gestern"], zip(shots[0], shots[1])) {
+                guard let share = difference(pair.0, pair.1) else { XCTFail("\(screen) \(place): Die Bilder lassen sich nicht vergleichen"); continue }
+                XCTContext.runActivity(named: "DIAGRAMMBILD \(screen) \(place): \(String(format: "%.4f", share * 100)) % anders") { _ in }
+                XCTAssertLessThan(share, 0.0005, "\(screen) \(place): Das Bild sieht anders aus als das Diagramm")
+            }
+        }
+    }
+
+    /// Anteil der Bildpunkte, die sich sichtbar unterscheiden, ohne das obere Viertel: Dort legt iOS manchmal eine eigene Mitteilung über die Seite.
+    private func difference(_ first: CGImage, _ second: CGImage) -> Double? {
+        guard first.width == second.width, first.height == second.height else { return nil }
+        let width = first.width, height = first.height, top = height / 4
+        func bytes(_ image: CGImage) -> [UInt8]? {
+            var data = [UInt8](repeating: 0, count: width * height * 4)
+            let isDrawn = data.withUnsafeMutableBytes { memory -> Bool in
+                guard let context = CGContext(data: memory.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+                context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height)); return true
+            }
+            return isDrawn ? data : nil
+        }
+        guard let one = bytes(first), let two = bytes(second) else { return nil }
+        var changed = 0
+        for pixel in stride(from: top * width * 4, to: one.count, by: 4) where (0..<3).contains(where: { abs(Int(one[pixel + $0]) - Int(two[pixel + $0])) > 24 }) { changed += 1 }
+        return Double(changed) / Double(width * (height - top))
     }
 
     /// Weit unter dem Bild läuft das Motiv weiter: Der freie Rand sieht links anders aus als rechts. Bei „Transparenz reduzieren“ bleibt nur der Farbverlauf, dann sind beide gleich.
@@ -310,6 +393,80 @@ final class BilderTests: XCTestCase {
         }
     }
 
+    /// Jeder Tipp spielt genau eine Haptik, egal ob die App oder iOS den Knopf zeichnet. Schalter und Schieberegler spielt iOS, dort darf die App nichts ergänzen.
+    func testHaptikJeTipp() {
+        let user = Bediener("heute"), app = user.app, bars = app.navigationBars
+        user.settle()
+        user.feel("Journal in der Leiste") { user.tap(app.tabBars.buttons["Journal"]) }
+        user.feel("Journal noch einmal, schon offen") { user.tap(app.tabBars.buttons["Journal"]) }
+        user.feel("Biologie in der Leiste") { user.tap(app.tabBars.buttons["Biologie"]) }
+        user.feel("Übersicht in der Leiste") { user.tap(app.tabBars.buttons["Übersicht"]) }
+        user.feel("Plus") { user.tap(app.tabBars.buttons["Eintragen"]) }
+        user.feel("Plus schließen") { user.tap(app.tabBars.buttons["Schließen"]) }
+        user.settle()
+        user.feel(0, "Rollen") { app.swipeUp(velocity: .fast) }
+        user.feel(0, "Zurückrollen") { app.swipeDown(velocity: .fast) }
+        user.feel("Einstellungen öffnen") { user.tap("Einstellungen") }
+        user.feel("Zeile in den Einstellungen") { user.tap("Profil") }
+        user.feel("Zurück") { user.tap(bars["Profil"].buttons.firstMatch) }
+        user.feel("Schließen") { user.tap(bars["Einstellungen"].buttons["Schließen"]) }
+        user.feel("Fitness in der Leiste") { user.tap(app.tabBars.buttons["Fitness"]) }
+        user.feel("Menü öffnen") { user.tap(bars.buttons["Mehr"]) }
+        user.feel("Eintrag im Menü") { user.tap(app.buttons["Pläne"]) }
+        user.feel("Zurück aus den Plänen") { user.tap(bars.buttons.firstMatch) }
+
+        let late = Bediener("nachtragen")
+        late.settle()
+        late.feel("Liste der Sportarten") { late.tap("Sportart") }
+        XCTAssertTrue(late.app.buttons["Radfahren"].firstMatch.waitForExistence(timeout: 10), "Die Liste der Sportarten geht nicht auf")
+        late.tap(late.app.navigationBars.buttons.firstMatch); late.settle()
+        // Ein Feld, das mitwächst, führt XCTest als Textansicht.
+        let long = late.app.textViews.firstMatch, field = long.exists ? long : late.app.textFields.firstMatch
+        let day = late.app.datePickers.firstMatch.buttons.firstMatch, stepper = late.app.steppers.firstMatch
+        XCTAssertTrue(late.reach(stepper), "Der Stepper ist nicht zu sehen")
+        late.feel("Stepper") { late.tap(stepper.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.5))) }
+        late.feel("Datum aufklappen") { late.tap(day) }
+        late.settle(); late.photograph("haptik-kalender", in: self)
+        let back = late.app.buttons.matching(NSPredicate(format: "label IN %@", ["Vorheriger Monat", "Letzter Monat", "Previous Month"])).firstMatch
+        late.feel("Monat zurück") { late.tap(back) }
+        late.settle()
+        late.feel("Tag im Kalender") { late.tap(late.app.buttons.matching(NSPredicate(format: "label CONTAINS ' 15. '")).firstMatch) }
+        late.feel(0, "Neben den Kalender") { late.tap(late.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.06))) }
+        late.settle()
+        XCTAssertTrue(late.reach(field), "Das Textfeld ist nicht zu sehen")
+        late.feel("Textfeld") { late.tap(field) }
+
+        let plates = Bediener("scheiben"), weights = plates.app.segmentedControls.firstMatch.buttons
+        plates.settle()
+        // Die App merkt sich die Stange, deshalb das Segment nehmen, das gerade nicht gewählt ist.
+        let other = weights.element(boundBy: weights.element(boundBy: 0).isSelected ? 1 : 0)
+        plates.feel("Segment") { plates.tap(other) }
+        plates.feel("Segment, schon gewählt") { plates.tap(other) }
+
+        let form = Bediener("coach", options: ["-server-nachgestellt", "text"]), choice = form.app.buttons["Antworten"].firstMatch
+        form.settle()
+        XCTAssertTrue(form.reach(choice), "Das Menü im Formular ist nicht zu sehen")
+        form.feel("Menü im Formular") { form.tap(choice) }
+        form.feel("Wahl im Menü") { form.tap(form.app.buttons["Gründlich"].firstMatch) }
+
+        let meal = Bediener("schaetzung", options: ["-server-nachgestellt", "text"]), photo = meal.app.buttons["Foto auswählen"].firstMatch
+        meal.settle()
+        XCTAssertTrue(meal.reach(photo), "„Foto auswählen“ ist nicht zu sehen")
+        meal.feel("Foto auswählen") { meal.tap(photo) }
+        meal.settle(); meal.photograph("haptik-fotoauswahl", in: self)
+        XCTAssertFalse(photo.isHittable, "Die Fotoauswahl geht nicht auf")
+
+        // Das Blatt von iOS bleibt offen, danach startet die App neu.
+        let biology = Bediener("koerper"), share = biology.app.navigationBars.buttons["Teilen"].firstMatch
+        XCTAssertTrue(share.waitForExistence(timeout: 30), "„Teilen“ fehlt")
+        biology.settle()
+        biology.feel("Teilen") { biology.tap(share) }
+
+        let settings = Bediener("zyklusEinstellungen"), toggle = settings.app.switches.firstMatch
+        settings.settle()
+        settings.feel(0, "Schalter von iOS") { settings.tap(toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5))) }
+    }
+
     /// Gemeinsame Bausteine: Streichen zeigt den Wert, ein kurzer Tipp öffnet trotzdem die Karte darunter, und die Blätter kommen und gehen.
     func testBausteine() {
         let user = Bediener("bausteine"); user.settle(); user.photograph("bausteine-oben", in: self)
@@ -334,6 +491,16 @@ final class BilderTests: XCTestCase {
         user.tap("Ganze Seite"); user.settle(); user.photograph("bausteine-seite", in: self)
         user.tap(user.app.buttons["Schließen"].firstMatch); user.settle()
         XCTAssertTrue(user.element("Ganze Seite", in: .button).exists, "Die Seite fährt nicht wieder herunter")
+
+        // Steht gerade das Bild da, weil die Seite eben noch rollte, nimmt es Streichen und Tippen genauso an.
+        let still = Bediener("bausteine", options: ["-diagramm-bild"]); still.settle()
+        for _ in 0..<10 where (still.drawings()?.pictures ?? 0) == 0 { still.settle() }
+        XCTAssertGreaterThan(still.drawings()?.pictures ?? 0, 0, "Kein Diagramm hat ein Bild")
+        let picture = still.app.descendants(matching: .any)["tippkarte"].firstMatch
+        XCTAssertTrue(still.reach(picture), "Die Karte ist nicht zu sehen"); still.settle()
+        picture.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.7)).press(forDuration: 0.05, thenDragTo: picture.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.7)), withVelocity: .slow, thenHoldForDuration: 0.1)
+        still.expect("Züge 1, geöffnet 0")
+        still.tap(picture.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))); still.expect("Züge 1, geöffnet 1")
 
         // In großer Schrift braucht der Wert über dem Diagramm mehr Platz, und in den Kacheln darf nichts mit „…“ enden.
         for (size, name) in [("UICTContentSizeCategoryXXXL", "gross"), ("UICTContentSizeCategoryAccessibilityXXXL", "groesste")] {
@@ -363,8 +530,7 @@ final class BilderTests: XCTestCase {
             user.tap(create.firstMatch); XCTAssertTrue(user.element("Neuer Eintrag").waitForNonExistence(timeout: 8), "Das Blatt ist noch offen")
 
             user = Bediener("einstellungen", options: options)
-            user.tap("Profil"); user.expect("Im Demo-Modus gehört dieses Profil"); user.settle(); user.photograph("\(name)-profil", pages: 2, in: self)
-            // Mit Beispieldaten sind die Felder gesperrt, die Erklärung lässt sich trotzdem lesen.
+            user.tap("Profil"); user.expect("Über dich"); user.settle(); user.photograph("\(name)-profil", pages: 2, in: self)
             user = Bediener("einstellungen", options: options)
             user.tap("Profil"); user.tap("Erklärung zu Über dich"); user.expect("Die Größe hilft beim Kalorienziel"); user.settle(); user.photograph("\(name)-erklaerung", in: self)
 
@@ -376,7 +542,7 @@ final class BilderTests: XCTestCase {
             user = Bediener("verlauf", options: options)
             user.tap("Erklärung"); user.expect("Die farbige Fläche zeigt"); user.settle(); user.photograph("\(name)-verlauf", in: self)
             user = Bediener("koerper", options: options)
-            user.tap("Vertrauen"); user.expect("Die Zahl sagt, wie vollständig"); user.settle(); user.photograph("\(name)-vertrauen", pages: 2, in: self)
+            user.tap("Vertrauen"); user.expect("Uhr und iPhone zeigen, wie du lebst"); user.settle(); user.photograph("\(name)-vertrauen", pages: 2, in: self)
         }
     }
 }

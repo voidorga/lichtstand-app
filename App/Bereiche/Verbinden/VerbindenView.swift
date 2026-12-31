@@ -37,7 +37,7 @@ struct VerbindenView: View {
             .pageBackground(Theme.sleep, trailing: Theme.load, strength: 0.26)
             }
             .navigationTitle("KI verbinden").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { close() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { Haptic.tap.play(); close() } } }
         }
         .task { if !flow.isOpen { await flow.requestCode() } }
         // Beim Zurückkommen aus der anderen App sofort nachsehen.

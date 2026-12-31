@@ -137,7 +137,7 @@ private struct StressCurve: View {
             }
             .allowsHitTesting(false).accessibilityHidden(true)
         }
-        .scrub($selection, at: point)
+        .scrub($selection, at: point, asPicture: true)
         #if DEBUG
         .onAppear { if Pruefansicht.showsScrub { selection = course.points.max { $0.value < $1.value }?.date } }
         #endif

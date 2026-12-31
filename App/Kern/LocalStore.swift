@@ -24,6 +24,14 @@ actor LocalStore {
     #if DEBUG
     /// Für den Bedientest: beschädigt die Plandatei, bevor sie gelesen wird.
     func breakPlans() { try? Data("kaputt".utf8).write(to: Self.folder.appendingPathComponent("plaene.json")) }
+
+    /// Für den Bedientest: die Einstellungen, wie sie bis 1.1 mit eingeschaltetem Demo-Modus aussahen.
+    func addOldDemoMode() {
+        let file = Self.folder.appendingPathComponent("einstellungen.json")
+        guard let data = try? Data(contentsOf: file), var settings = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
+        settings["demoMode"] = true
+        try? JSONSerialization.data(withJSONObject: settings).write(to: file)
+    }
     #endif
 
     /// Sichert die eigenen Daten, nie die Beispieldaten.
@@ -35,15 +43,18 @@ actor LocalStore {
 
     /// Nach dem Löschen eines Gesprächs oder einer gemerkten Zeile: auch die alten Kopien davon.
     func removeCopies(of keys: Set<String>) throws { try files.removeCopies(of: keys) }
+    func removeGoalFromCopies() throws { try files.removeGoalFromCopies() }
 
     /// Löscht alle eigenen Einträge samt Sicherungen, Zustimmungen und Merker, den Stand für Widgets und Uhr und geplante Erinnerungen.
     func erase(number: Int) async throws {
         latest = max(latest, number)
         try files.erase()
         try Dokumentmappe.store.erase()
+        try Fotomappe.store.erase()
         if let app = Bundle.main.bundleIdentifier { UserDefaults.standard.removePersistentDomain(forName: app) }
         // Der Wecker zuletzt: Er hängt als Einziges an einem Dienst von iOS, der vielleicht nicht antwortet.
         await Wecker.shared.eraseAll {
+            Fotomappe.shared.forget()
             PhoneLink.shared.forget()
             SnapshotPublisher.clear()
             PhoneLink.shared.forgetPending()

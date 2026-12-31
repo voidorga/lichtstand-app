@@ -7,7 +7,6 @@ import UIKit
 /// Der Kalender des iPhones: was der Assistent darin lesen darf, und geplante Trainings im eigenen Kalender „Lichtstand“.
 struct KalenderView: View {
     @Environment(AppModel.self) private var model
-    @Environment(AppRouter.self) private var router
     @Environment(\.openURL) private var openURL
     @State private var zugang = KalenderZugang.shared
     @State private var asksForConsent = false
@@ -18,18 +17,10 @@ struct KalenderView: View {
 
     var body: some View {
         Form {
-            if model.data.settings.demoMode {
-                Section {
-                    Hinweiszeile(text: "Im Demo-Modus liest und schreibt Lichtstand nichts in deinem Kalender.", symbol: "theatermasks.fill", color: Theme.strength)
-                    Button(ganz: "Demo-Modus ausschalten") { model.switchDemo(false, router) }.formularZeile()
-                }
-                .listRowBackground(Theme.card)
-            } else {
-                if zugang.access == .denied { permission } else if zugang.access == .notAsked, zugang.consent.isGiven || isOn { permissionQuestion }
-                // Ohne Server gibt es niemanden, der Termine lesen könnte.
-                if ServerZugang.shared.isConfigured || zugang.consent.isGiven { reading }
-                training
-            }
+            if zugang.access == .denied { permission } else if zugang.access == .notAsked, zugang.consent.isGiven || isOn { permissionQuestion }
+            // Ohne Server gibt es niemanden, der Termine lesen könnte.
+            if ServerZugang.shared.isConfigured || zugang.consent.isGiven { reading }
+            training
         }
         .unterLeisteAusblenden().lichtForm(Theme.water)
         .navigationTitle("Kalender").navigationBarTitleDisplayMode(.inline)
@@ -44,7 +35,7 @@ struct KalenderView: View {
     private var permission: some View {
         Section {
             Hinweiszeile(text: "iOS erlaubt Lichtstand keinen vollen Zugriff auf deinen Kalender. Ändern kannst du das in den iPhone-Einstellungen unter „Kalender“.")
-            Button(ganz: "iPhone-Einstellungen öffnen") { if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) } }.formularZeile()
+            Button(ganz: "iPhone-Einstellungen öffnen") { Haptic.tap.play(); if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) } }.formularZeile()
         }
         .listRowBackground(Theme.card)
     }
@@ -53,7 +44,7 @@ struct KalenderView: View {
     private var permissionQuestion: some View {
         Section {
             Hinweiszeile(text: "iOS hat dich noch nicht gefragt, ob Lichtstand deinen Kalender öffnen darf. Bis dahin liest und schreibt Lichtstand dort nichts.")
-            Button(ganz: "Zugriff erlauben") { Task { await zugang.requestAccess() } }.formularZeile()
+            Button(ganz: "Zugriff erlauben") { Haptic.tap.play(); Task { await zugang.requestAccess() } }.formularZeile()
         }
         .listRowBackground(Theme.card)
     }
@@ -67,15 +58,15 @@ struct KalenderView: View {
                     FarbLabel("Termine lesen lassen", "text.magnifyingglass", Theme.sleep)
                 }
                 if zugang.consent.isGiven {
-                    Button { showsShared = true } label: { Zielzeile { FarbLabel("Was hinausgeht", "arrow.up.right", Theme.accent) } }.formularZeile()
+                    Button { Haptic.tap.play(); showsShared = true } label: { Zielzeile { FarbLabel("Was hinausgeht", "arrow.up.right", Theme.accent) } }.formularZeile()
                     choice
                 }
             } else {
-                Text.ganz("Das geht nur, wenn Claude antwortet. Auswählen kannst du das in den Einstellungen unter „Assistent“.").font(.subheadline).foregroundStyle(Theme.textSoft)
+                Text.ganz("Das geht nur mit Lichtstand Intelligence. Auswählen kannst du es in den Einstellungen.").font(.subheadline).foregroundStyle(Theme.textSoft)
                     .fixedSize(horizontal: false, vertical: true)
             }
         } header: { FormTitel("Assistent") } footer: {
-            Text.ganz("Damit plant der Assistent dein Training um deine Termine herum. Braucht er sie für deine Frage, gehen Tag, Uhrzeit und Titel aus den gewählten Kalendern an Claude.")
+            Text.ganz("Damit plant der Assistent dein Training um deine Termine herum. Braucht er sie für deine Frage, gehen Tag, Uhrzeit und Titel aus den gewählten Kalendern an Lichtstand Intelligence.")
         }
         .listRowBackground(Theme.card)
     }
@@ -94,7 +85,7 @@ struct KalenderView: View {
             if missing > 0 {
                 Hinweiszeile(text: (missing == 1 ? "Einen ausgewählten Kalender gibt es auf diesem iPhone nicht mehr." : "\(missing) ausgewählte Kalender gibt es auf diesem iPhone nicht mehr.")
                     + (missing == zugang.consent.chosen.count ? " Gerade liest der Assistent nichts." : ""))
-                Button(ganz: "Aus der Auswahl nehmen") { zugang.forgetMissing() }.formularZeile()
+                Button(ganz: "Aus der Auswahl nehmen") { Haptic.tap.play(); zugang.forgetMissing() }.formularZeile()
             }
             ForEach(zugang.calendars) { calendar in
                 Toggle(isOn: Binding(get: { zugang.consent.chosen.contains(calendar.id) }, set: { zugang.choose(calendar.id, $0) })) {
@@ -122,7 +113,7 @@ struct KalenderView: View {
             }
             if let problem = zugang.problem {
                 Hinweiszeile(text: problem)
-                if zugang.state == .on { Button(ganz: "Erneut versuchen") { zugang.retry() }.formularZeile() }
+                if zugang.state == .on { Button(ganz: "Erneut versuchen") { Haptic.tap.play(); zugang.retry() }.formularZeile() }
             }
         } header: { FormTitel("Training") } footer: {
             Text.ganz("Lichtstand legt dafür einen eigenen Kalender „Lichtstand“ an. Jede Einheit deines laufenden Plans steht dort ganztägig, mit Titel und Dauer, zum Beispiel „Lockerer Lauf, 30 Minuten“. Eine Uhrzeit hat sie nicht, andere Werte stehen dort nicht. Mit iCloud erscheint er auch auf deinen anderen Geräten und bei allen, mit denen du ihn teilst.\(zugang.state == .left ? "" : "\n\nÄnderst du den Plan, ändert sich der Kalender mit. Umgekehrt nicht: Was du im Kalender an einem Training änderst, überschreibt Lichtstand.")")
@@ -145,15 +136,15 @@ struct KalenderView: View {
             } else if model.activePlan == nil { Text.ganz("Du hast gerade keinen laufenden Plan. Sobald einer läuft, stehen seine Einheiten im Kalender.").font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true) }
         case .left:
             Text.ganz("Lichtstand aktualisiert den Kalender nicht mehr. Er steht aber noch da.").font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
-            Button { asksToDelete = true } label: { FarbLabel("Kalender „Lichtstand“ löschen", "trash.fill", Theme.alert) }.formularZeile()
+            Button { Haptic.tap.play(); asksToDelete = true } label: { FarbLabel("Kalender „Lichtstand“ löschen", "trash.fill", Theme.alert) }.formularZeile()
                 .rueckfrage("Kalender „Lichtstand“ löschen?", isPresented: $asksToDelete) {
-                    Button("Löschen", role: .destructive) { zugang.turnOff(deletes: true) }
-                    Button("Abbrechen", role: .cancel) { asksToDelete = false }
+                    Button("Löschen", role: .destructive) { Haptic.tap.play(); zugang.turnOff(deletes: true) }
+                    Button("Abbrechen", role: .cancel) { Haptic.tap.play(); asksToDelete = false }
                 } message: { Text(zugang.contents?.text ?? "") }
         case .noPermission: Hinweiszeile(text: "Gerade trägt Lichtstand nichts ein, weil iOS es nicht erlaubt. Was schon im Kalender steht, bleibt.")
         case .missing:
             Hinweiszeile(text: "Lichtstand findet seinen Kalender auf diesem iPhone nicht mehr. Deshalb trägt es nichts ein.")
-            Button(ganz: "Neu anlegen") { begin() }.formularZeile(isLocked: isWorking)
+            Button(ganz: "Neu anlegen") { Haptic.tap.play(); begin() }.formularZeile(isLocked: isWorking)
         case .notAsked, .off, .unknown: EmptyView()
         }
     }
@@ -178,7 +169,6 @@ struct KalenderView: View {
 
     @MainActor static func summary(_ model: AppModel) -> String {
         let zugang = KalenderZugang.shared
-        if model.data.settings.demoMode { return "Pausiert, Demo-Modus ist an" }
         var parts: [String] = zugang.consent.isGiven ? ["Assistent: \(reading(model))"] : []
         switch zugang.state {
         case .on: parts.append("Trainings werden eingetragen")
@@ -212,7 +202,7 @@ struct KalenderZustimmung: View {
             ScrollView {
                 VStack(spacing: Theme.Space.xl) {
                     VStack(spacing: Theme.Space.s) {
-                        Text.ganz(done == nil ? "Was hinausgeht" : "Darf Claude Termine lesen?").font(.pageTitle).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
+                        Text.ganz(done == nil ? "Was hinausgeht" : "Darf Lichtstand Intelligence deine Termine lesen?").font(.pageTitle).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
                         Text.ganz("Damit der Assistent um deine Termine herum planen kann, verlassen diese Angaben dein iPhone, sobald er sie für eine Frage braucht.").font(.subheadline).foregroundStyle(Theme.textSoft)
                     }
                     .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity)
@@ -221,7 +211,7 @@ struct KalenderZustimmung: View {
                     VStack(alignment: .leading, spacing: Theme.Space.m) {
                         Text.ganz("Der Assistent liest höchstens 14 Tage auf einmal. Die gelesenen Termine speichert Lichtstand nicht. Nennt er einen Termin in seiner Antwort oder in einem Vorschlag, den du übernimmst, bleibt das stehen.")
                         Text.ganz("Termine schreiben oft andere. Deshalb ändert der Assistent danach in diesem Gespräch nichts mehr von selbst, sondern fragt dich jedes Mal.")
-                        Text.ganz("Der Weg ist derselbe wie bei deinen Fragen: verschlüsselt über unseren Server in Frankfurt an Anthropic in den USA. Unser Server speichert keine Inhalte. \(SharedWithClaude.deletionInFull)")
+                        Text.ganz("Der Weg ist derselbe wie bei deinen Fragen: verschlüsselt über unseren Server in Frankfurt an Claude von Anthropic in den USA. Unser Server speichert keine Inhalte. \(SharedWithClaude.deletionInFull)")
                         Text.ganz("\(done == nil ? "" : "Danach wählst du die Kalender einzeln aus. Am Anfang ist keiner gewählt. ")Ausschalten kannst du es jederzeit hier unter „Kalender“.").foregroundStyle(Theme.text)
                     }
                     .font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
@@ -237,7 +227,7 @@ struct KalenderZustimmung: View {
             .scrollBounceBehavior(.basedOnSize).unterLeisteAusblenden()
             .pageBackground(Theme.water, trailing: Theme.sleep, strength: 0.26)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { Haptic.tap.play(); dismiss() } } }
         }
     }
 }

@@ -6,7 +6,7 @@ import SwiftUI
 
 /// Eine verbundene KI: seit wann, zuletzt benutzt, was sie lesen und ändern darf, trennen.
 struct VerbindungView: View {
-    let engine: SyncEngine, id: String, isDemo: Bool
+    let engine: SyncEngine, id: String
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var asksToLeave = false
@@ -58,11 +58,11 @@ struct VerbindungView: View {
                     }
                     .fixedSize(horizontal: false, vertical: true)
                 }
-                .disabled(isSaving || isDemo || isExpired || (!shared.contains(area) && !connection.areas.contains(area)))
+                .disabled(isSaving || isExpired || (!shared.contains(area) && !connection.areas.contains(area)))
             }
             if areas.isEmpty { Text.ganz("Es ist kein Bereich freigegeben.").foregroundStyle(Theme.textSoft) }
             if isSaving, !isSavingRight { Wartezeile(text: "Wird geändert") } else if let message { Hinweiszeile(text: message) }
-        } header: { FormTitel("Darf lesen") } footer: { Text.ganz(isDemo ? "Ändern kannst du das erst ohne Demo-Modus. Trennen geht auch jetzt." : engine.state.hasConsent ? "Gilt ab der nächsten Frage. Weitere Bereiche schaltest du zuerst unter „Freigaben“ ein." : "Gilt ab der nächsten Frage. Weitere Bereiche wählst du, wenn du neu einrichtest.") }
+        } header: { FormTitel("Darf lesen") } footer: { Text.ganz(engine.state.hasConsent ? "Gilt ab der nächsten Frage. Weitere Bereiche schaltest du zuerst unter „Freigaben“ ein." : "Gilt ab der nächsten Frage. Weitere Bereiche wählst du, wenn du neu einrichtest.") }
         .listRowBackground(Theme.card)
     }
 
@@ -81,7 +81,7 @@ struct VerbindungView: View {
     private func changing(_ connection: AIConnection) -> some View {
         let areas = ShareArea.changeable.filter { connection.areas.contains($0) }, writing = connection.mayChange
         return Section {
-            AendernSchalter(areas: areas, writing: Set(writing)) { area, isOn in allow(area, isOn, connection) }.disabled(isSaving || isDemo || isExpired)
+            AendernSchalter(areas: areas, writing: Set(writing)) { area, isOn in allow(area, isOn, connection) }.disabled(isSaving || isExpired)
             if areas.isEmpty { Text.ganz("Dafür muss sie zuerst Training, Ernährung oder Journal lesen dürfen.").foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true) }
             if writing.contains(.training) {
                 Toggle(isOn: Binding(get: { connection.skipsAsking }, set: { engine.setSkipsAsking(connection, $0) })) {
@@ -91,7 +91,7 @@ struct VerbindungView: View {
                     }
                     .fixedSize(horizontal: false, vertical: true)
                 }
-                .disabled(isDemo || isExpired)
+                .disabled(isExpired)
             }
             if connection.isWaitingForServer, !isSaving { Hinweiszeile(text: "Ausgeschaltet. Der Server weiß es noch nicht, aber Lichtstand führt nichts mehr aus.") }
             if isSavingRight { Wartezeile(text: "Wird geändert") } else if let rightMessage { Hinweiszeile(text: rightMessage) }
@@ -113,11 +113,11 @@ struct VerbindungView: View {
 
     private func leave(_ connection: AIConnection) -> some View {
         Section {
-            Button(role: .destructive) { asksToLeave = true } label: { FarbLabel("Trennen", "xmark", Theme.alert) }
+            Button(role: .destructive) { Haptic.tap.play(); asksToLeave = true } label: { FarbLabel("Trennen", "xmark", Theme.alert) }
                 .disabled(isExpired)
                 .rueckfrage("\(connection.who.title) trennen?", isPresented: $asksToLeave) {
-                    Button("Verbindung trennen", role: .destructive) { engine.disconnect(connection) }
-                    Button("Abbrechen", role: .cancel) { asksToLeave = false }
+                    Button("Verbindung trennen", role: .destructive) { Haptic.tap.play(); engine.disconnect(connection) }
+                    Button("Abbrechen", role: .cancel) { Haptic.tap.play(); asksToLeave = false }
                 } message: {
                     Text.ganz("Diese KI bekommt dann keine Werte mehr. Was sie schon gelesen hat, kann Lichtstand nicht zurückholen. Offene Vorschläge entfallen.")
                 }

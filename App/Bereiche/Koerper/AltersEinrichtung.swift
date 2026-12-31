@@ -130,7 +130,7 @@ struct AltersEinrichtung: View {
     private var welcome: some View {
         FrageSeite(title: "Dein biologisches Alter", text: !questions.isEmpty ? "Beantworte kurz, was deine Uhr nicht messen kann. Danach siehst du dein Ergebnis." : "Dein Journal weiß schon alles Nötige. Gleich siehst du dein Ergebnis.") {
             IconRing("hourglass", color: Theme.accent, parts: [.init(Theme.accent, 0.72)]).frame(width: 148, height: 148).padding(.vertical, Theme.Space.xl)
-            Label(ganz: "Deine Antworten bleiben in der App. Claude und verbundene KIs bekommen sie nie.", systemImage: "lock.fill")
+            Label(ganz: "Deine Antworten bleiben in der App. Lichtstand Intelligence und verbundene KIs bekommen sie nie.", systemImage: "lock.fill")
                 .labelStyle(ZeichenUeberText()).font(.subheadline).foregroundStyle(Theme.textSoft).glassCard()
         }
     }

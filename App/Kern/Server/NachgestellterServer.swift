@@ -6,7 +6,7 @@ import Observation
 import SwiftUI
 
 /// Nur für Tests im Simulator: antwortet an Stelle des Servers, ohne Netz. Start: `-server-nachgestellt <Fall>`, dazu
-/// `-zustimmung-alt`, `-zustimmung-ohne-fotos` und `-zustimmung-ohne-plan` für eine Zustimmung, die nicht mehr reicht, `-server-neu` für einen iPhone-Stand ohne Zustimmung und Anmeldung, `-server-umzug`, wenn dabei Claude noch gewählt ist, und
+/// `-zustimmung-alt` und `-zustimmung-ohne-fotos` für eine Zustimmung, die nicht mehr reicht, `-zustimmung-ohne-ziel` und `-zustimmung-ohne-plan` für eine, die weiter gilt, aber das Ziel aus dem Profil oder den Trainingsplan noch nicht nennt, `-server-neu` für einen iPhone-Stand ohne Zustimmung und Anmeldung, `-server-umzug`, wenn dabei Claude noch gewählt ist, und
 /// `-alter-schluessel`, wenn außerdem ein eigener Schlüssel aus Fassung 1.0 da ist. Die Ströme sind gebaut wie die in `Vertrag/beispiele`.
 final class NachgestellterServer: URLProtocol, @unchecked Sendable {
     /// Fälle bis `offlineSpaet` scheitern nur beim ersten Mal, damit „Nochmal versuchen“ etwas findet.
@@ -57,8 +57,6 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         return Fall(rawValue: args[i + 1]) ?? .text
     }()
     static let isOn = fall != nil
-    /// `-server-beispiel`: Beispieldaten sperren den Server wie in der echten App.
-    static let isDemo = isOn && Pruefansicht.arguments.contains("-server-beispiel")
     static let isMoved = isOn && Pruefansicht.arguments.contains("-server-umzug")
     static let isSignedIn = isOn && !isMoved && !Pruefansicht.arguments.contains("-server-neu")
     static let hasOldKey = Pruefansicht.arguments.contains("-alter-schluessel")
@@ -248,7 +246,7 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
             return #""\#(name)":{"phase":"\#(phase)","sharing":1,"sent":"","sentAt":\#(sent)}"#
         }
         // Schon geladen, wie sie auf dem iPhone gesichert wären.
-        // Ohne diese Liste fragt die App erst nach Änderungen, wenn jemand „Deine eigene KI“ öffnet.
+        // Ohne diese Liste fragt die App erst nach Änderungen, wenn jemand „Lichtstand MCP“ öffnet.
         let known = fall == .kiAbgelaufenVerbunden || isChanging ? #","connections":\#(savedLinks)"# : ""
         return state(#""hasConsent":true,"areas":{\#(areas.joined(separator: ","))}\#(known)"#)
     }

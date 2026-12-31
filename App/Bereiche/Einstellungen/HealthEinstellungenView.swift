@@ -49,7 +49,7 @@ struct HealthEinstellungenView: View {
     var body: some View {
         Form {
             if !HealthGateway.isAvailable {
-                Section { Text.ganz("Auf diesem Gerät gibt es kein Apple Health. Du kannst Lichtstand mit Beispieldaten ansehen.").foregroundStyle(Theme.textSoft) }.listRowBackground(Theme.card)
+                Section { Text.ganz("Auf diesem Gerät gibt es kein Apple Health. Eintragen kannst du trotzdem alles selbst.").foregroundStyle(Theme.textSoft) }.listRowBackground(Theme.card)
             } else if model.needsHealthAccess {
                 firstAccess
                 state
@@ -98,7 +98,7 @@ struct HealthEinstellungenView: View {
 
     private var access: some View {
         Section {
-            Button(action: ask) {
+            Button(action: { Haptic.tap.play(); ask() }) {
                 HStack { Text.ganz("Zugriff anfragen"); Spacer(); if isAsking { ProgressView() } }
             }
             .formularZeile(isLocked: isAsking)
@@ -115,12 +115,12 @@ struct HealthEinstellungenView: View {
             LabeledContent { Text.ganz(lastRefresh) } label: { Text.ganz("Letzte Aktualisierung") }
             LabeledContent { Text.ganz(model.awaitsFirstValues ? "Wird gelesen" : Format.number(Double(model.records.count))) } label: { Text.ganz("Tage mit Werten") }
             if case .failed(let reason) = model.phase { Text.ganz(reason).foregroundStyle(Theme.attention) }
-            Button { Task { await model.refresh() } } label: {
+            Button { Haptic.tap.play(); Task { await model.refresh() } } label: {
                 HStack { Text.ganz("Jetzt aktualisieren"); Spacer(); if model.isRefreshing { ProgressView() } }
             }
             .formularZeile(isLocked: model.isRefreshing)
         } header: { FormTitel("Daten") } footer: {
-            Text.ganz(model.data.settings.demoMode ? "Im Demo-Modus zeigt Lichtstand Beispieldaten und liest nichts aus Apple Health." : "Ein längerer Zeitraum macht das Laden langsamer.")
+            Text.ganz("Ein längerer Zeitraum macht das Laden langsamer.")
         }
         .listRowBackground(Theme.card)
     }

@@ -5,7 +5,7 @@ import OSLog
 import UIKit
 import UserNotifications
 
-/// Der echte Wecker am iPhone, auch im Demo-Modus. Verbindet den Ablauf im Rechenkern (`PhoneWaker`) mit AlarmKit, Datei, Uhr und Mitteilungen.
+/// Der Wecker am iPhone. Verbindet den Ablauf im Rechenkern (`PhoneWaker`) mit AlarmKit, Datei, Uhr und Mitteilungen.
 @MainActor @Observable
 final class Wecker {
     static let shared = Wecker()

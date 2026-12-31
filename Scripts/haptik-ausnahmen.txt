@@ -1,0 +1,6 @@
+# Diagramme, die noch nicht auf `scrub` umgestellt sind. Die Liste wird nur kleiner, `Scripts/pruefe.sh` prüft sie genau.
+# Datei, Zahl der chartXSelection, der sensoryFeedback und der Knöpfe ohne Haptik. Leerzeilen dazwischen halten gleichzeitige PRs auseinander.
+
+App/Bereiche/Assistent/GespraechsDiagramm.swift 1 1 0
+
+App/Bereiche/Heute/Tageslinie.swift 1 1 0

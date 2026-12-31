@@ -9,7 +9,7 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 
 # Ein Teil heißt wie seine Testklasse ohne „Tests“.
-ALLE="Ablauf Bilder Schrift Unterseiten Kopfleiste KopfleisteKlein Uebungen Plaene PlanErstellen Kraft KraftLeiste Auswertungen Zyklus Labor Aktionen KIServer KIServerKlein Wecker Gespraeche GespraecheBilder EigeneKI EigeneKIKlein KIEssen KIEssenSeiten FremdeAenderung CheckIn Kalender KalenderKlein Recherche RechercheKlein"
+ALLE="Ablauf Bilder Schrift Unterseiten Kopfleiste KopfleisteKlein Uebungen Plaene PlanErstellen Kraft KraftLeiste Auswertungen Zyklus Labor Dokumente Aktionen KIServer KIServerKlein Wecker Gespraeche GespraecheBilder EigeneKI EigeneKIKlein KIEssen KIEssenSeiten FremdeAenderung CheckIn Kalender KalenderKlein Recherche RechercheKlein"
 # Zusatzklassen laufen in einem anderen Teil mit (Scripts/uitests.sh): ZyklusAblehnen bei Zyklus, KalenderEcht bei KalenderKlein.
 ZUSATZ="ZyklusAblehnen KalenderEcht"
 # Teile ohne eigene Klasse: die Seiten aus KopfleisteTests, KIServerTests, EigeneKITests, KalenderTests und RechercheTests auf dem kleinen iPhone.
@@ -19,7 +19,7 @@ NUR_BILDER="WatchBilder"
 # So viele einzelne Tests je Mac-Job. Die 15 längsten brauchen zusammen 103 Minuten (gemessen am Lauf für 1.1), die Zeitgrenze des Jobs ist 150.
 JE_JOB=15
 # Den Rechte-Dialog von Apple Health zeigt iOS je Simulator nur einmal, jeder dieser Tests braucht einen eigenen Durchgang.
-DIALOG="AblaufTests/testAppleHealthVerbinden LaborTests/testKoerperwertInHealth ZyklusTests/testEinschaltenEintragenLoeschen ZyklusAblehnenTests/testDialogAbgelehnt"
+DIALOG="AblaufTests/testAppleHealthVerbinden DokumenteTests/testKoerperwertInHealth ZyklusTests/testEinschaltenEintragenLoeschen ZyklusAblehnenTests/testDialogAbgelehnt"
 
 in_liste() { case " $2 " in *" $1 "*) return 0 ;; esac; return 1; }
 fehler() { echo "::error title=Eingabe teile::$1" >&2; exit 1; }

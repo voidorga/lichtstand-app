@@ -17,16 +17,19 @@ enum DokumentQuelle: Hashable {
 /// Menü zum Hinzufügen: Scan, Fotos oder Datei.
 struct DokumentMenue<Title: View>: View {
     @Binding var source: DokumentQuelle?
+    /// Bietet zusätzlich an, ein schon abgelegtes Dokument zu nehmen.
+    var pick: (() -> Void)?
     @ViewBuilder let title: () -> Title
 
     var body: some View {
         Menu {
             // Im Simulator gibt es keinen Scanner.
-            if VNDocumentCameraViewController.isSupported { Button("Scannen", systemImage: "doc.viewfinder") { source = .scan } }
-            Button("Fotos auswählen", systemImage: "photo.on.rectangle") { source = .photos }
-            Button("Datei auswählen", systemImage: "folder") { source = .file }
+            if VNDocumentCameraViewController.isSupported { Button("Scannen", systemImage: "doc.viewfinder") { Haptic.tap.play(); source = .scan } }
+            Button("Fotos auswählen", systemImage: "photo.on.rectangle") { Haptic.tap.play(); source = .photos }
+            Button("Datei auswählen", systemImage: "folder") { Haptic.tap.play(); source = .file }
+            if let pick { Button("Abgelegtes Dokument", systemImage: "tray.full", action: { Haptic.tap.play(); pick() }) }
             #if DEBUG
-            if Pruefansicht.addsSampleDocument { Button("Probedokument", systemImage: "doc") { source = .sample } }
+            if Pruefansicht.addsSampleDocument || Pruefansicht.sampleReport != nil { Button("Probedokument", systemImage: "doc") { Haptic.tap.play(); source = .sample } }
             #endif
         } label: { title() }
     }
@@ -34,14 +37,16 @@ struct DokumentMenue<Title: View>: View {
 
 extension View {
     /// Öffnet, was zur Quelle gehört, und legt das Gewählte ab. `isWorking` ist wahr, solange das dauert.
-    func dokumentAufnahme(_ source: Binding<DokumentQuelle?>, isWorking: Binding<Bool>, added: @escaping (HealthDocument) -> Void) -> some View {
-        modifier(DokumentAufnahme(source: source, isWorking: isWorking, added: added))
+    /// `takesKnown`: Liegt dasselbe Dokument schon da, gilt es als gewählt. Sonst kommt ein Hinweis.
+    func dokumentAufnahme(_ source: Binding<DokumentQuelle?>, isWorking: Binding<Bool>, takesKnown: Bool = false, added: @escaping (HealthDocument) -> Void) -> some View {
+        modifier(DokumentAufnahme(source: source, isWorking: isWorking, takesKnown: takesKnown, added: added))
     }
 }
 
 private struct DokumentAufnahme: ViewModifier {
     @Binding var source: DokumentQuelle?
     @Binding var isWorking: Bool
+    let takesKnown: Bool
     let added: (HealthDocument) -> Void
     @Environment(AppModel.self) private var model
     @Environment(\.openURL) private var openURL
@@ -53,6 +58,8 @@ private struct DokumentAufnahme: ViewModifier {
     @State private var scanned: [UIImage] = []
     @State private var isDenied = false
     @State private var successes = 0
+    /// So viele Seiten lagen übereinander, bevor die Auswahl aufging.
+    @State private var depth = 0
 
     func body(content: Content) -> some View {
         content
@@ -73,26 +80,46 @@ private struct DokumentAufnahme: ViewModifier {
                 }
             }
             .rueckfrage("Kein Zugriff auf die Kamera", isPresented: $isDenied) {
-                Button("Einstellungen öffnen") { if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) } }
-                Button("Abbrechen", role: .cancel) { isDenied = false }
+                Button("Einstellungen öffnen") { Haptic.tap.play(); if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) } }
+                Button("Abbrechen", role: .cancel) { Haptic.tap.play(); isDenied = false }
             } message: { Text("Erlaube sie in den iPhone-Einstellungen oder wähle ein Foto aus.") }
             .haptic(.success, trigger: successes)
     }
 
     /// Über allem, denn die Seite kann inzwischen zu sein, und eine Auswahl, die gerade schließt, verschluckt einen eigenen Hinweis.
-    private func tell(_ text: String) { Haptic.warning.play(); model.tell(text, title: "Nicht abgelegt") }
+    private func tell(_ text: String) { model.tell(text, title: "Nicht abgelegt", haptic: .warning) }
 
     private func open(_ source: DokumentQuelle) {
-        Haptic.tap.play()
+        depth = Self.covers.count
         switch source {
         case .scan: Task { if await EssenFotoKamera.isAllowed() { showsScanner = true } else { isDenied = true } }
         case .photos: showsPhotos = true
         case .file: showsFiles = true
         #if DEBUG
         case .sample:
+            if let report = Pruefansicht.sampleReport { keep { try report.document() }; return }
             let sample = HealthDocument(title: "Probe", kind: .letter, added: Date(), pages: 1)
             keep { NeuesDokument(pdf: Musterdokument.pdf(sample), pages: 1, title: "Probedokument", checksum: "probe") }
         #endif
+        }
+    }
+
+    /// Alles, was gerade über den Fenstern liegt.
+    private static var covers: [UIViewController] {
+        var all: [UIViewController] = []
+        for window in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).flatMap(\.windows) {
+            var next = window.rootViewController?.presentedViewController
+            while let cover = next { all.append(cover); next = cover.presentedViewController }
+        }
+        return all
+    }
+
+    /// Solange die Auswahl von iOS noch schließt, ginge das nächste Blatt nicht auf. Höchstens drei Sekunden.
+    private func untilClosed() async {
+        for _ in 0..<60 {
+            let covers = Self.covers
+            if covers.count <= depth, !covers.contains(where: { $0.isBeingDismissed || $0.isBeingPresented }) { return }
+            try? await Task.sleep(for: .milliseconds(50))
         }
     }
 
@@ -128,7 +155,10 @@ private struct DokumentAufnahme: ViewModifier {
         Task {
             defer { isWorking = false }
             do {
-                let document = try await Dokumentmappe.shared.add(try await read(), to: model, generation: generation)
+                let new = try await read(), known = takesKnown && model.dataGeneration == generation ? model.data.documents.twin(of: new.checksum) : nil
+                let document: HealthDocument
+                if let known { document = known } else { document = try await Dokumentmappe.shared.add(new, to: model, generation: generation) }
+                await untilClosed()
                 successes += 1
                 added(document)
             } catch { tell((error as? DokumentFehler ?? .unreadable).localizedDescription) }

@@ -113,7 +113,9 @@ struct EssenSchaetzungView: View {
     @ToolbarContentBuilder private var barItems: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) { leaveButton }
         if isReviewing {
-            ToolbarItem(placement: .confirmationAction) { Button("Eintragen") { add() }.disabled(!canAdd) }
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Eintragen") { Haptic.tap.play(); add() }.disabled(!canAdd)
+            }
         }
     }
 
@@ -121,9 +123,9 @@ struct EssenSchaetzungView: View {
     @ViewBuilder private var leaveButton: some View {
         let isLarge = typeSize.isAccessibilitySize
         if isReviewing, record == nil {
-            if isLarge { Button("Zurück", systemImage: "chevron.left") { isReviewing = false } } else { Button("Zurück") { isReviewing = false } }
+            if isLarge { Button("Zurück", systemImage: "chevron.left") { Haptic.tap.play(); isReviewing = false } } else { Button("Zurück") { Haptic.tap.play(); isReviewing = false } }
         } else {
-            if isLarge { Button("Abbrechen", systemImage: "xmark") { dismiss() } } else { Button("Abbrechen") { dismiss() } }
+            if isLarge { Button("Abbrechen", systemImage: "xmark") { Haptic.tap.play(); dismiss() } } else { Button("Abbrechen") { Haptic.tap.play(); dismiss() } }
         }
     }
 
@@ -189,8 +191,8 @@ struct EssenSchaetzungView: View {
             if let reason = GeraeteCoach.unavailableReason { byHand(reason, "Assistent einstellen") { showSettings = true } } else { form }
         case .claude:
             if server.isReady { form }
-            else if !server.hasConsent { byHand("Zum Schätzen gehen deine Beschreibung und dein Foto an Claude. Dafür fehlt deine Zustimmung.", "Claude einrichten") { sheet = .setup } }
-            else { byHand("Deine Anmeldung bei Claude fehlt oder ist abgelaufen. Mit einem Einladungscode geht es weiter.", server.codeTitle, isMain: true) { sheet = .setup } }
+            else if !server.hasConsent { byHand("Zum Schätzen gehen deine Beschreibung und dein Foto an Lichtstand Intelligence. Dafür fehlt deine Zustimmung.", "Einrichten") { sheet = .setup } }
+            else { byHand("Deine Anmeldung bei Lichtstand Intelligence fehlt oder ist abgelaufen. Mit einem Einladungscode geht es weiter.", server.codeTitle, isMain: true) { sheet = .setup } }
         }
     }
 
@@ -223,7 +225,7 @@ struct EssenSchaetzungView: View {
             hintSection
             if let failure { failureSection(failure) }
             if !items.isEmpty {
-                Section { Button(ganz: "Zurück zur letzten Schätzung", systemImage: "arrow.uturn.forward") { isReviewing = true }.formularZeile() }
+                Section { Button(ganz: "Zurück zur letzten Schätzung", systemImage: "arrow.uturn.forward") { Haptic.tap.play(); isReviewing = true }.formularZeile() }
                     .listRowBackground(Theme.card)
             }
             Section {
@@ -239,7 +241,7 @@ struct EssenSchaetzungView: View {
             photoSection
             Section {
                 if isPaused {
-                    Button(ganz: "Schätzen", systemImage: "sparkles") { start() }.formularZeile(isLocked: trimmed.isEmpty && photo == nil || isLocked)
+                    Button(ganz: "Schätzen", systemImage: "sparkles") { Haptic.tap.play(); start() }.formularZeile(isLocked: trimmed.isEmpty && photo == nil || isLocked)
                 } else {
                     Button(ganz: "Schätzen", systemImage: "sparkles") { start() }
                         .buttonStyle(.main)
@@ -249,7 +251,7 @@ struct EssenSchaetzungView: View {
                 }
             } footer: {
                 Text.ganz(provider == .claude
-                    ? "Text und Foto gehen über unseren Server an Claude. Du prüfst alles, erst dann steht es im Tagebuch."
+                    ? "Text und Foto gehen über unseren Server an Claude von Anthropic. Du prüfst alles, erst dann steht es im Tagebuch."
                     : "Apples Sprachmodell schätzt auf deinem iPhone. Du prüfst alles, erst dann steht es im Tagebuch.")
                     .padding(.bottom, Theme.Space.xl)
             }
@@ -283,13 +285,13 @@ struct EssenSchaetzungView: View {
             failureText(failure)
             ForEach(failure.remedies.indices, id: \.self) { index in
                 switch failure.remedies[index] {
-                case .retry: Button(ganz: "Nochmal versuchen") { start() }.formularZeile(isLocked: trimmed.isEmpty && photo == nil)
-                case .signIn: Button(ganz: server.codeTitle) { sheet = .setup }.formularZeile()
-                case .settings: Button(ganz: "Assistent einstellen") { showSettings = true }.formularZeile()
+                case .retry: Button(ganz: "Nochmal versuchen") { Haptic.tap.play(); start() }.formularZeile(isLocked: trimmed.isEmpty && photo == nil)
+                case .signIn: Button(ganz: server.codeTitle) { Haptic.tap.play(); sheet = .setup }.formularZeile()
+                case .settings: Button(ganz: "Assistent einstellen") { Haptic.tap.play(); showSettings = true }.formularZeile()
                 case .newChat, .withoutClaude, .describe, .byHand: EmptyView()      // „Von Hand eintragen“ steht immer darunter, das Textfeld auch
                 }
             }
-            if !isPaused { Button(ganz: "Von Hand eintragen", action: addByHand).formularZeile() }
+            if !isPaused { Button(ganz: "Von Hand eintragen", action: { Haptic.tap.play(); addByHand() }).formularZeile() }
         }
         .listRowBackground(Theme.card)
         if isPaused {
@@ -308,16 +310,17 @@ struct EssenSchaetzungView: View {
             Section {
                 if let photo { preview(photo) }
                 if EssenFotoKamera.isAvailable {
-                    Button(ganz: "Foto aufnehmen", systemImage: "camera") { openCamera() }.formularZeile()
+                    Button(ganz: "Foto aufnehmen", systemImage: "camera") { Haptic.tap.play(); openCamera() }.formularZeile()
                 }
                 if cameraDenied {
                     Text.ganz("Lichtstand darf die Kamera nicht benutzen. Erlaube sie in den iPhone-Einstellungen oder wähle ein Foto aus.").foregroundStyle(Theme.textSoft)
                     Button(ganz: "Einstellungen öffnen") {
+                        Haptic.tap.play()
                         if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                     }
                     .formularZeile()
                 }
-                PhotosPicker(selection: $picked, matching: .images) { Label(ganz: "Foto auswählen", systemImage: "photo") }.labelStyle(ZeichenUeberText()).formularZeile()
+                PhotosPicker(selection: $picked, matching: .images) { Label(ganz: "Foto auswählen", systemImage: "photo") }.labelStyle(ZeichenUeberText()).formularZeile().openingHaptic()
             } header: {
                 Text("Foto")
             } footer: {
@@ -334,7 +337,7 @@ struct EssenSchaetzungView: View {
             .frame(maxWidth: .infinity, maxHeight: 220)
             .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.small))
             .accessibilityLabel("Dein Foto")
-        Button(ganz: "Foto entfernen", systemImage: "trash", role: .destructive) { self.photo = nil }.foregroundStyle(Theme.alert).tint(Theme.alert).formularZeile()
+        Button(ganz: "Foto entfernen", systemImage: "trash", role: .destructive) { Haptic.tap.play(); self.photo = nil }.foregroundStyle(Theme.alert).tint(Theme.alert).formularZeile()
     }
 
     private func openCamera() {
@@ -434,7 +437,7 @@ struct EssenSchaetzungView: View {
         if let problem = error as? ServerProblem {
             if problem.code == .unauthorized { Task { await ServerZugang.shared.refreshAccess() } }
             switch problem.code {
-            case .refused: return CoachFehler(message: "Claude schätzt diese Mahlzeit nicht. Beschreib sie anders.", remedy: nil)
+            case .refused: return CoachFehler(message: "Lichtstand Intelligence schätzt diese Mahlzeit nicht. Beschreib sie anders.", remedy: nil)
             case .invalidRequest, .conversationTooLong: return CoachFehler(message: "Diese Anfrage ging nicht durch. Kürze die Beschreibung oder nimm ein anderes Foto.", remedy: nil)
             case .blocked: return CoachFehler(message: "Dein Zugang ist gesperrt. Trag dein Essen von Hand ein.", remedy: nil)
             default: return CoachFehler(problem)
@@ -464,13 +467,13 @@ struct EssenSchaetzungView: View {
             Section {
                 ForEach($items) { $item in
                     EssenZutatZeile(food: item.food, note: Self.note(item), grams: $item.grams, actions: {
-                        Button("Nährwerte ändern", systemImage: "pencil") { sheet = .edit(item) }
-                        Button("Entfernen", systemImage: "trash", role: .destructive) { remove(item.id) }
+                        Button("Nährwerte ändern", systemImage: "pencil") { Haptic.tap.play(); sheet = .edit(item) }
+                        Button("Entfernen", systemImage: "trash", role: .destructive) { Haptic.tap.play(); remove(item.id) }
                     })
                     .id("\(item.id)-\(item.food.id)")
                 }
                 if items.isEmpty { Text.ganz("Noch keine Zutaten.").foregroundStyle(Theme.textSoft) }
-                Button(ganz: "Zutat hinzufügen", systemImage: "plus") { sheet = .search }.formularZeile()
+                Button(ganz: "Zutat hinzufügen", systemImage: "plus") { Haptic.tap.play(); sheet = .search }.formularZeile()
             } header: {
                 if isEstimated { InfoKopf(title: "Geschätzt", topic: "Schätzung", paragraphs: ["Schätzungen können deutlich danebenliegen. Prüfe vor allem die Mengen."]) }
             } footer: {
@@ -500,7 +503,7 @@ struct EssenSchaetzungView: View {
     /// Was sich im Gespräch getan hat, während diese Seite offen war. Die Mengen hier bleiben, wie die Person sie berichtigt hat.
     private var changed: String? {
         switch standing {
-        case .waiting(let now) where now.id != record?.id: "Claude hat inzwischen andere Mengen geschätzt. Eingetragen wird, was hier steht."
+        case .waiting(let now) where now.id != record?.id: "Der Assistent hat inzwischen andere Mengen geschätzt. Eingetragen wird, was hier steht."
         case .gone: "Im Gespräch liegt diese Mahlzeit nicht mehr im Korb. „Eintragen“ trägt trotzdem ein, was hier steht."
         case .waiting, .decided: nil
         }
@@ -575,7 +578,7 @@ private struct Knopfkarte: View {
                     Text.ganz(rows[index].title).foregroundStyle(Theme.accent).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                         .padding(.vertical, Theme.Space.s).frame(maxWidth: .infinity, minHeight: 52, alignment: .leading).padding(.horizontal, Theme.Space.l).contentShape(.rect)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.tap)
             }
         }
         .background(Theme.card, in: .rect(cornerRadius: Theme.Radius.card, style: .continuous))

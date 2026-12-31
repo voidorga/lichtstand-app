@@ -30,8 +30,8 @@ struct ZyklusView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 let actions = Group {
-                    Button("Zyklus einstellen", systemImage: "slider.horizontal.3") { showsSettings = true }
-                    Button("Wie wird geschätzt?", systemImage: "function") { showsMath = true }
+                    Button("Zyklus einstellen", systemImage: "slider.horizontal.3") { Haptic.tap.play(); showsSettings = true }
+                    Button("Wie wird geschätzt?", systemImage: "function") { Haptic.tap.play(); showsMath = true }
                 }
                 if isInSheet { Menu("Mehr", systemImage: "ellipsis") { actions } } else { MehrMenu { actions } }
             }
@@ -62,7 +62,7 @@ struct ZyklusView: View {
 
     /// Ohne Zugriff der Knopf, bei verweigertem Schreiben mit wartenden Einträgen der Weg in die Health-App.
     @ViewBuilder private var access: some View {
-        let waiting = !model.userData.isDemo && !model.userData.own.cycle.isEmpty
+        let waiting = !model.showsSamples && !model.userData.own.cycle.isEmpty
         if model.cycle.needsAccess || (waiting && model.cycle.writeDenied) {
             VStack(alignment: .leading, spacing: Theme.Space.m) {
                 Text.ganz(model.cycle.needsAccess ? (waiting ? ZyklusText.localOnly : ZyklusText.notAsked) : ZyklusText.denied)

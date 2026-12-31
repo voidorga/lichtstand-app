@@ -75,7 +75,7 @@ struct HinweisStapel: View {
             Image(systemName: isExpanded ? "chevron.compact.up" : "chevron.compact.down").font(.title2.weight(.medium)).foregroundStyle(Theme.textFaint)
                 .frame(width: 88).tapArea()
         }
-        .buttonStyle(.plain).padding(.bottom, -Theme.Space.m)
+        .buttonStyle(.tap).padding(.bottom, -Theme.Space.m)
         .accessibilityLabel(isExpanded ? "Hinweise stapeln" : "Alle \(items.count) Hinweise zeigen")
     }
 
@@ -111,9 +111,9 @@ private struct KartenBlatt: View {
             Text.ganz(card.topic.emoji).font(.largeTitle).accessibilityHidden(true)
             PageTitle(card.title, subtitle: "Vom Assistenten, heute um \(Format.clock(made))")
             Text.ganz(card.text).font(.body).lineSpacing(5).foregroundStyle(Theme.text).padding(.top, Theme.Space.xs)
-            Text.ganz("Claude hat das aus deinen Werten geschrieben und kann sich irren.").font(.footnote).foregroundStyle(Theme.textSoft)
+            Text.ganz("Lichtstand Intelligence hat das aus deinen Werten geschrieben und kann sich irren.").font(.footnote).foregroundStyle(Theme.textSoft)
             VStack(alignment: .leading, spacing: 2) {
-                Text.ganz("Diese Frage geht mit dem Text der Karte an Claude:").font(.footnote).foregroundStyle(Theme.textSoft)
+                Text.ganz("Diese Frage geht mit dem Text der Karte an Lichtstand Intelligence:").font(.footnote).foregroundStyle(Theme.textSoft)
                 Text.ganz(card.question).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
             }
             .padding(.top, Theme.Space.s)

@@ -7,6 +7,7 @@ archive, prefix, number = pathlib.Path(sys.argv[1]), sys.argv[2], sys.argv[3]
 app = archive / 'Products/Applications/Lichtstand.app'
 watch = app / 'Watch/LichtstandWatch.app'
 health = 'com.apple.developer.healthkit'
+weather = 'com.apple.developer.weatherkit'  # braucht nur die App
 bundles = {  # Ordner: (Kennung, braucht Health)
     app: ('lichtstand', True),
     app / 'PlugIns/LichtstandWidgets.appex': ('lichtstand.widgets', False),
@@ -31,6 +32,7 @@ for path, (identifier, needs_health) in bundles.items():
     rights = plistlib.loads(run('codesign', '-d', '--entitlements', '-', '--xml', str(path)) or plistlib.dumps({}))
     check(rights.get('com.apple.security.application-groups') == [f'group.{prefix}.lichtstand'], f'{name}: App Group fehlt in der Signatur')
     check(rights.get(health, False) == needs_health, f'{name}: Health-Berechtigung falsch')
+    check(rights.get(weather, False) == (path == app), f'{name}: Berechtigung für das Wetter (WeatherKit) falsch')
     check(not rights.get('get-task-allow'), f'{name}: ist als Debug-Fassung signiert')
     binary = path / info['CFBundleExecutable']
     archs = run('lipo', '-archs', str(binary)).decode().split()
@@ -56,6 +58,9 @@ if app.is_dir():
     check(not key or key.startswith('sb_publishable_'), 'SERVER_KEY ist nicht der öffentliche Schlüssel. Lösung: den eintragen, der mit „sb_publishable_“ beginnt')
     print(f"Claude: {'dabei' if host else 'nicht dabei, SERVER_HOST fehlt'}. Eigene KI: {'dabei' if host and page else 'nicht dabei, SERVER_HOST oder SERVER_PAGE fehlt'}.")
     check((app / 'PrivacyInfo.xcprivacy').is_file(), 'PrivacyInfo.xcprivacy fehlt in der App')
+    # Fehlt der Ton oder ist er ein anderer, klingelt nur der leisere von iOS.
+    tone, source = app / 'Weckton.wav', pathlib.Path(__file__).resolve().parent.parent / 'App/Weckton.wav'
+    check(tone.is_file() and tone.read_bytes() == source.read_bytes(), 'Weckton.wav fehlt in der App oder ist nicht die Datei aus App/. Lösung: Scripts/weckton.py ausführen und project.yml prüfen')
     check(any((archive / 'dSYMs').glob('Lichtstand.app.dSYM')), 'Symbole für Absturzberichte fehlen')
 
 for error in errors: print('FEHLER:', error)

@@ -3,7 +3,7 @@ import Foundation
 import LichtstandKit
 
 /// Nur im Debug-Build und nur im Simulator: ersetzt AlarmKit, das dort nicht zuverlässig ist. Start: `-weckerprobe bereit`
-/// Zusammen mit `-pruefansicht` zeigt sie den Zustand wie bei einem echten Wecker, ohne sie steht dort der Demo-Modus.
+/// Zusammen mit `-pruefansicht` zeigt sie den Zustand wie bei einem echten Wecker, ohne sie klingelt der Beispielwecker (`bereit`).
 @MainActor
 final class WeckerProbe: AlarmService {
     enum Zustand: String {
@@ -20,6 +20,7 @@ final class WeckerProbe: AlarmService {
     let state: Zustand
     private var alarms: [UUID: PhoneAlarm.State] = [:]
     private(set) var permission: AlarmPermission
+    let sound = PhoneAlarm.Sound.loud
     private init(_ state: Zustand) {
         self.state = state
         permission = state == .abgelehnt ? .denied : state == .unbekannt ? .unknown : .allowed

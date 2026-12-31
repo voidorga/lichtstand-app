@@ -21,7 +21,7 @@ public protocol BodyStore: Sendable {
 @MainActor public protocol BodyHost: AnyObject {
     /// Mit Beispieldaten geht nichts nach Apple Health.
     var isBodyDemo: Bool { get }
-    /// Wechselt mit dem Beispiel und beim Löschen aller Daten. Was davor begann, fasst die neuen Daten nicht an.
+    /// Wechselt beim Löschen aller Daten. Was davor begann, fasst die neuen Daten nicht an.
     var bodyGeneration: Int { get }
     /// Was nur in Lichtstand liegt.
     var phoneBody: [BodyResult] { get }
@@ -77,7 +77,8 @@ public protocol BodyStore: Sendable {
         let generation = host.bodyGeneration
         var known: [BodyResult] = [], fresh: [BodyResult] = []
         for result in new {
-            if (host.phoneBody + fresh).contains(where: result.isSameMeasurement) { known.append(result) } else { fresh.append(result) }
+            // Gleiche Kennung: aus demselben Dokument schon einmal eingelesen, vielleicht mit anderer Uhrzeit.
+            if (host.phoneBody + fresh).contains(where: { $0.id == result.id || result.isSameMeasurement(as: $0) }) { known.append(result) } else { fresh.append(result) }
         }
         var early = Outcome()
         early.known = known
@@ -94,7 +95,7 @@ public protocol BodyStore: Sendable {
                 // Lässt sich Apple Health nicht lesen, zählt nur, was hier bekannt ist.
                 let others = (try? await store.body(like: result.standard)) ?? []
                 guard host.bodyGeneration == generation else { return outcome }
-                guard others.contains(where: { $0.id != result.id && result.isSameMeasurement(as: $0) }) else { continue }
+                guard others.contains(where: { $0.id == result.id || result.isSameMeasurement(as: $0) }) else { continue }
                 outcome.known.append(result)
                 try await host.changePhoneBody { list in list.removeAll { $0.id == result.id } }
             }
@@ -113,7 +114,7 @@ public protocol BodyStore: Sendable {
         guard let host, !host.isBodyDemo else { return nil }
         var first: (any Error)?
         for result in host.phoneBody where result.kind.healthGroup != nil && !unchecked.contains(result.id) {
-            // Inzwischen alles gelöscht oder Beispieldaten an.
+            // Inzwischen alles gelöscht.
             guard !host.isBodyDemo, host.phoneBody.contains(result) else { continue }
             // Nachgereicht wird oft viel später. Hat eine andere App denselben Wert inzwischen gebracht, stünde er sonst zweimal da.
             if ids == nil, let others = try? await store.body(like: result.standard), others.contains(where: { $0.id != result.id && result.isSameMeasurement(as: $0) }) {

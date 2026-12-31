@@ -248,8 +248,7 @@ private struct TagebuchHinweisModifier: ViewModifier {
             .foregroundStyle(hint.isError ? Theme.attention : Theme.text)
             .padding(.vertical, Theme.Space.m)
             if let undo, let entry = hint.entry {
-                // Die Haptik spielt die Meldung danach.
-                Button(ganz: "Rückgängig") { undo(entry) }.buttonStyle(TextButtonStyle(haptic: nil)).foregroundStyle(Theme.accent).fixedSize()
+                Button(ganz: "Rückgängig") { undo(entry) }.buttonStyle(TextButtonStyle()).foregroundStyle(Theme.accent).fixedSize()
             }
         }
         .font(.subheadline.weight(.semibold))

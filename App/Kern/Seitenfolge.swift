@@ -11,7 +11,7 @@ struct Seitenfolge: View {
 
     /// Seiten, die es als eigene Prüfansicht nicht gibt.
     private enum Extra: String {
-        case profil, health, rechnung, rechnungThema, quellen, kalenderblatt, koerperBlatt
+        case profil, uebersicht, mitteilungen, datenSichern, health, rechnung, rechnungThema, quellen, kalenderblatt, koerperBlatt
         case naehrwerte, qualitaet, mengeEssen, trinken, eintragNeu, kraft, kraftLeer, reihenfolge
     }
 
@@ -48,6 +48,9 @@ struct Seitenfolge: View {
     @ViewBuilder private func view(_ extra: Extra) -> some View {
         switch extra {
         case .profil: NavigationStack { ProfilView() }
+        case .uebersicht: NavigationStack { UebersichtEinstellungenView() }
+        case .mitteilungen: NavigationStack { MitteilungenView() }
+        case .datenSichern: NavigationStack { DatenSichernView() }
         case .health: NavigationStack { HealthEinstellungenView() }
         case .rechnung: NavigationStack { RechnungView() }
         // Wie in der App mit Zurück-Knopf: Ohne ihn hätte die Seite keine Kopfleiste, und die Maske endete mitten in der Uhrzeit.

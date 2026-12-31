@@ -8,6 +8,7 @@ private struct Refused: Error {}
 @MainActor private final class FakeAlarms: AlarmService {
     struct Entry { var alarm: PhoneAlarm, state: PhoneAlarm.State, set: Date }
     var now: Date, calendar = berlin
+    var sound = PhoneAlarm.Sound.standard
     var permission = AlarmPermission.allowed, granted = AlarmPermission.allowed
     var entries: [UUID: Entry] = [:]
     /// Nummern der Aufrufe, die scheitern, ab 1 gezählt.
@@ -100,6 +101,133 @@ private struct Refused: Error {}
         #expect(alarms.entries.isEmpty && waker.status == .off)
     }
 
+    // MARK: Neuer Ton
+
+    private var sounds: Set<PhoneAlarm.Sound> { Set(alarms.entries.values.map(\.alarm.sound)) }
+
+    /// Nach dem Update bekommt ein gestellter Wecker den neuen Ton. Zu jedem Zeitpunkt dazwischen klingelt es.
+    @Test func neuerTonOhneLuecke() async {
+        #expect(await waker.set(alarm()))
+        alarms.sound = .loud; alarms.log = []
+        let updated = Self.start(alarms, store)
+        #expect(updated.status == .armed(next: ring), "Vor dem Tausch steht er weiter als gestellt da")
+        alarms.duringSchedule = { [self] in #expect(alarms.rings(until: at(lastDay, 12)) == [ring]) }
+        await updated.refresh()
+        #expect(alarms.log == Array(repeating: "stellen", count: 5) + Array(repeating: "absagen", count: 5))
+        #expect(alarms.entries.count == 5 && sounds == [.loud] && alarms.rings(until: at(lastDay, 12)) == [ring] && updated.status == .armed(next: ring))
+        alarms.log = []; await updated.refresh()
+        #expect(alarms.log.isEmpty)
+    }
+
+    @Test func neuerTonEinmalig() async {
+        #expect(await waker.set(alarm(days: [])))
+        alarms.sound = .loud
+        await waker.refresh()
+        #expect(alarms.entries.count == 1 && sounds == [.loud] && alarms.rings(until: nextWeek) == [ring])
+    }
+
+    /// In den letzten Minuten bleibt der alte, auch wenn das Stellen der übrigen scheitert: kein zweiter Wecker, keine Warnung. Getauscht wird danach.
+    @Test(arguments: [[], [1, 2, 3, 4, 5]], [Set<Int>(), [7]]) func neuerTonKurzVorher(days: [Int], failing: Set<Int>) async {
+        #expect(await waker.set(alarm(days: days)))
+        let usual = alarms.entries.values.first { days.isEmpty || $0.alarm.rule == .weekly(lastDay.weekday) }?.alarm
+        alarms.now = at(tuesday, 30.98); alarms.sound = .loud; alarms.failingSchedules = failing
+        waker.evaluate()
+        #expect(waker.status == .armed(next: ring))
+        for _ in 0..<2 {
+            await waker.refresh()
+            #expect(usual.map { alarms.entries[$0.id] != nil } == true && waker.status == .armed(next: ring))
+            #expect(alarms.entries.values.filter { $0.alarm.rule == usual?.rule }.count == 1 && !alarms.entries.values.contains { $0.alarm.rule == .fixed(ring) })
+        }
+        #expect(alarms.entries.count == max(1, days.count))
+        alarms.now = at(lastDay, 7.5); await waker.refresh()
+        #expect(alarms.entries.count == days.count && sounds == (days.isEmpty ? [] : [.loud]))
+    }
+
+    /// Genau zur Weckzeit kann iOS noch einen Moment brauchen. Solange bleibt der alte.
+    @Test(arguments: [[], [1, 2, 3, 4, 5]], [0.0, 5]) func neuerTonGenauZurWeckzeit(days: [Int], delay: Double) async {
+        #expect(await waker.set(alarm(days: days)))
+        let old = alarms.entries.filter { days.isEmpty || $0.value.alarm.rule == .weekly(lastDay.weekday) }.map(\.key)
+        alarms.now = ring + delay; alarms.sound = .loud; await waker.refresh()
+        #expect(old.count == 1 && old.allSatisfy { alarms.entries[$0] != nil } && alarms.entries.count == max(1, days.count))
+        alarms.now = ring + 60; await waker.refresh()
+        #expect(alarms.entries.count == days.count && sounds == (days.isEmpty ? [] : [.loud]))
+    }
+
+    /// Dasselbe ohne neuen Ton: Ein Abgleich in der Sekunde des Klingelns sagt weder den einmaligen noch den knapp gestellten ab.
+    @Test(arguments: [[], [1, 2, 3, 4, 5]], [0.0, 5]) func abgleichGenauZurWeckzeit(days: [Int], delay: Double) async {
+        if !days.isEmpty { alarms.now = at(lastDay, 6.96) }
+        #expect(await waker.set(alarm(days: days)))
+        let before = Set(alarms.entries.keys)
+        alarms.now = ring + delay; await waker.refresh()
+        #expect(before.count == days.count + 1 && Set(alarms.entries.keys) == before)
+        alarms.now = ring + 60; await waker.refresh()
+        #expect(alarms.entries.count == days.count)
+    }
+
+    /// Klingelt ein einmaliger noch nicht, hört die Uhr nicht „aus“, egal mit welchem Ton er gestellt ist.
+    @Test(arguments: PhoneAlarm.Sound.allCases, PhoneAlarm.Sound.allCases) func wartenderIstNichtAus(set: PhoneAlarm.Sound, now: PhoneAlarm.Sound) async {
+        alarms.sound = set
+        #expect(await waker.set(alarm(days: [])))
+        alarms.now = ring; alarms.sound = now
+        #expect(await !confirm(after: 0).isOff)
+        #expect(alarms.entries.count == 1)
+    }
+
+    /// Auch ein knapp gestellter mit festem Zeitpunkt bleibt.
+    @Test(arguments: [[], [1, 2, 3, 4, 5]]) func neuerTonKnappGestellt(days: [Int]) async {
+        alarms.now = at(lastDay, 6.96)
+        #expect(await waker.set(alarm(days: days)))
+        let count = alarms.entries.count
+        alarms.sound = .loud; await waker.refresh()
+        #expect(alarms.entries.count == count && waker.status == .armed(next: ring))
+        #expect(alarms.entries.values.contains { $0.alarm.rule == .fixed(ring) && $0.alarm.sound == .standard })
+    }
+
+    /// iOS lehnt das Stellen mittendrin ab: Die alten bleiben, und niemand sagt „aus“, solange einer davon noch klingelt.
+    @Test func neuerTonScheitert() async {
+        #expect(await waker.set(alarm()))
+        alarms.sound = .loud; alarms.failingSchedules = Set(8...100)
+        await waker.refresh()
+        #expect(alarms.rings(until: at(lastDay, 12)) == [ring] && waker.status == .armed(next: ring))
+        alarms.now = at(lastDay, 6.75)
+        #expect(await !confirm().isOff)
+        #expect(alarms.rings(until: at(lastDay, 12)) == [ring])
+        alarms.failingSchedules = []
+        await waker.refresh()
+        #expect(alarms.entries.count == 5 && sounds == [.loud])
+    }
+
+    /// Bestätigt, und erst danach kommt das Update: Der Termin bleibt aus, der Wochentag besetzt.
+    @Test func neuerTonNachBestaetigung() async {
+        #expect(await waker.set(alarm()))
+        alarms.now = at(lastDay, 6.75)
+        #expect(await confirm().isOff)
+        alarms.sound = .loud; await waker.refresh()
+        #expect(alarms.entries.count == 5 && sounds == [.loud] && !alarms.rings(until: at(lastDay, 12)).contains(ring))
+        alarms.now = at(lastDay, 7.5); await waker.refresh()
+        #expect(alarms.entries.count == 5 && alarms.rings(until: nextWeek).contains(ring + 7 * 86_400))
+    }
+
+    /// Wer schlummert, wird mit dem alten Ton noch einmal geweckt. Getauscht wird danach.
+    @Test func neuerTonBeimSchlummern() async {
+        #expect(await waker.set(alarm()))
+        alarms.now = ring; alarms.ring(.snoozing)
+        alarms.now = ring + 60; alarms.sound = .loud
+        await waker.refresh()
+        #expect(alarms.entries.values.contains { $0.state == .snoozing && $0.alarm.sound == .standard })
+        for id in alarms.entries.keys { alarms.entries[id]?.state = .scheduled }
+        await waker.refresh()
+        #expect(alarms.entries.count == 5 && sounds == [.loud])
+    }
+
+    /// Fällt der eigene Ton weg, klingelt wieder der von iOS.
+    @Test func zurueckZumStandardton() async {
+        alarms.sound = .loud
+        #expect(await waker.set(alarm()))
+        alarms.sound = .standard; await waker.refresh()
+        #expect(alarms.entries.count == 5 && sounds == [.standard] && alarms.rings(until: at(lastDay, 12)) == [ring])
+    }
+
     /// iOS nimmt zwei von fünf Tagen an und lehnt den dritten ab.
     @Test func dritterScheitert() async {
         alarms.failingSchedules = [3]
@@ -131,7 +259,8 @@ private struct Refused: Error {}
         #expect(waker.status == .notArmed && waker.problem?.hasSuffix("Auch dein bisheriger Wecker für Mittwoch um 07:00 ist nicht sicher gestellt.") == true)
     }
 
-    @Test func loeschenScheitert() async {
+    @Test(arguments: PhoneAlarm.Sound.allCases) func loeschenScheitert(sound: PhoneAlarm.Sound) async {
+        alarms.sound = sound
         #expect(await waker.set(alarm()))
         alarms.failsCancelling = true
         #expect(await !waker.set(waker.record.alarm.turnedOff(at: alarms.now)))
@@ -713,15 +842,14 @@ private struct Refused: Error {}
 
     /// Karte „Heute Nacht“: Nur ein Wecker, der zur geplanten Zeit wirklich klingelt, darf „Aufstehen mit deinem Wecker“ heißen.
     @Test func heuteNacht() {
-        func text(_ status: WakeStatus, expiry: Date? = nil, own: WakeDisplay.Own? = nil, now: Date? = nil, wakeTime: Date? = nil) -> String? {
-            WakeDisplay(alarm: alarm, status: status, watch: .ready, expiry: expiry, own: own).tonight(plan(wakeTime ?? ring), now: now ?? evening, calendar: berlin)?.text
+        func text(_ status: WakeStatus, expiry: Date? = nil, now: Date? = nil, wakeTime: Date? = nil) -> String? {
+            WakeDisplay(alarm: alarm, status: status, watch: .ready, expiry: expiry).tonight(plan(wakeTime ?? ring), now: now ?? evening, calendar: berlin)?.text
         }
         let rings = "Aufstehen mit deinem Wecker um 07:00", tomorrow = at(lastDay.adding(1, calendar: berlin), 7)
         #expect(text(.armed(next: ring)) == rings)
         #expect(text(.off) == "Geplant für 07:00. Dein Wecker ist aus.")
         #expect(text(.denied) == "Geplant für 07:00. Dein Wecker klingelt nicht, die Erlaubnis fehlt.")
         #expect(text(.notArmed) == "Geplant für 07:00. Dein Wecker ist nicht gestellt.")
-        #expect(text(.armed(next: ring), own: .init(alarm: alarm, status: .armed(next: ring))) == "Beispielwecker um 07:00, er klingelt nicht")
         let runsOut = "Geplant für 07:00. Dein Wecker klingelt vielleicht nicht, die App läuft vorher ab."
         #expect(text(.armed(next: ring), expiry: ring - 60) == runsOut && text(.armed(next: ring), expiry: ring + 60) == rings)
         // Kurz nach Mitternacht klingelt er heute noch, der Plan gilt aber morgen.
@@ -751,10 +879,9 @@ private struct Refused: Error {}
         let watches: [WatchStatus] = [.ready, .notOpened, .noWatch, .appMissing, .problem(.tooFar), .problem(.backgroundOff), .problem(.notApproved), .problem(.stuck), .problem(.other)]
         let states: [WakeStatus] = [.off, .denied, .notArmed, .armed(next: ring), .confirmed(ring, next: at(lastDay.adding(1, calendar: berlin), 7))]
         var once = alarm; once.weekdays = []; once.onceDay = lastDay
-        let owns: [WakeDisplay.Own?] = [nil] + states.map { .init(alarm: alarm, status: $0) }
         var checked = 0
-        for alarm in [alarm, once] { for watch in watches { for status in states { for expiry in [nil, soon, later] { for own in owns {
-            let display = WakeDisplay(alarm: alarm, status: status, watch: watch, expiry: expiry, own: own)
+        for alarm in [alarm, once] { for watch in watches { for status in states { for expiry in [nil, soon, later] {
+            let display = WakeDisplay(alarm: alarm, status: status, watch: watch, expiry: expiry)
             let state = display.state(now: evening, calendar: berlin)
             let places: [String?] = [display.card(now: evening, calendar: berlin).text, display.phone(now: evening, calendar: berlin)?.text,
                                      display.reassurance(now: evening, calendar: berlin), display.sleep(now: evening, calendar: berlin).text, display.settings(now: evening, calendar: berlin),
@@ -769,28 +896,22 @@ private struct Refused: Error {}
                 if [.denied, .notArmed].contains(state) { #expect(line.tone != .good, "\(state): \(line.text)") }
             }
             let isBroken = [.denied, .notArmed, .expiring(ring)].contains(state)
-            // Auf der Schlafseite steht nur das Symbol: Es muss bei jedem Ausfall warnen, auch beim echten Wecker hinter dem Beispiel.
+            // Auf der Schlafseite steht nur das Symbol: Es muss bei jedem Ausfall warnen.
             let sign = display.sign(now: evening, calendar: berlin)
-            if isBroken || display.alert(now: evening, calendar: berlin) != nil { #expect(sign.warns, "\(state): \(sign.spoken)") }
+            if isBroken { #expect(sign.warns, "\(state): \(sign.spoken)") }
             #expect(sign.spoken.contains("Achtung") == sign.warns, "\(state): \(sign.spoken)")
-            if own == nil { #expect((display.alert(now: evening, calendar: berlin) != nil) == isBroken) }
+            #expect((display.alert(now: evening, calendar: berlin) != nil) == isBroken)
             if isBroken { #expect(display.card(now: evening, calendar: berlin).tone == .warn && display.sleep(now: evening, calendar: berlin).tone == .warn) }
-            if let own {
-                #expect(state == .off || state == .example)
-                let real = WakeDisplay(alarm: own.alarm, status: own.status, watch: watch, expiry: expiry)
-                if real.rings(now: evening, calendar: berlin) == nil { #expect(!promises(display.demo(now: evening, calendar: berlin)?.text ?? "")) }
-                #expect(display.alert(now: evening, calendar: berlin) == real.alert(now: evening, calendar: berlin))
-            }
             checked += 1
-        } } } } }
-        #expect(checked == 2 * 9 * 5 * 3 * 6)
+        } } } }
+        #expect(checked == 2 * 9 * 5 * 3)
         #expect(promises("Klingelt spätestens morgen um 07:00") && promises("Das iPhone klingelt trotzdem.") && !promises("Klingelt nicht. Die Erlaubnis fehlt."))
     }
 
     /// Je Zustand der Text jeder Stelle: Karte, iPhone, Schlafseite, Einstellungen.
     @Test func texteJeZustand() {
-        func texts(_ status: WakeStatus, expiry: Date? = nil, own: WakeDisplay.Own? = nil, now: Date? = nil) -> [String?] {
-            let display = WakeDisplay(alarm: alarm, status: status, watch: .ready, expiry: expiry, own: own), now = now ?? evening
+        func texts(_ status: WakeStatus, expiry: Date? = nil, now: Date? = nil) -> [String?] {
+            let display = WakeDisplay(alarm: alarm, status: status, watch: .ready, expiry: expiry), now = now ?? evening
             return [display.card(now: now, calendar: berlin).text, display.phone(now: now, calendar: berlin)?.text, display.sleep(now: now, calendar: berlin).text, display.settings(now: now, calendar: berlin)]
         }
         let backup = "Stell dir zur Sicherheit einen Wecker in der iPhone-App „Uhr“."
@@ -799,7 +920,6 @@ private struct Refused: Error {}
         #expect(texts(.denied) == ["Klingelt nicht. Die Erlaubnis fehlt.", "Darf nicht klingeln. Erlaube Lichtstand Wecker in den iPhone-Einstellungen.", "Klingelt nicht, Erlaubnis fehlt", "Klingelt nicht, Erlaubnis fehlt"])
         #expect(texts(.notArmed) == ["Nicht gestellt. Verlass dich nicht auf ihn.", backup, "Nicht gestellt", "Nicht gestellt"])
         #expect(texts(.armed(next: ring), expiry: ring - 60) == ["Klingelt vielleicht nicht. Lichtstand läuft vorher ab.", backup, "Klingelt vielleicht nicht, App läuft ab", "Klingelt vielleicht nicht, App läuft ab"])
-        #expect(texts(.armed(next: ring), own: .init(alarm: alarm, status: .off)) == ["Nur ein Beispiel. Er klingelt nicht.", nil, "Beispiel, klingelt nicht", "Beispiel"])
         #expect(texts(.confirmed(ring, next: nil), now: ring - 900) == ["Für heute aus. Nächster Termin: morgen um 07:00.", "Für heute aus, du bist schon wach. Nächster Termin: morgen um 07:00.", "Für heute aus", "07:00, Mo bis Fr"])
         // Nach dem Termin, bevor neu abgeglichen wurde.
         #expect(texts(.armed(next: ring), now: ring + 60).first == "Morgen um 07:00, in 23 Std. 59 Min.")
@@ -807,15 +927,14 @@ private struct Refused: Error {}
 
     /// Was das Symbol auf der Schlafseite für VoiceOver sagt, und dass es ohne Grund nicht warnt.
     @Test func symbolAufDerSchlafseite() {
-        func sign(_ alarm: WakeAlarm, _ status: WakeStatus, _ watch: WatchStatus = .ready, own: WakeDisplay.Own? = nil) -> WakeSign {
-            WakeDisplay(alarm: alarm, status: status, watch: watch, own: own).sign(now: evening, calendar: berlin)
+        func sign(_ alarm: WakeAlarm, _ status: WakeStatus, _ watch: WatchStatus = .ready) -> WakeSign {
+            WakeDisplay(alarm: alarm, status: status, watch: watch).sign(now: evening, calendar: berlin)
         }
         #expect(sign(alarm, .armed(next: ring)) == WakeSign(warns: false, spoken: "Wecker, 07:00, iPhone gestellt, Uhr bereit"))
         #expect(sign(alarm, .off) == WakeSign(warns: false, spoken: "Wecker, 07:00, Aus"))
         #expect(sign(WakeAlarm(), .off) == WakeSign(warns: false, spoken: "Wecker, Kein Wecker gestellt"))
         #expect(sign(alarm, .denied) == WakeSign(warns: true, spoken: "Wecker, Achtung, 07:00, Klingelt nicht, Erlaubnis fehlt"))
         #expect(sign(alarm, .armed(next: ring), .problem(.stuck)).warns && !sign(alarm, .armed(next: ring), .notOpened).warns)
-        #expect(sign(alarm, .armed(next: ring), own: .init(alarm: alarm, status: .notArmed)) == WakeSign(warns: true, spoken: "Wecker, Achtung, 07:00, Beispiel, klingelt nicht, Dein Wecker ist nicht gestellt"))
         let soon = WakeDisplay(alarm: alarm, status: .armed(next: ring), watch: .ready, expiry: ring + 3600).sign(now: evening, calendar: berlin)
         #expect(soon.warns && soon.spoken.hasPrefix("Wecker, Achtung, 07:00, iPhone gestellt, Uhr bereit, "))
     }
@@ -859,15 +978,6 @@ private struct Refused: Error {}
             }
         }
         #expect(WakeText.lasting(ring, now: built, calendar: berlin) == WakeText.lasting(ring, now: read, calendar: berlin))
-    }
-
-    @Test func demoNenntDenEchtenWecker() {
-        func text(_ status: WakeStatus) -> String? {
-            WakeDisplay(alarm: alarm, status: .armed(next: ring), watch: .ready, own: .init(alarm: alarm, status: status)).demo(now: evening, calendar: berlin)?.text
-        }
-        let intro = "Du siehst ein Beispiel, es klingelt nicht."
-        #expect(text(.off) == intro && text(.armed(next: ring)) == intro + " Dein eigener Wecker klingelt morgen um 07:00.")
-        #expect(text(.denied) == intro + " Dein eigener Wecker für morgen um 07:00 ist nicht gestellt." && text(.notArmed) == text(.denied))
     }
 
     /// Uhr, die sich am Abend für 07:00 gestellt hat.

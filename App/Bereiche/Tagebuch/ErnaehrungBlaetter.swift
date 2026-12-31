@@ -17,7 +17,7 @@ extension AppModel {
             let recipes = data.recipes
             update(\.foods, recompute: false) { $0.setGroup(group, for: meal.food, recipes: recipes) }
         }
-        guard !data.settings.demoMode else { return }
+        guard !showsSamples else { return }
         Task {
             do {
                 try await health.deleteMeals([meal.id])
@@ -70,6 +70,7 @@ struct ErnaehrungMengeAendern: View {
                 .listRowBackground(Theme.card)
                 Section {
                     Button(ganz: "Eintrag löschen", systemImage: "trash", role: .destructive) {
+                        Haptic.tap.play()
                         model.deleteMeal(meal)
                         done("\(meal.food.name) gelöscht")
                         dismiss()
@@ -82,11 +83,11 @@ struct ErnaehrungMengeAendern: View {
             .navigationTitle("Eintrag ändern")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { Haptic.tap.play(); dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Sichern") {
                         if let grams { model.change(meal, grams: grams, date: date, group: group); done("\(meal.food.name) geändert") }
-                        dismiss()
+                        Haptic.tap.play(); dismiss()
                     }
                     .disabled(grams == nil)
                 }
@@ -107,8 +108,6 @@ struct ErnaehrungZieleSheet: View {
     @State private var kcal = 2200.0
     @State private var water = 2500.0
     @State private var hasWeightGoal = false
-    /// Das Einsetzen der gespeicherten Werte ist keine Bedienung.
-    @State private var isLoaded = false
     @State private var weight = ""
 
     private var weightGoal: Double? { TagebuchZahl.parse(weight).flatMap { $0 >= 20 && $0 <= 350 ? $0 : nil } }
@@ -119,13 +118,13 @@ struct ErnaehrungZieleSheet: View {
         NavigationStack {
             Form {
                 Section("Protein") {
-                    Stepper(value: $protein, in: 0.8...3.0, step: 0.1) { Text.ganz("\(Format.number(protein, digits: 1)) g je kg Körpergewicht") }
+                    Stepper(value: $protein.haptic(.select), in: 0.8...3.0, step: 0.1) { Text.ganz("\(Format.number(protein, digits: 1)) g je kg Körpergewicht") }
                 }
                 .listRowBackground(Theme.card)
                 Section {
                     Toggle(ganz: "Automatisch aus dem Verbrauch", isOn: $automatic)
                     if !automatic {
-                        Stepper(value: $kcal, in: 1200...6000, step: 50) { Text.ganz("\(Format.number(kcal)) kcal") }
+                        Stepper(value: $kcal.haptic(.select), in: 1200...6000, step: 50) { Text.ganz("\(Format.number(kcal)) kcal") }
                     }
                 } header: {
                     Text("Kalorien")
@@ -133,21 +132,19 @@ struct ErnaehrungZieleSheet: View {
                 .listRowBackground(Theme.card)
                 weightSection
                 Section("Wasser") {
-                    Stepper(value: $water, in: 1000...6000, step: 250) { Text.ganz("\(Format.number(water)) ml am Tag") }
+                    Stepper(value: $water.haptic(.select), in: 1000...6000, step: 250) { Text.ganz("\(Format.number(water)) ml am Tag") }
                 }
                 .listRowBackground(Theme.card)
             }
             .unterLeisteAusblenden().lichtForm()
-            .haptic(.select, trigger: [protein, kcal, water]) { _, _ in isLoaded }
             .navigationTitle("Ziele")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Sichern") { save() }.disabled(hasWeightGoal && weightGoal == nil) }
+                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { Haptic.tap.play(); dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Sichern") { Haptic.tap.play(); save() }.disabled(hasWeightGoal && weightGoal == nil) }
             }
         }
         .onAppear { load() }
-        .task { isLoaded = true }
     }
 
     private var weightSection: some View {

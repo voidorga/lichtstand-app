@@ -154,7 +154,7 @@ struct DayLine: View {
         .dayAxis(domain, every: 4).valueAxis(marks)
         .measuresMean(mean.map(text), $measure)
         .frame(height: height)
-        .modifier(DaySelection(selection: $selection, point: isRich ? touched : nil, scrubs: isRich, day: series.point(at: selection)?.day))
+        .daySelection($selection, at: isRich ? touched : nil, scrubs: isRich, day: series.point(at: selection)?.day)
         .chartSummary("\(name), \(known.count) von \(series.points.count) Tagen mit Werten\(series.average.map { ", Durchschnitt \(text($0))" } ?? "")")
     }
 
@@ -215,13 +215,11 @@ struct DayLine: View {
     }
 }
 
-/// Auswahl eines Tages: mit `scrub` auf Karten zum Antippen, sonst mit der Auswahl von iOS.
-private struct DaySelection: ViewModifier {
-    @Binding var selection: Date?
-    let point: ScrubPoint?, scrubs: Bool, day: DayKey?
-    @ViewBuilder func body(content: Content) -> some View {
-        if scrubs { content.scrub($selection, at: point) } else {
-            content.chartXSelection(value: $selection).sensoryFeedback(.selection, trigger: day)
+private extension View {
+    /// Auswahl eines Tages: mit `scrub` auf Karten zum Antippen, sonst mit der Auswahl von iOS. Kein `ViewModifier`: Dessen Inhalt lässt sich nicht als Bild zeichnen.
+    @ViewBuilder func daySelection(_ selection: Binding<Date?>, at point: ScrubPoint?, scrubs: Bool, day: DayKey?) -> some View {
+        if scrubs { scrub(selection, at: point, asPicture: true) } else {
+            chartXSelection(value: selection).sensoryFeedback(.selection, trigger: day)
         }
     }
 }

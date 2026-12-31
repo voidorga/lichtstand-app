@@ -37,7 +37,7 @@ final class UnterseitenTests: XCTestCase {
         user = Bediener("verwalten")
         user.tap("Eigenen Eintrag anlegen"); user.settle(); user.photograph("eintrag-neu", in: self)
         user = Bediener("einstellungen")
-        user.tap("Assistent"); user.expect("Ohne Sprachmodell"); user.settle(); user.photograph("einstellungen-assistent", in: self)
+        user.tap("Lichtstand Intelligence"); user.expect("Ohne Sprachmodell"); user.settle(); user.photograph("einstellungen-assistent", in: self)
     }
 
     /// Heute steht in der Mitte der Wochenleiste und ist gewählt, die Tage danach sind gesperrt. Darunter stehen die drei Gruppen, zurück geht es in Wochen.
@@ -233,10 +233,7 @@ final class UnterseitenTests: XCTestCase {
     /// Zeichnet die Widgets in echter Größe, ohne sie auf einen Home-Bildschirm zu legen.
     func testWidgets() throws {
         let full = StandEntry.sample(Date()), empty = StandEntry(date: Date(), snapshot: nil)
-        var sample = full.snapshot
-        sample?.isDemo = true
-        let demo = StandEntry(date: full.date, snapshot: sample)
-        for (name, stand) in [("voll", full), ("leer", empty), ("beispiel", demo)] {
+        for (name, stand) in [("voll", full), ("leer", empty)] {
             try draw("widgets-\(name)") {
                 HStack {
                     self.home(170, .recovery) { EinWertView(entry: WertEntry(stand: stand, metric: .recovery)) }

@@ -41,7 +41,7 @@ public extension ServerProblem {
     /// Eigene Sätze, wo die für das Gespräch nicht zur Suche passen.
     func researchText(calendar: Calendar = .current) -> String {
         switch code {
-        case .refused: "Zu dieser Frage sucht Claude nicht. Stell sie anders."
+        case .refused: "Zu dieser Frage sucht Lichtstand Intelligence nicht. Stell sie anders."
         case .invalidRequest, .empty, .cut, .schemaFailed, .unusable, .modelNotAllowed: "Die Suche hat nichts Brauchbares geliefert. Versuche es noch einmal oder frag anders."
         case .timeout: "Die Suche hat zu lange gedauert."
         case .interrupted: "Die Verbindung ist mitten in der Suche abgebrochen."

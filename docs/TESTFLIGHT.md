@@ -12,12 +12,14 @@ Auf [developer.apple.com/programs/enroll](https://developer.apple.com/programs/e
 
 Unter [Identifiers](https://developer.apple.com/account/resources/identifiers/list) zuerst mit „+“ die **App Group** `group.de.voidlesh.lichtstand` anlegen, danach vier **App IDs** (Typ „App“, „Explicit“):
 
-| Bundle ID | App Groups | HealthKit |
-|---|---|---|
-| `de.voidlesh.lichtstand` | ja | ja |
-| `de.voidlesh.lichtstand.widgets` | ja | nein |
-| `de.voidlesh.lichtstand.watch` | ja | ja |
-| `de.voidlesh.lichtstand.watch.widgets` | ja | nein |
+| Bundle ID | App Groups | HealthKit | WeatherKit |
+|---|---|---|---|
+| `de.voidlesh.lichtstand` | ja | ja | ja |
+| `de.voidlesh.lichtstand.widgets` | ja | nein | nein |
+| `de.voidlesh.lichtstand.watch` | ja | ja | nein |
+| `de.voidlesh.lichtstand.watch.widgets` | ja | nein | nein |
+
+**WeatherKit** bei `de.voidlesh.lichtstand` an zwei Stellen anhaken: unter „Capabilities“ **und** unter „App Services“, dann „Save“. [Apple verlangt beides](https://developer.apple.com/help/account/services/weatherkit/). Fehlt „App Services“, kann das Hochladen trotzdem klappen, die App bekommt dann aber kein Wetter. Verlass dich nicht darauf, dass das Hochladen die Haken selbst setzt. Gibt es die App ID schon, dort öffnen und nachtragen. Bis das Wetter danach kommt, kann es eine halbe Stunde und länger dauern.
 
 Bei jeder App ID neben „App Groups“ auf „Configure“ klicken und die Gruppe von oben auswählen. Zertifikate und Profile legt Xcode beim Hochladen selbst an.
 
@@ -50,7 +52,7 @@ Den Workflow gibt es erst, wenn `.github/workflows/testflight.yml` auf `main` li
 gh workflow run testflight.yml --ref main
 ```
 
-Findet GitHub lange keine Maschine, mit `-f mac=macos-15` neu starten. Die Build-Nummer steigt von selbst und steht in der App unter „Einstellungen › Version“. Danach verarbeitet App Store Connect den Build noch und zeigt ihn dann unter „TestFlight“.
+Findet GitHub lange keine Maschine, mit `-f mac=macos-15` neu starten. Die Build-Nummer steigt von selbst und steht in der App ganz unten in den „Einstellungen“. Danach verarbeitet App Store Connect den Build noch und zeigt ihn dann unter „TestFlight“.
 
 ## 6. Aufs iPhone
 
@@ -58,7 +60,7 @@ In App Store Connect unter „TestFlight“ eine Gruppe für **interne Tests** a
 
 Ein Build startet nach 90 Tagen nicht mehr. Lade vorher einen neuen hoch, sonst klingelt danach auch der Wecker nicht verlässlich. Die App selbst warnt bei TestFlight nicht davor, nur die App „TestFlight“ zeigt die Restzeit.
 
-Claude und „Deine eigene KI“ sind nur dabei, wenn die Adresse des Servers als Geheimnis bei GitHub steht (Rechnername ohne „https:“, öffentlicher Schlüssel, Rechnername der Seite zum Verbinden). Ohne sie fehlt beides in der App. Der Lauf nennt am Ende von „Archiv bauen und prüfen“, was gilt.
+„Lichtstand Intelligence“ mit Claude und „Lichtstand MCP“ sind nur dabei, wenn die Adresse des Servers als Geheimnis bei GitHub steht (Rechnername ohne „https:“, öffentlicher Schlüssel, Rechnername der Seite zum Verbinden). Ohne sie fehlt beides in der App. Der Lauf nennt am Ende von „Archiv bauen und prüfen“, was gilt.
 
 ```
 gh secret set SERVER_HOST
@@ -66,7 +68,7 @@ gh secret set SERVER_KEY
 gh secret set SERVER_PAGE
 ```
 
-War Lichtstand vorher mit einer kostenlosen Apple-ID über Xcode installiert, muss diese Fassung zuerst gelöscht werden. Dabei gehen eigene Einträge verloren, die nicht in Apple Health stehen. Ein Export unter „Einstellungen“ sichert sie als Datei, einlesen kann die App ihn noch nicht.
+War Lichtstand vorher mit einer kostenlosen Apple-ID über Xcode installiert, muss diese Fassung zuerst gelöscht werden. Dabei gehen eigene Einträge verloren, die nicht in Apple Health stehen. Ein Export unter „Einstellungen › Daten sichern“ sichert sie als Datei, einlesen kann die App ihn noch nicht.
 
 Interne Tester sind bis zu 100 Personen mit Zugang zum App-Store-Connect-Konto, ihre Builds prüft Apple nicht vorab. Für alle anderen braucht es eine externe Gruppe, eine Beschreibung und eine Prüfung des ersten Builds durch Apple.
 

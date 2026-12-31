@@ -85,7 +85,7 @@ struct VitalDetailView: View {
         let vital = model.selected?.vitals.first { $0.kind == kind }
         DetailPage(title: kind.title, look: .glow(color)) {
             if let vital, vital.value != nil || !vital.history.isEmpty {
-                VitalCard(vital: vital, color: color)
+                VitalCard(vital: vital, color: color, day: model.selectedDay)
                 Text.ganz(vital.explanation(model.output.basis)).font(.subheadline).lineSpacing(3).foregroundStyle(Theme.text)
                     .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                 if kind == .hrv { measurementLink }
@@ -131,7 +131,8 @@ extension VitalReport.Kind {
 
 /// Karte eines Vitalwerts mit Diagramm und Bereich.
 struct VitalCard: View {
-    let vital: VitalReport, color: Color
+    let vital: VitalReport, color: Color, day: DayKey
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var selection: Date?
 
     var body: some View {
@@ -139,6 +140,13 @@ struct VitalCard: View {
             header
             if vital.history.count >= 2 { chart.padding(.top, ScrubPoint.labelRoom - Theme.Space.m) } else {
                 Text.ganz("Ab zwei gemessenen Tagen erscheint hier dein Verlauf.").font(.subheadline).foregroundStyle(Theme.textSoft)
+            }
+            if !weekCurve.isEmpty {
+                ZeichenReihe(alignment: .center, spacing: Theme.Space.s) {
+                    Capsule().fill(Theme.textSoft).frame(width: 18, height: 2)
+                } content: {
+                    Text.ganz("Schnitt der letzten 7 Nächte").font(.footnote).foregroundStyle(Theme.textSoft)
+                }
             }
             if let range = vital.rangeText {
                 Text.ganz(range).font(.footnote).foregroundStyle(Theme.textSoft)
@@ -160,12 +168,40 @@ struct VitalCard: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 2) {
             SectionHeader("Letzte 30 Tage") { TrendLink(metric: vital.trend) }.padding(.bottom, Theme.Space.s)
-            Text.ganz(vital.valueText)
-                .scaledFigure(28, relativeTo: .title).foregroundStyle(Theme.text).contentTransition(.numericText())
-            Text.ganz(vital.positionText)
-                .font(.footnote).foregroundStyle(vital.standing != .okay ? Theme.color(vital.standing) : Theme.textSoft)
-            if vital.measurements == 1 { Text.ganz("aus 1 Messung").font(.footnote).foregroundStyle(Theme.textSoft) }
+            if let week = vital.week(until: day) {
+                let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Space.m)) : AnyLayout(HStackLayout(alignment: .top, spacing: Theme.Space.l))
+                layout {
+                    VStack(alignment: .leading, spacing: 2) { caption("Diese Nacht"); figure }.frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
+                    weekFigure(week).frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
+                }
+                if let doubt = vital.doubt { Text.ganz(doubt.note).font(.footnote).foregroundStyle(Theme.textSoft).padding(.top, Theme.Space.xs) }
+            } else { figure }
         }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    @ViewBuilder private var figure: some View {
+        Text.ganz(vital.valueText)
+            .scaledFigure(28, relativeTo: .title).foregroundStyle(Theme.text).contentTransition(.numericText())
+        Text.ganz(vital.positionText)
+            .font(.footnote).foregroundStyle(vital.standing != .okay ? Theme.color(vital.standing) : Theme.textSoft)
+        if let count = vital.measurements { caption("aus \(count) \(count == 1 ? "Messung" : "Messungen")") }
+    }
+
+    private func weekFigure(_ week: WeekAverage) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            caption("Schnitt 7 Nächte")
+            Text.ganz(week.value.map(vital.text) ?? "–", spoken: week.value.map(vital.text) ?? "kein Wert")
+                .scaledFigure(28, relativeTo: .title).foregroundStyle(Theme.textSoft).contentTransition(.numericText())
+            caption(week.value == nil ? "ab \(WeekAverage.minimum) Nächten mit Wert, bisher \(week.nights)" : "aus \(week.nights) Nächten")
+        }
+    }
+
+    private func caption(_ text: String) -> some View { Text.ganz(text).font(.footnote).foregroundStyle(Theme.textSoft) }
+
+    private var weekCurve: [Sample] {
+        let curve = vital.weekCurve(until: day)
+        return curve.count >= 2 ? curve : []
     }
 
     private var points: [Sample] { vital.history.map { Sample($0.date, vital.plotted($0.value)) } }
@@ -185,16 +221,21 @@ struct VitalCard: View {
     }
 
     private var chart: some View {
-        let points = points, days = days, scale = scale
+        let points = points, days = days, scale = scale, weekCurve = weekCurve
         return Chart {
             band(days)
             ForEach(points, id: \.date) { (s: Sample) in
-                LineMark(x: .value("Tag", s.date), y: .value(vital.name, s.value))
+                LineMark(x: .value("Tag", s.date), y: .value(vital.name, s.value), series: .value("Linie", "Nacht"))
                     .foregroundStyle(color).lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
                     .interpolationMethod(.monotone)
             }
             ForEach(points, id: \.date) { (s: Sample) in
                 PointMark(x: .value("Tag", s.date), y: .value(vital.name, s.value)).foregroundStyle(color).symbolSize(14)
+            }
+            ForEach(weekCurve, id: \.date) { (s: Sample) in
+                LineMark(x: .value("Tag", s.date), y: .value(vital.name, s.value), series: .value("Linie", "7 Nächte"))
+                    .foregroundStyle(Theme.textSoft).lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                    .interpolationMethod(.monotone)
             }
         }
         .chartYScale(domain: scale)
@@ -208,8 +249,8 @@ struct VitalCard: View {
             }
         }
         .frame(height: 200)
-        .scrub($selection, at: touched)
-        .chartSummary("\(vital.name), Verlauf über 30 Tage. Aktuell \(vital.valueText), \(vital.positionText). \(vital.rangeText ?? "")")
+        .scrub($selection, at: touched, asPicture: true)
+        .chartSummary("\(vital.name), Verlauf über 30 Tage. Aktuell \(vital.valueText), \(vital.positionText). \(vital.week(until: day)?.value.map { "Schnitt der letzten 7 Nächte \(vital.text($0)). " } ?? "")\(vital.rangeText ?? "")")
     }
 
     @ChartContentBuilder private func band(_ days: ClosedRange<Date>) -> some ChartContent {
@@ -220,3 +261,37 @@ struct VitalCard: View {
         }
     }
 }
+
+private extension NightDoubt {
+    var note: String {
+        switch self {
+        case .spread: "Weniger sicher: Die beiden Messungen liegen weit auseinander."
+        case .single: "Weniger sicher: nur 1 Messung, und sie liegt außerhalb deines Bereichs."
+        }
+    }
+}
+
+#if DEBUG
+/// Für die Bilder der CI: die HRV mit einem Hinweis und mit zu wenigen Nächten für den Schnitt.
+struct HRVBeispiele: View {
+    @Environment(AppModel.self) private var model
+    var body: some View {
+        ScrollView {
+            VStack(spacing: Theme.Space.m) {
+                if let vital = model.selected?.vitals.first(where: { $0.kind == .hrv }) {
+                    ForEach(0..<3) { number in VitalCard(vital: example(vital, number), color: Theme.recovery, day: model.selectedDay) }
+                }
+            }
+            .padding(Theme.Space.l)
+        }
+        .unterLeisteAusblenden().pageBackground()
+    }
+    private func example(_ vital: VitalReport, _ number: Int) -> VitalReport {
+        var copy = vital
+        copy.measurements = number == 1 ? 1 : 2; copy.isSpread = number == 0
+        if number == 1 { copy.value = copy.high.map { $0 * 1.2 }; copy.standing = .okay }
+        if number == 2 { copy.history = copy.history.suffix(3) }
+        return copy
+    }
+}
+#endif

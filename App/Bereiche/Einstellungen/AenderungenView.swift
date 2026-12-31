@@ -7,7 +7,7 @@ import SwiftUI
 struct AenderungenBlatt: View {
     @Environment(\.dismiss) private var dismiss
     var body: some View {
-        NavigationStack { AenderungenView().toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } } } }
+        NavigationStack { AenderungenView().toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { Haptic.tap.play(); dismiss() } } } }
     }
 }
 
@@ -16,7 +16,7 @@ struct AenderungenView: View {
     private enum Filter: Hashable {
         case all, waiting, assistant, ownAI
         var name: String {
-            switch self { case .all: "Alle"; case .waiting: "Wartet"; case .assistant: "Assistent"; case .ownAI: "Eigene KI" }
+            switch self { case .all: "Alle"; case .waiting: "Wartet"; case .assistant: "Assistent"; case .ownAI: "Lichtstand MCP" }
         }
         func includes(_ record: ChangeRecord) -> Bool {
             switch self {
@@ -34,7 +34,7 @@ struct AenderungenView: View {
     var unfolded: UUID?
     @State private var choice = Filter.all
 
-    /// Nur, was gerade etwas anderes zeigt als „Alle“. „Assistent“ und „Eigene KI“ trennen erst, sobald es beide gibt.
+    /// Nur, was gerade etwas anderes zeigt als „Alle“. „Assistent“ und „Lichtstand MCP“ trennen erst, sobald es beide gibt.
     private func available(_ records: [ChangeRecord]) -> [Filter] {
         func has(_ filter: Filter) -> Bool { records.contains(where: filter.includes) }
         var shown = [Filter.all]
@@ -49,7 +49,7 @@ struct AenderungenView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
                     if records.isEmpty {
-                        EmptyNote(symbol: "arrow.uturn.backward", title: "Noch nichts geändert", text: "Hier steht alles, was der Assistent oder deine eigene KI ändert.")
+                        EmptyNote(symbol: "arrow.uturn.backward", title: "Noch nichts geändert", text: "Hier steht alles, was der Assistent oder deine KI über Lichtstand MCP ändert.")
                     } else {
                         Text.ganz("Rückgängig geht \(ChangeRecord.undoDays)\u{A0}Tage lang").font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
                         if filters.count > 1 { PillPicker(filters, selection: Binding(get: { filter }, set: { choice = $0 })) { $0.name } }

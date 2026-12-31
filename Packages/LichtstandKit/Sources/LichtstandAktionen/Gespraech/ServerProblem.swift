@@ -15,7 +15,7 @@ public struct ServerProblem: Error, Equatable, Sendable {
         // Recherche im Netz.
         case researchOff = "research_off"
         // Auf dem iPhone festgestellt.
-        case offline, notLoaded, interrupted, noConsent, inviteInvalid, tooManyTries, notSaved, refused, schemaFailed, cut, empty, tooManySteps, unusable, memoryChanged, photosFull
+        case offline, notLoaded, interrupted, noConsent, inviteInvalid, tooManyTries, notSaved, refused, schemaFailed, cut, empty, tooManySteps, unusable, memoryChanged, goalChanged, photosFull
         case calendarChanged
     }
     /// Was die App als Knopf anbietet, das Wichtigste zuerst.
@@ -44,7 +44,7 @@ public struct ServerProblem: Error, Equatable, Sendable {
     public func remedies(hasEffect: Bool, hasPhoto: Bool = false) -> [Remedy] {
         let known: [Remedy] = switch code {
         case .interrupted where hasEffect: [.retry]
-        case .invalidRequest, .conversationTooLong, .memoryChanged, .calendarChanged, .photosFull: [.newChat]
+        case .invalidRequest, .conversationTooLong, .memoryChanged, .goalChanged, .calendarChanged, .photosFull: [.newChat]
         case .unauthorized: [.signIn, .withoutClaude]
         case .inviteInvalid: [.signIn]
         case .noConsent: [.settings, .withoutClaude]
@@ -72,27 +72,27 @@ public struct ServerProblem: Error, Equatable, Sendable {
         case .unauthorized: "Deine Anmeldung ist abgelaufen. Mit einem neuen Einladungscode geht es weiter."
         case .blocked: "Dein Zugang ist gesperrt. Melde dich bei der Person, die dir den Code gegeben hat."
         case .modelNotAllowed: "„Gründlich“ gehört nicht zu deinem Zugang. Wähle „Standard“."
-        case .appOutdated: "Diese Version kann nicht mehr mit Claude sprechen. Bitte aktualisiere Lichtstand."
+        case .appOutdated: "Diese Version ist zu alt für Lichtstand Intelligence. Bitte aktualisiere Lichtstand."
         case .conversationTooLong: "Das Gespräch ist lang geworden. In einem neuen geht es weiter."
         case .busy: "Es läuft noch eine andere Anfrage. Warte einen Moment."
         case .photoLimit: "Für heute sind alle Fotos verbraucht, morgen geht es weiter. Beschreib dein Essen oder trag es selbst ein."
         case .quotaUsed: "Dein Kontingent ist \(resetsAt.map { "bis \(Self.moment($0, calendar)) " } ?? "")aufgebraucht."
-        case .aiOff, .budgetUsed: "Claude macht gerade Pause. Versuche es später noch einmal."
-        case .overloaded: "Claude ist gerade überlastet. Versuche es gleich noch einmal."
-        case .unavailable, .internal, .revisionChanged: "Claude ist gerade nicht erreichbar. Versuche es gleich noch einmal."
+        case .aiOff, .budgetUsed: "Lichtstand Intelligence macht gerade Pause. Versuche es später noch einmal."
+        case .overloaded: "Lichtstand Intelligence ist gerade überlastet. Versuche es gleich noch einmal."
+        case .unavailable, .internal, .revisionChanged: "Lichtstand Intelligence ist gerade nicht erreichbar. Versuche es gleich noch einmal."
         case .timeout: "Die Antwort hat zu lange gedauert."
         case .offline: "Keine Internetverbindung. Prüfe dein Netz und versuche es noch einmal."
         case .notLoaded: "Deine Werte sind gerade nicht geladen. Versuche es gleich noch einmal."
         case .interrupted: "Die Verbindung ist mitten in der Antwort abgebrochen."
-        case .noConsent: "Ohne deine Zustimmung geht nichts an Claude."
+        case .noConsent: "Lichtstand Intelligence braucht zuerst deine Zustimmung."
         case .inviteInvalid: "Dieser Code gilt nicht. Er ist falsch, abgelaufen oder schon benutzt."
         case .tooManyTries: "Das waren zu viele Versuche. Warte ein paar Minuten."
         case .notSaved: "Der Schlüsselbund hat den Zugang nicht angenommen. Entsperre dein iPhone und versuche es noch einmal."
-        case .refused: "Claude beantwortet diese Frage nicht. Lichtstand kann es ohne Claude versuchen, oder du fragst anders."
-        case .schemaFailed: "Claude hat keine brauchbare Antwort geliefert. \(hasEntry ? "Was darüber als eingetragen steht, gilt." : "Es wurde nichts eingetragen.")"
+        case .refused: "Der Assistent beantwortet diese Frage nicht. Versuch es ohne KI oder frag anders."
+        case .schemaFailed: "Der Assistent hat keine brauchbare Antwort geliefert. \(hasEntry ? "Was darüber als eingetragen steht, gilt." : "Es wurde nichts eingetragen.")"
         case .cut: "Die Antwort wurde zu lang und bricht hier ab. Was fehlt, wurde nicht ausgeführt. Frag nach einem kleineren Teil."
-        case .empty: "Claude hat keine Antwort geliefert."
-        case .tooManySteps: "Dafür müsste Claude zu viel nachlesen. Frag bitte genauer."
+        case .empty: "Der Assistent hat keine Antwort geliefert."
+        case .tooManySteps: "Dafür müsste der Assistent zu viel nachlesen. Frag bitte genauer."
         case .syncOff, .mcpOff: "Unser Server macht gerade Pause. Versuche es später noch einmal."
         case .sharingStopped: "Die Freigabe wurde beendet. Schalte sie bitte neu ein."
         case .areaTooLarge: "Der Bereich ist zu groß für die Übertragung. Die übrigen gehen weiter hinaus."
@@ -105,18 +105,19 @@ public struct ServerProblem: Error, Equatable, Sendable {
         case .addressNotAllowed: "Lichtstand unterstützt diese KI noch nicht. Es wurde nichts freigegeben."
         case .startedBefore: "Die Verbindung war schon vor dem Code gestartet. Hol dir einen neuen Code und starte sie danach neu."
         case .changeClosed: "Dieser Vorschlag ist nicht mehr offen."
-        case .memoryChanged: "Dieses Gespräch kennt Gemerktes, das du gelöscht, geändert oder ausgeschaltet hast. Davon geht nichts mehr an Claude. Beginne ein neues."
+        case .goalChanged: "Dieses Gespräch kennt dein Ziel aus dem Profil noch so, wie es vorher war. Davon geht nichts mehr hinaus. Beginne ein neues."
+        case .memoryChanged: "Dieses Gespräch kennt Gemerktes, das du gelöscht, geändert oder ausgeschaltet hast. Davon geht nichts mehr hinaus. Beginne ein neues."
         case .photosFull: "In diesem Gespräch stecken schon \(CoachQuestion.mostPhotos) Fotos, mehr gehen nicht. In einem neuen kannst du wieder eins anhängen."
         case .researchOff: "Die Suche im Netz macht gerade Pause. Versuche es später noch einmal."
-        case .calendarChanged: "Hier stehen Termine, die der Assistent nicht mehr lesen darf. Davon geht nichts mehr an Claude. Beginne ein neues Gespräch."
+        case .calendarChanged: "Hier stehen Termine, die der Assistent nicht mehr lesen darf. Davon geht nichts mehr hinaus. Beginne ein neues Gespräch."
         case .unusable: "Es kam keine brauchbare Schätzung zurück. Versuche es noch einmal."
         }
     }
 
-    /// Derselbe Grund auf den Seiten für die eigene KI. Dort antwortet nicht Claude, sondern unser Server.
+    /// Derselbe Grund auf den Seiten für die eigene KI, beim Einladungscode und beim Löschen des Zugangs. Dort antwortet nicht Claude, sondern unser Server.
     public func copyText(calendar: Calendar = .current) -> String {
         switch code {
-        case .appOutdated: "Diese Version kann nicht mehr übertragen. Bitte aktualisiere Lichtstand."
+        case .appOutdated: "Diese Version ist zu alt. Bitte aktualisiere Lichtstand."
         case .invalidRequest, .modelNotAllowed: "Der Server hat das nicht angenommen. Aktualisiere Lichtstand und versuche es noch einmal."
         case .unavailable, .internal, .revisionChanged, .overloaded, .busy, .empty: "Der Server ist gerade nicht erreichbar. Versuche es später noch einmal."
         case .timeout, .interrupted: "Die Verbindung zum Server ist abgebrochen."
@@ -127,13 +128,13 @@ public struct ServerProblem: Error, Equatable, Sendable {
     /// Ein neuer Versuch in ein paar Sekunden kann helfen.
     var isPassing: Bool { [.unavailable, .internal, .timeout, .interrupted, .offline, .overloaded, .busy].contains(code) }
 
-    /// Mit Foto fehlt „Antwort ohne Claude“, dafür gibt es andere Knöpfe. `nil`: Der übliche Text passt.
+    /// Mit Foto fehlt „Antwort ohne KI“, dafür gibt es andere Knöpfe. `nil`: Der übliche Text passt.
     private func photoText(hasEffect: Bool) -> String? {
         switch code {
-        case .refused: hasEffect ? "Claude beantwortet diese Frage nicht. Frag bitte anders." : "Claude beantwortet diese Frage nicht. Beschreib dein Essen mit Worten oder trag es selbst ein."
+        case .refused: hasEffect ? "Der Assistent beantwortet diese Frage nicht. Frag bitte anders." : "Der Assistent beantwortet diese Frage nicht. Beschreib dein Essen mit Worten oder trag es selbst ein."
         case .cut: hasEffect ? nil : "Die Antwort wurde zu lang und bricht hier ab. Beschreib dein Essen mit Worten oder trag es selbst ein."
-        case .tooManySteps: hasEffect ? nil : "Dafür müsste Claude zu viel nachlesen. Beschreib genauer, was du brauchst."
-        case .aiOff, .budgetUsed: hasEffect ? "Claude macht gerade Pause. Später geht es weiter." : "Claude macht gerade Pause. Trag dein Essen solange selbst ein."
+        case .tooManySteps: hasEffect ? nil : "Dafür müsste der Assistent zu viel nachlesen. Beschreib genauer, was du brauchst."
+        case .aiOff, .budgetUsed: hasEffect ? "Lichtstand Intelligence macht gerade Pause. Später geht es weiter." : "Lichtstand Intelligence macht gerade Pause. Trag dein Essen solange selbst ein."
         default: nil
         }
     }

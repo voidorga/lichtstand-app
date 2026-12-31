@@ -95,7 +95,7 @@ struct RechercheKarte: View {
     private var hold: ResearchQuestion.Hold? { RegelCoach.researchHold(card.question, model: model) }
     /// Eine Quelle für jeden Satz um das Feld und dafür, ob „Suchen“ geht.
     private var prospect: ResearchProspect {
-        ResearchProspect(isDemo: model.isServerBlocked, canContinue: talk.maySearch(model), isLoading: model.awaitsFirstValues, hold: hold,
+        ResearchProspect(canContinue: talk.maySearch(model), isLoading: model.awaitsFirstValues, hold: hold,
                          soundsPersonal: PersonalHint.applies(to: card.question, values: PersonalHint.values(model.record(model.day), model.output.days[model.day])))
     }
 
@@ -141,6 +141,7 @@ struct RechercheKarte: View {
     }
 
     private var go: some View {
+        // Haptik: der Stil, den die Karte setzt
         Button { isTyping = false; talk.search(id, isCleared: hold == .report, model) } label: { Text.ganz(hold == .report && prospect.canContinue ? "Trotzdem suchen" : "Suchen") }
             .disabled(RegelCoach.research(card.question, isCleared: hold == .report, model: model) == nil || !prospect.isPossible || card.problem?.pause(at: now) != nil)
     }
@@ -240,7 +241,7 @@ private struct RechercheErgebnis<Help: View>: View {
         if findings.hidden > 0 {
             Text.ganz(findings.hidden == 1 ? "Eine weitere Quelle wird hier nicht gezeigt." : "\(findings.hidden) weitere Quellen werden hier nicht gezeigt.").font(.footnote).foregroundStyle(Theme.textSoft)
         }
-        Text.ganz("Zusammengefasst von Claude aus fremden Seiten, nicht aus deinen Werten. Kein Ersatz für ärztlichen Rat.").font(.footnote).foregroundStyle(Theme.textSoft)
+        Text.ganz("Zusammengefasst von Lichtstand Intelligence aus fremden Seiten, nicht aus deinen Werten. Kein Ersatz für ärztlichen Rat.").font(.footnote).foregroundStyle(Theme.textSoft)
     }
 
     /// Aufzählungen rücken ein wie im Gespräch, der Text bleibt reiner Text.
@@ -274,7 +275,7 @@ private struct RechercheErgebnis<Help: View>: View {
             }
             .padding(.vertical, Theme.Space.s).tapArea()
         }
-        .buttonStyle(.plain).accessibilityLabel(isUnnamed ? source.address.host : "\(source.title), \(source.address.host)")
+        .buttonStyle(.tap).accessibilityLabel(isUnnamed ? source.address.host : "\(source.title), \(source.address.host)")
         .accessibilityHint("Öffnet die Seite").accessibilityIdentifier("quelle")
     }
 }

@@ -10,16 +10,26 @@ public struct AcceptedWake: Codable, Hashable, Sendable {
 public struct PhoneAlarm: Hashable, Sendable, Identifiable {
     public enum Rule: Hashable, Sendable { case weekly(Int), once(DayKey), fixed(Date) }
     public enum State: Sendable { case scheduled, ringing, snoozing }
-    public let hour: Int, minute: Int, snoozes: Bool, rule: Rule
+    /// Der eigene Weckton aus `Scripts/weckton.py` oder der von iOS.
+    public enum Sound: Hashable, Sendable, CaseIterable {
+        case standard, loud
+        public static let file = "Weckton.wav"
+        /// Ab 30 Sekunden spielt iOS bei Mitteilungen den Standardton. Für Wecker nennt Apple keine Grenze.
+        public static let longest = 30.0
+    }
+    public let hour: Int, minute: Int, snoozes: Bool, rule: Rule, sound: Sound
 
-    public init(hour: Int, minute: Int, snoozes: Bool, rule: Rule) { self.hour = hour; self.minute = minute; self.snoozes = snoozes; self.rule = rule }
+    public init(hour: Int, minute: Int, snoozes: Bool, rule: Rule, sound: Sound = .standard) {
+        self.hour = hour; self.minute = minute; self.snoozes = snoozes; self.rule = rule; self.sound = sound
+    }
 
     /// Liegt der erste Termin näher, könnte ein Wecker nach Ortszeit auf den nächsten Tag rutschen.
     static let nearSeconds = 300.0
 
-    /// Fest aus dem Inhalt berechnet: gleicher Wecker, gleiche Kennung.
+    /// Fest aus dem Inhalt berechnet: gleicher Wecker, gleiche Kennung. Der Ton gehört dazu, so tauscht der Abgleich einen Wecker mit altem Ton
+    /// ohne Lücke aus: erst den neuen stellen, dann den alten absagen.
     public var id: UUID {
-        let time = String(format: "%02d:%02d", hour, minute), end = snoozes ? "s" : "n"
+        let time = String(format: "%02d:%02d", hour, minute), end = (snoozes ? "s" : "n") + (sound == .loud ? "-laut" : "")
         let text: String
         switch rule {
         case .weekly(let day): text = "weekly-\(day)-\(time)-\(end)"
@@ -37,43 +47,60 @@ public struct PhoneAlarm: Hashable, Sendable, Identifiable {
         return UUID(uuid: (b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7], c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7]))
     }
 
+    /// Führt iOS diesen Wecker, egal mit welchem Ton? Bis zum Tausch klingelt noch der alte.
+    public func isIn(_ existing: [UUID: State]) -> Bool {
+        Sound.allCases.contains { existing[PhoneAlarm(hour: hour, minute: minute, snoozes: snoozes, rule: rule, sound: $0).id] != nil }
+    }
+
     /// Welche Wecker das iPhone haben soll. `existing`: was es schon hat.
-    public static func wanted(_ alarm: WakeAlarm, confirmed: AcceptedWake?, now: Date, existing: [UUID: State] = [:], calendar: Calendar = .current) -> [PhoneAlarm] {
+    public static func wanted(_ alarm: WakeAlarm, confirmed: AcceptedWake?, now: Date, existing: [UUID: State] = [:], sound: Sound = .standard, calendar: Calendar = .current) -> [PhoneAlarm] {
         guard alarm.isOn else { return [] }
         // Der bestätigte Termin und sein Tag, solange er bevorsteht.
         let done = confirmed.flatMap { $0.occurrence > now ? $0 : nil }
         let doneDay = done.flatMap { alarm.day(ringingAt: $0.occurrence, calendar: calendar) }
 
+        // So kurz vorher bleibt ein Wecker mit anderem Ton, bis er geklingelt hat. Getauscht wird danach.
+        // Zehn Sekunden Nachlauf, weil iOS auch einen Moment später erst klingeln kann. Darin bleibt jeder, auch mit dem richtigen Ton.
+        var kept: [PhoneAlarm] = []
+        if let next = alarm.next(after: now - 10, calendar: calendar), next.timeIntervalSince(now) < nearSeconds,
+           confirmed.map({ abs($0.occurrence.timeIntervalSince(next)) > 60 }) ?? true,
+           next <= now || ringers(alarm, at: next, sound: sound, calendar: calendar).allSatisfy({ existing[$0.id] == nil }) {
+            kept = Sound.allCases.flatMap { ringers(alarm, at: next, sound: $0, calendar: calendar) }.filter { existing[$0.id] != nil }
+        }
         // Wird ein Termin erst kurz vorher gestellt, kommt ein Wecker mit festem Zeitpunkt dazu. Er bleibt, bis er geklingelt hat.
         var near: PhoneAlarm?
-        if let next = alarm.next(after: now, calendar: calendar), next.timeIntervalSince(now) < nearSeconds,
+        if kept.isEmpty, let next = alarm.next(after: now, calendar: calendar), next.timeIntervalSince(now) < nearSeconds,
            done.map({ abs($0.occurrence.timeIntervalSince(next)) > 60 }) ?? true {
-            let both = ringers(alarm, at: next, calendar: calendar)
+            let both = ringers(alarm, at: next, sound: sound, calendar: calendar)
             if let usual = both.first, let fixed = both.last, existing[fixed.id] != nil || existing[usual.id] == nil { near = fixed }
         }
         if alarm.weekdays.isEmpty {
+            guard kept.isEmpty else { return kept }
             guard let day = alarm.onceDay, alarm.next(after: now, calendar: calendar) != nil, doneDay == nil else { return [] }
-            return [near ?? make(alarm, .once(day))]
+            return [near ?? make(alarm, .once(day), sound)]
         }
         var result = alarm.weekdays.map { day -> PhoneAlarm in
-            guard let done, day == doneDay?.weekday else { return make(alarm, .weekly(day)) }
+            guard let done, day == doneDay?.weekday else { return kept.first { $0.rule == .weekly(day) } ?? make(alarm, .weekly(day), sound) }
             // Ersatz: Diese Uhrzeit ist gerade vorbei, er klingelt also erst in einer Woche. So bleibt der Wochentag besetzt,
             // auch wenn die App nie wieder läuft.
             let earlier = done.accepted.addingTimeInterval(-120), time = calendar.dateComponents([.hour, .minute], from: earlier)
             return PhoneAlarm(hour: time.hour ?? alarm.hour, minute: time.minute ?? alarm.minute, snoozes: alarm.snoozes,
-                              rule: .weekly(DayKey(earlier, calendar: calendar).weekday))
+                              rule: .weekly(DayKey(earlier, calendar: calendar).weekday), sound: sound)
         }
         if let near { result.append(near) }
+        result += kept.filter { if case .fixed = $0.rule { true } else { false } }
         return result
     }
 
     /// Alle Wecker, die zu diesem Termin klingeln würden: zuerst der übliche, zuletzt der mit festem Zeitpunkt.
-    public static func ringers(_ alarm: WakeAlarm, at date: Date, calendar: Calendar = .current) -> [PhoneAlarm] {
+    public static func ringers(_ alarm: WakeAlarm, at date: Date, sound: Sound = .standard, calendar: Calendar = .current) -> [PhoneAlarm] {
         guard let day = alarm.day(ringingAt: date, calendar: calendar) else { return [] }
-        return [make(alarm, alarm.weekdays.isEmpty ? .once(day) : .weekly(day.weekday)), make(alarm, .fixed(date))]
+        return [make(alarm, alarm.weekdays.isEmpty ? .once(day) : .weekly(day.weekday), sound), make(alarm, .fixed(date), sound)]
     }
 
-    private static func make(_ alarm: WakeAlarm, _ rule: Rule) -> PhoneAlarm { PhoneAlarm(hour: alarm.hour, minute: alarm.minute, snoozes: alarm.snoozes, rule: rule) }
+    private static func make(_ alarm: WakeAlarm, _ rule: Rule, _ sound: Sound) -> PhoneAlarm {
+        PhoneAlarm(hour: alarm.hour, minute: alarm.minute, snoozes: alarm.snoozes, rule: rule, sound: sound)
+    }
 
     /// Fehlende zuerst stellen, erst danach Überzählige absagen. Was klingelt oder schlummert, bleibt, außer der Nutzer schaltet aus.
     public static func changes(wanted: [PhoneAlarm], existing: [UUID: State], includingBusy: Bool) -> (add: [PhoneAlarm], remove: [UUID]) {

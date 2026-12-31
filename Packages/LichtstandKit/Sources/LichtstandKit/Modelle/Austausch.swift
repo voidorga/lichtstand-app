@@ -27,8 +27,9 @@ public enum SharedContainer {
 /// iPhone → Watch (als `applicationContext`, nur der neueste Stand zählt).
 public struct PhoneState: Codable, Sendable {
     public var snapshot: Snapshot, routines: [Routine], exercises: [Exercise], maxHeartRate: Double, sent: Date
-    /// Immer der echte Wecker, auch im Demo-Modus.
     public var wake: PhoneWake?
+    /// Beim Lesen verworfen, weil bis 1.1 auch erfundene Werte auf die Uhr kamen. Wird nicht gesichert.
+    public private(set) var droppedInvented = false
     public init(snapshot: Snapshot, routines: [Routine], exercises: [Exercise], maxHeartRate: Double, sent: Date = Date(), wake: PhoneWake? = nil) {
         self.snapshot = snapshot; self.routines = routines.map(\.readableByOlderWatch); self.exercises = exercises; self.maxHeartRate = maxHeartRate; self.sent = sent; self.wake = wake
     }
@@ -58,6 +59,18 @@ public extension StrengthSession {
             for s in kinds.indices { copy.blocks[b].sets[s].kind = routine.blocks[b].sets[s].kind }
         }
         return copy
+    }
+
+    private enum CodingKeys: String, CodingKey { case snapshot, routines, exercises, maxHeartRate, sent, wake }
+    /// Der Wecker war auch damals der eigene und bleibt.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        snapshot = try c.decode(Snapshot.self, forKey: .snapshot); sent = try c.decode(Date.self, forKey: .sent)
+        wake = try c.decodeIfPresent(PhoneWake.self, forKey: .wake)
+        droppedInvented = Snapshot.wasInvented(try c.superDecoder(forKey: .snapshot))
+        routines = droppedInvented ? [] : try c.decode([Routine].self, forKey: .routines)
+        exercises = droppedInvented ? [] : try c.decode([Exercise].self, forKey: .exercises)
+        maxHeartRate = droppedInvented ? 0 : try c.decode(Double.self, forKey: .maxHeartRate)
     }
 }
 

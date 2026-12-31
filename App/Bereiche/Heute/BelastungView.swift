@@ -267,7 +267,7 @@ private struct LoadCurve: View {
         .chartYScale(domain: 0...100)
         .hourAxis(day.interval).valueAxis([0, 50, 100])
         .frame(height: 210)
-        .scrub($selection, at: point)
+        .scrub($selection, at: point, asPicture: true)
         #if DEBUG
         .onAppear { if Pruefansicht.showsScrub { selection = load.curve.last?.date } }
         #endif

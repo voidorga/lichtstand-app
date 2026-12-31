@@ -114,7 +114,7 @@ struct PlanVorschlag: View {
             }
             .padding(.vertical, Theme.Space.s).tapArea()
         }
-        .buttonStyle(.plain).allowsHitTesting(!isBlocked && !isBusy)
+        .buttonStyle(.tap(.toggle)).allowsHitTesting(!isBlocked && !isBusy)
         .accessibilityAddTraits(isOn ? .isSelected : []).accessibilityHint(isBlocked ? "" : "Doppeltippen zum An- oder Abwählen")
     }
 
@@ -143,7 +143,7 @@ struct PlanVorschlag: View {
             }
             .padding(.vertical, Theme.Space.s).tapArea()
         }
-        .buttonStyle(.plain).allowsHitTesting(problem == nil && !isBusy).accessibilityElement(children: .combine)
+        .buttonStyle(.tap(.toggle)).allowsHitTesting(problem == nil && !isBusy).accessibilityElement(children: .combine)
         .accessibilityAddTraits(isOn ? .isSelected : []).accessibilityHint(problem == nil ? "Doppeltippen zum An- oder Abwählen" : "")
     }
 

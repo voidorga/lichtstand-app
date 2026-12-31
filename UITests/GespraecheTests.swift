@@ -7,7 +7,7 @@ final class GespraecheTests: XCTestCase {
 
     override func setUp() { continueAfterFailure = true }
 
-    /// Löschen, „Alles löschen“ und der Wechsel zu den Beispieldaten, während eine Antwort läuft.
+    /// Löschen, Abbrechen, „Alles löschen“ und der Wechsel des Modells, während eine Antwort läuft.
     func testMittenInDerAntwort() {
         let user = Bediener("gespraechsprobe", options: ["-frisch"] + Self.own + server("angehalten"))
         XCTAssertTrue(user.app.staticTexts["Probe: sauber"].waitForExistence(timeout: 180), user.element("Probe:").label)
@@ -143,7 +143,7 @@ final class GespraecheTests: XCTestCase {
         }
         check("„Gründlich“"); user.photograph("vertraulich-bleibt", in: self)
         user.tap("Assistent einstellen"); user.expect("dieser Woche genutzt"); user.settle()
-        user.tap("Zustimmung zurückziehen"); user.tap(user.app.buttons["Zurückziehen"].firstMatch); user.confirmNotice("Claude ist aus")
+        user.tap("Zustimmung zurückziehen"); user.tap(user.app.buttons["Zurückziehen"].firstMatch); user.confirmNotice("Zustimmung beendet")
         check("„Zustimmung zurückziehen“")
         user.tap("Senden"); user.expect("ohne Nutzung", timeout: 20)
     }
@@ -168,19 +168,19 @@ final class GespraecheTests: XCTestCase {
         user.tap("Nochmal versuchen"); user.expect("geh früher ins Bett", timeout: 20)
     }
 
-    /// „Antwort ohne Claude“ nimmt, was im Feld steht. Was dort gelöscht ist, kommt erst wieder ins Feld und nicht ungesehen ins Gespräch.
+    /// „Antwort ohne KI“ nimmt, was im Feld steht. Was dort gelöscht ist, kommt erst wieder ins Feld und nicht ungesehen ins Gespräch.
     func testOhneClaudeGiltDasFeld() {
         var user = open("offline")
         ask("300 ml Wasser", user); user.expect("Keine Internetverbindung", timeout: 20); user.settle()
         clear(user); if let field = input(user) { user.type("200 ml Wasser", into: field) }
-        user.tap("Antwort ohne Claude"); user.expect("200 ml Wasser eingetragen", timeout: 15); user.settle()
+        user.tap("Antwort ohne KI"); user.expect("200 ml Wasser eingetragen", timeout: 15); user.settle()
         XCTAssertFalse(user.element("300 ml Wasser").exists, "Die alte Menge gilt noch")
         user.photograph("ohne-claude-geaendert", in: self)
 
         user = open("offline")
         user.tap("Vertrauliches Gespräch"); ask("Eine geheime Frage", user); user.expect("Keine Internetverbindung", timeout: 20); user.settle()
         clear(user); user.tap("Vertraulich ausschalten"); user.settle()
-        user.tap("Antwort ohne Claude"); user.settle()
+        user.tap("Antwort ohne KI"); user.settle()
         XCTAssertFalse(user.element("Du: Eine geheime Frage").exists, "Die gelöschte Frage steht in einem normalen Gespräch")
         XCTAssertEqual(input(user)?.value as? String, "Eine geheime Frage", "Die Frage steht nicht wieder im Feld")
         user.photograph("ohne-claude-wieder-im-feld", in: self)
@@ -334,7 +334,7 @@ final class GespraecheTests: XCTestCase {
     /// Wer schon zugestimmt hatte, erfährt, was neu ist.
     func testZustimmungErneut() {
         let user = Bediener("coach", options: ["-umbruch", "-server-neu", "-zustimmung-alt"] + server("text"))
-        user.tap("Lichtstand mit Claude"); user.expect("Du hast schon einmal zugestimmt"); user.expect("Check-ins und Karten vom Assistenten"); user.settle()
+        user.tap("Lichtstand Intelligence"); user.expect("Du hast schon einmal zugestimmt"); user.expect("Check-ins und Karten vom Assistenten"); user.settle()
         user.photograph("zustimmung-erneut", in: self)
     }
 
@@ -363,7 +363,7 @@ final class GespraecheBilderTests: XCTestCase {
     func testTextGross() {
         let user = Bediener("textLang", options: ["-umbruch", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] + server("text"))
         user.expect("Was weiß die andere KI über dich?", timeout: 20); user.settle()
-        let words = "Der Text geht in einem neuen Gespräch an Claude. Gemerkt wird erst, was du dort übernimmst."
+        let words = "Der Text geht in einem neuen Gespräch an Lichtstand Intelligence. Gemerkt wird erst, was du dort übernimmst."
         // In größter Schrift füllt das Feld den Bildschirm und rollt selbst. Ein Wisch in der Mitte bewegt nur den Text darin, deshalb am Rand daran vorbei.
         XCTAssertTrue(user.creep(to: user.element("Ganzen Text zeigen", in: .button)), "Am Feld geht es nicht vorbei")
         user.expectBelow(words)
@@ -457,7 +457,7 @@ final class GespraecheBilderTests: XCTestCase {
         var seen = [hint.label]
         user.photograph("hinweise-ruhig", in: self)
         for (index, name) in ["Zahlenmensch", "Direkt", "Freundlich"].enumerated() {
-            user.tap("Einstellungen"); user.tap("Assistent")
+            user.tap("Einstellungen"); user.tap("Lichtstand Intelligence")
             let row = user.element("Persönlichkeit", in: .button)
             XCTAssertTrue(user.scroll(to: row), "Die Zeile „Persönlichkeit“ fehlt")
             user.tap(row); user.settle()
@@ -479,13 +479,13 @@ final class GespraecheBilderTests: XCTestCase {
         let user = Bediener("heute", options: ["-umbruch"]), hint = user.app.buttons["hinweis"].firstMatch
         XCTAssertTrue(hint.waitForExistence(timeout: 15), "Auf der Übersicht fehlt der Hinweis"); user.settle()
         let before = hint.label
-        user.tap("Einstellungen"); user.tap("Assistent"); user.expect("Ohne Sprachmodell")
+        user.tap("Einstellungen"); user.tap("Lichtstand Intelligence"); user.expect("Ohne Sprachmodell")
         let row = user.element("Persönlichkeit", in: .button)
         XCTAssertTrue(user.scroll(to: row), "Ohne Claude fehlt die Zeile „Persönlichkeit“")
         user.tap(row); user.settle()
         user.expect("So klingen die festen Hinweise")
         XCTAssertFalse(user.element("So sollst du mit mir reden").exists, "Ohne Claude steht das Feld für den Wunsch da")
-        XCTAssertFalse(user.element("nächsten Gespräch mit Claude").exists, "Ohne Claude ist von Claude die Rede")
+        XCTAssertFalse(user.element("nächsten Gespräch mit Lichtstand Intelligence").exists, "Ohne Claude ist von Claude die Rede")
         XCTAssertTrue(choose("Zahlenmensch", isFurtherRight: true, user).isSelected, "Zahlenmensch lässt sich nicht wählen")
         user.photograph("persoenlichkeit-ohne-claude", in: self)
         for _ in 0..<2 { user.tap(user.app.navigationBars.buttons.firstMatch); user.settle() }
@@ -519,7 +519,7 @@ final class GespraecheBilderTests: XCTestCase {
         user.settle(); user.photograph("eng-startseite", in: self)
 
         user = Bediener("coach", options: server("text") + ["-umbruch", "-server-neu"])
-        user.tap("Lichtstand mit Claude"); user.expect("Darf Claude mitlesen?"); user.settle(); user.expect("Das gilt für die Daten in der App"); user.photograph("eng-zustimmung", pages: 3, in: self)
+        user.tap("Lichtstand Intelligence"); user.expect("Darf Claude mitlesen?"); user.settle(); user.expect("Das gilt für die Daten in der App"); user.photograph("eng-zustimmung", pages: 3, in: self)
         user = Bediener("coach", options: server("abgelaufen") + ["-umbruch"])
         user.expect("Deine Anmeldung ist abgelaufen", timeout: 20)
         user.tap("Verbindung zum Server löschen"); user.expect("besteht dein Zugang auf dem Server noch"); user.settle(); user.photograph("eng-loeschen", in: self)

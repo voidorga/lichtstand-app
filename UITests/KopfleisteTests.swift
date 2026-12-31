@@ -13,14 +13,14 @@ final class KopfleisteTests: XCTestCase {
     /// Seiten, die ganz auf den Bildschirm passen und deshalb nicht rollen, je Gerät. Jede andere Seite, die nicht rollt, macht den Test rot.
     /// Den Namen nennt im Protokoll die Zeile „PASST GANZ“. Erst das Bild ansehen, ob die Seite wirklich ganz zu sehen ist, dann eintragen.
     private static let fitsLarge: Set = [
-        "altersverlauf", "health", "kalenderblatt", "kraftLeer", "laborgeburt", "ladefehler", "mahlzeit", "marker", "mengeEssen", "naehrwerte",
+        "altersverlauf", "datenSichern", "health", "kalenderblatt", "kraftLeer", "laborgeburt", "ladefehler", "mahlzeit", "marker", "mengeEssen", "mitteilungen", "naehrwerte",
         // Je nach Wochentag ist in der laufenden Woche mehr oder weniger erledigt.
         "plan", "planBearbeiten", "planPausiert",
         // „planSelbst“: nach den Maßen im Code auf dem größten iPhone ganz zu sehen, auf dem Bild noch nicht nachgesehen.
         "planSelbst",
-        "plaene", "qualitaet", "rechnungThema", "reihenfolge", "routinen", "scheiben", "start", "trinken", "verlauf", "ziele", "zyklusEinstellungen"
+        "plaene", "qualitaet", "quellen", "rechnungThema", "reihenfolge", "routinen", "scheiben", "start", "trinken", "uebersicht", "verlauf", "weckerStellen", "ziele", "zyklusEinstellungen"
     ]
-    private static let fitsSmall: Set = ["altersverlauf", "health", "kalenderblatt", "kraftLeer", "laborgeburt", "mahlzeit", "mengeEssen", "naehrwerte", "reihenfolge", "scheiben", "zyklusEinstellungen"]
+    private static let fitsSmall: Set = ["altersverlauf", "datenSichern", "health", "kalenderblatt", "kraftLeer", "laborgeburt", "mahlzeit", "mengeEssen", "mitteilungen", "naehrwerte", "reihenfolge", "scheiben", "uebersicht", "zyklusEinstellungen"]
 
     /// Ein Blatt, das nur ein Tipp öffnet. `bar`: Titel seiner Kopfleiste, wenn die Seite darunter denselben Knopf zum Schließen hat.
     private struct Sheet { let name: String, button: String; var bar: String?; var close = "Schließen" }
@@ -45,7 +45,7 @@ final class KopfleisteTests: XCTestCase {
         }
     }
     func testTagesseiten() { roll(["schlaf", "erholung", "belastung", "stress", "energie", "vitalwerte", "puls", "einblicke", "verlauf", "trainingsdetail", "kalenderblatt"]) }
-    func testEinstellungen() { roll(["einstellungen", "profil", "health", "rechnung", "rechnungThema", "quellen", "weckerStellen", "start"]) }
+    func testEinstellungen() { roll(["einstellungen", "profil", "uebersicht", "mitteilungen", "datenSichern", "health", "rechnung", "rechnungThema", "quellen", "weckerStellen", "start"]) }
     func testTraining() {
         roll(["plaene", "plan", "planVorlagen", "planVorschau", "planSelbst", "routinen", "uebung", "eigeneUebung", "muskeln", "trainingsbelastung", "ausdauer", "krafttraining", "katalog", "planBearbeiten", "routineBearbeiten", "uebungen", "scheiben", "nachtragen", "reihenfolge", "kraft", "kraftLeer",
               // „planPausiert“ ändert den Beispielplan und steht deshalb am Ende.

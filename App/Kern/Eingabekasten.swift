@@ -5,7 +5,7 @@ import SwiftUI
 
 private struct Eingabekasten: ViewModifier {
     let focus: FocusState<Bool>.Binding
-    func body(content: Content) -> some View { content.contentShape(.rect).onTapGesture { focus.wrappedValue = true } }
+    func body(content: Content) -> some View { content.contentShape(.rect).onTapGesture { Haptic.tap.play(); focus.wrappedValue = true } }
 }
 
 /// Für Felder, deren Seite nicht wissen muss, ob jemand schreibt.

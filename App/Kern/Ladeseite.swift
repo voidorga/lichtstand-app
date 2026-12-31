@@ -50,7 +50,7 @@ private struct Platzhalterseite: View {
 
     /// Plan und Änderungen öffnen sich als Blatt.
     private var schliessen: some ToolbarContent {
-        ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } }
+        ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { Haptic.tap.play(); dismiss() } }
     }
 
     private var weather: String? { model.data.settings.weatherEnabled ? WeatherService.shared.current?.symbol : nil }

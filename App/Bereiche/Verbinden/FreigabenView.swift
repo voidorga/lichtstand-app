@@ -40,7 +40,7 @@ private struct GanzePunkte: Layout {
 struct EigeneEintraege: View {
     @State private var isShown = false
     var body: some View {
-        Button(ganz: "Eigene Journal-Einträge auswählen") { isShown = true }.formularZeile().sheet(isPresented: $isShown) { TagebuchFreigabeView() }
+        Button(ganz: "Eigene Journal-Einträge auswählen") { Haptic.tap.play(); isShown = true }.formularZeile().sheet(isPresented: $isShown) { TagebuchFreigabeView() }
     }
 }
 
@@ -62,7 +62,7 @@ struct FreigabenView: View {
             if let problem = engine.problem, !engine.isWorking {
                 Section {
                     Hinweiszeile(text: problem.copyText())
-                    Button(ganz: "Nochmal versuchen") { Task { await engine.run() } }.formularZeile()
+                    Button(ganz: "Nochmal versuchen") { Haptic.tap.play(); Task { await engine.run() } }.formularZeile()
                 }
                 .listRowBackground(Theme.card)
             }
@@ -101,7 +101,7 @@ struct EigeneKIEinrichtung: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        if step == .consent { Button("Zurück", systemImage: "chevron.left") { step = .areas; engine.disagree() } } else { Button("Schließen", systemImage: "xmark") { dismiss() } }
+                        if step == .consent { Button("Zurück", systemImage: "chevron.left") { Haptic.tap.play(); step = .areas; engine.disagree() } } else { Button("Schließen", systemImage: "xmark") { Haptic.tap.play(); dismiss() } }
                     }
                 }
         }
@@ -158,7 +158,7 @@ struct EigeneKIEinrichtung: View {
                 }
                 .glassCard(padding: Theme.Space.xl)
                 Hinausliste(leaves: leaves, stays: Hinausliste.never + ["Notizen und Gespräche mit dem Assistenten", Hinausliste.ownEntries], note: chosen.contains(.journal) ? "Anders als beim Assistenten gehören „Schmerzen“ und „Krank gefühlt“ hier zum Journal und gehen mit hinaus." : nil)
-                text("Das änderst du jederzeit unter „Deine eigene KI“.", Theme.textSoft).font(.footnote)
+                text("Das änderst du jederzeit unter „Lichtstand MCP“.", Theme.textSoft).font(.footnote)
                 if let problem { Hinweiszeile(text: "Nicht eingerichtet. \(problem.copyText())") }
                 VStack(spacing: Theme.Space.m) {
                     Button("Zustimmen") { engine.agree(); if server.access == .ready { finish() } else { step = .code } }.buttonStyle(.main).disabled(isFinishing)
@@ -216,5 +216,6 @@ struct DienstHilfe: View {
             Label { Text.ganz(help.title).underline() } icon: { Image(systemName: "arrow.up.right.square").accessibilityHidden(true) }
                 .labelStyle(ZeichenUeberText()).multilineTextAlignment(.leading).foregroundStyle(Theme.text).tapArea()
         }
+        .linkHaptic()
     }
 }

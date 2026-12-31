@@ -80,7 +80,7 @@ struct ZyklusKalender: View {
             Image(systemName: symbol).font(.subheadline.weight(.semibold)).foregroundStyle(exists ? Theme.text : Theme.textFaint.opacity(0.5))
                 .tapSquare()
         }
-        .buttonStyle(.plain).disabled(!exists).accessibilityLabel(label)
+        .buttonStyle(.tap(.select)).disabled(!exists).accessibilityLabel(label)
     }
 
     private var weekdays: some View {
@@ -226,7 +226,7 @@ private struct ZyklusTag: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.tap(.select))
         // Kein `disabled`: Das System dunkelte sonst auch die geschätzten Tage ab.
         .allowsHitTesting(!isFuture)
         .accessibilityRemoveTraits(isFuture ? .isButton : [])

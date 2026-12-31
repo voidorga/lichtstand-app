@@ -1,5 +1,6 @@
 #if DEBUG
 import Foundation
+import LichtstandUI
 import UIKit
 
 /// Rufe eines Bedientests an die laufende App. So hängt kein Test davon ab, wie schnell der Mac ist.
@@ -74,6 +75,15 @@ enum Zuruf {
         lastEnd = end; ends += 1
         tell(ends % 2 == 0 ? "lichtstand.beruehrt.a" : "lichtstand.beruehrt.b")
     }
+
+    @MainActor private static var haptics = 0
+    /// Meldet dem Bedientest jede Haptik der App, wieder mit zwei Namen im Wechsel. Der Simulator spürt nichts, und was iOS selbst spielt, zählt nicht mit.
+    @MainActor static let reportsHaptics: Void = {
+        HapticTouch.report = { _ in
+            haptics += 1
+            tell(haptics % 2 == 0 ? "lichtstand.haptik.a" : "lichtstand.haptik.b")
+        }
+    }()
 }
 
 extension UIApplication {
@@ -94,6 +104,8 @@ enum Halt: String, CaseIterable, Sendable {
     case ki, netz, rueckzug
     /// Mit `-laden-haelt`: zuerst das Lesen der eigenen Daten, danach das Lesen aus Apple Health.
     case laden
+    /// Mit `-bild-haelt`: das Bild zum Teilen auf der Seite Biologie.
+    case bild
     /// Eine Meldung, die sonst nach ein paar Sekunden von selbst verschwindet, siehe `Kurzmeldung`.
     case meldung
 
@@ -160,7 +172,7 @@ enum Bewegungsmelder {
         }
         let known = Set(lines)
         let moving = known.isEmpty ? "nichts bewegt sich" : known.sorted().prefix(25).joined(separator: " | ")
-        return "\(moving). Zuletzt berührt: \(Zuruf.touches). Prozessor \(workingTime) von \(String(format: "%.2f", CACurrentMediaTime())) s"
+        return "\(moving). Zuletzt berührt: \(Zuruf.touches). \(Zeichenzaehler.report). Prozessor \(workingTime) von \(String(format: "%.2f", CACurrentMediaTime())) s"
     }
 
     /// Sekunden, die der Prozessor bisher für die App gerechnet hat, siehe `BilderTests.testRechenzeit`.

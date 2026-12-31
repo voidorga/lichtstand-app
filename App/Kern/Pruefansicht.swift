@@ -8,7 +8,7 @@ import SwiftUI
 /// Start: `-pruefansicht schlaf`
 enum Pruefansicht: String, CaseIterable {
     case heute, tagebuch, training, koerper, start, assistent, einstellungen
-    case schlaf, erholung, belastung, stress, energie, vitalwerte, hrvMessung, hrvMessnacht, hrvEineMessung, ernaehrung, einblicke, verlauf, verlaufGewicht, trainingsdetail, essen, nachtragen
+    case schlaf, erholung, belastung, stress, energie, vitalwerte, hrv, hrvBeispiele, hrvMessung, hrvMessnacht, hrvWeitAuseinander, ernaehrung, einblicke, verlauf, verlaufGewicht, trainingsdetail, essen, nachtragen
     case plaene, plan, planBearbeiten, routinen, routineBearbeiten, uebungen, uebung, eigeneUebung, muskeln, muskelnSaetze, trainingsbelastung, trainingsbelastungCardio, ausdauer, krafttraining, kraftMaximum, marker, katalog, puls, altersverlauf
     /// Planseiten in anderen Zuständen, siehe `PlanBeispiel`.
     case plaeneAlle, plaeneLeer, planPausiert, planGeschafft, planRuhewochen, zeitplan, vorDemStart, routineVorDemStart, einheitVerpasst
@@ -24,6 +24,8 @@ enum Pruefansicht: String, CaseIterable {
     case zyklus, zyklusEintrag, zyklusEinstellungen, zyklusFaelle, zyklusWillkommen, zyklusLadefehler, zyklusMehr, kanarie
     /// Sucht im Speicher der App nach Fotos.
     case fotospuren
+    /// Prüft den Speicher für eigene Fotos im Simulator.
+    case fotomappe
     case aenderungen, aenderungenVoll, assistentAktion
     case coach, einrichtung
     case eigeneKI
@@ -39,7 +41,7 @@ enum Pruefansicht: String, CaseIterable {
     /// Schätzseite ohne und mit auffälligen Werten in jeder geschützten Datenart, zum Vergleich der gesendeten Anfrage.
     case schaetzungOhneWerte, schaetzungMitWerten
 
-    /// Nur im Simulator: Auf einem echten iPhone dürfen Tests weder Daten löschen noch den Demo-Modus einschalten.
+    /// Nur im Simulator: Auf einem echten iPhone dürfen Tests weder Daten löschen noch Beispieldaten zeigen.
     static let arguments: [String] = {
         #if targetEnvironment(simulator)
         return ProcessInfo.processInfo.arguments
@@ -126,6 +128,8 @@ enum Pruefansicht: String, CaseIterable {
     /// `-angehalten`: Nach dem ersten Laden wartet jedes Rechnen auf `Halt.rechnen`, jedes Zurücknehmen auf `Halt.zuruecknehmen`.
     static let isHeld = arguments.contains("-angehalten")
 
+    /// `-bild-haelt`: Das Bild zum Teilen auf der Seite Biologie wartet auf `Halt.bild`.
+    static let holdsPicture = arguments.contains("-bild-haelt")
     /// `-laden-haelt`: Der Start wartet zweimal auf `Halt.laden`, vor den eigenen Daten und vor Apple Health.
     static let holdsLoading = arguments.contains("-laden-haelt")
 
@@ -161,6 +165,8 @@ enum Pruefansicht: String, CaseIterable {
     }()
     /// Die Plandatei ist beim Start beschädigt.
     static let breaksPlans = arguments.contains("-plaene-defekt")
+    /// `-alter-demo-modus`: Vor dem Update war der frühere Demo-Modus eingeschaltet.
+    static let hadDemoMode = arguments.contains("-alter-demo-modus")
     /// `-kalender <fall>`: was im nachgestellten Kalender steht, siehe `NachgestellterKalender`.
     static let calendarSample: String? = {
         guard let i = arguments.firstIndex(of: "-kalender"), arguments.indices.contains(i + 1) else { return nil }
@@ -186,6 +192,12 @@ enum Pruefansicht: String, CaseIterable {
 
     /// `-probedokument`: Unter „Dokument hinzufügen“ steht ein selbst gezeichnetes PDF, die Auswahl von iOS lässt sich im Test nicht sicher bedienen.
     static let addsSampleDocument = arguments.contains("-probedokument")
+
+    /// `-probebefund <art>`: Statt des Probedokuments kommt ein erfundener Befund, siehe `Probebefund`.
+    static let sampleReport: Probebefund? = {
+        guard let i = arguments.firstIndex(of: "-probebefund"), arguments.indices.contains(i + 1) else { return nil }
+        return Probebefund(rawValue: arguments[i + 1])
+    }()
 
     /// `-dokument-ohne-eintrag`: Beim Start liegt eine Dokumentdatei da, die in keiner Liste steht, wie nach einem Abbruch.
     static let losesDocumentEntry = arguments.contains("-dokument-ohne-eintrag")
@@ -254,6 +266,7 @@ enum Pruefansicht: String, CaseIterable {
         case .koerperwertEintrag: KoerperwertEintrag()
         case .kanarie: KanarienView()
         case .fotospuren: FotospurenView()
+        case .fotomappe: FotomappeProbe()
         case .kalenderZustimmung: KalenderZustimmung {}
         case .kalenderEcht: KalenderEchtprobe()
         default: NavigationStack(path: .constant([self])) { Color.clear.navigationDestination(for: Pruefansicht.self) { $0.detail(model) } }.environment(TrainingAblauf.shared)
@@ -273,7 +286,9 @@ enum Pruefansicht: String, CaseIterable {
         case .vitalwerte: VitalwerteView()
         case .hrvMessung: HRVMessungView()
         case .hrvMessnacht: MessnachtBeispiel()
-        case .hrvEineMessung: MessnachtBeispiel(isUncertain: true)
+        case .hrvWeitAuseinander: MessnachtBeispiel(isSpread: true)
+        case .hrv: VitalDetailView(kind: .hrv)
+        case .hrvBeispiele: HRVBeispiele()
         case .ernaehrung: ErnaehrungView()
         case .einblicke: EinblickeView()
         case .verlauf: VerlaufView(metric: .hrv)

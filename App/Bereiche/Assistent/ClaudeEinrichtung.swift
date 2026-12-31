@@ -34,7 +34,7 @@ struct ClaudeEinrichtung: View {
             .scrollDismissesKeyboard(.interactively).scrollBounceBehavior(.basedOnSize).unterLeisteAusblenden()
             .pageBackground(Theme.sleep, trailing: Theme.load, strength: 0.26)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { Haptic.tap.play(); dismiss() } } }
         }
         .interactiveDismissDisabled(isSending)
         .task { await server.refreshAccess(); if server.isReady { finish() } }
@@ -51,7 +51,7 @@ struct ClaudeEinrichtung: View {
     // MARK: Zustimmung
 
     @ViewBuilder private var consent: some View {
-        heading("Darf Claude mitlesen?", "Claude ist die KI von Anthropic. \(isForPlan ? "Für deinen Plan" : "Damit Claude antworten kann,") verlassen diese Angaben dein iPhone.")
+        heading("Darf Claude mitlesen?", "Lichtstand Intelligence nutzt Claude, die KI von Anthropic. \(isForPlan ? "Für deinen Plan" : "Damit Claude antworten kann,") verlassen diese Angaben dein iPhone.")
         if let older = server.olderConsent {
             Label { Text.ganz(Self.news(since: older)).foregroundStyle(Theme.text) }
                 icon: { Image(systemName: "info.circle.fill").foregroundStyle(Theme.accent) }
@@ -62,10 +62,11 @@ struct ClaudeEinrichtung: View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             Text.ganz("Alles geht verschlüsselt über unseren Server in Frankfurt an Anthropic in den USA. Unser Server speichert keine Inhalte. \(SharedWithClaude.deletionInFull)")
             Text.ganz("Claude ist eine KI und kann sich irren. Kein Ersatz für ärztlichen Rat.").foregroundStyle(Theme.text)
-            Text.ganz("Du kannst die Zustimmung jederzeit in den Einstellungen unter „Assistent“ zurückziehen.")
+            Text.ganz("Du kannst die Zustimmung jederzeit in den Einstellungen unter „Lichtstand Intelligence“ zurückziehen.")
             Link(destination: URL(string: "https://www.anthropic.com/legal/privacy")!) {
                 Text.ganz("Datenschutz bei Anthropic").underline().foregroundStyle(Theme.text).frame(minHeight: 44)
             }
+            .buttonStyle(.tap)
         }
         .font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
         VStack(spacing: Theme.Space.m) {
@@ -133,7 +134,7 @@ struct EinladungsCode: View {
                 Text.ganz(SyncText.expired(engine.state, now: Date())).font(.subheadline).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
             }
             if let problem {
-                Label { Text.ganz(problem.text()).foregroundStyle(Theme.text) } icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.attention) }
+                Label { Text.ganz(problem.copyText()).foregroundStyle(Theme.text) } icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.attention) }
                     .labelStyle(ZeichenUeberText()).font(.subheadline).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
             } else if InviteCode.hasForeign(code) {
                 Text.ganz("Im Code kommen nur Buchstaben und Ziffern vor, aber kein I, L, O, 0 und 1.").font(.subheadline).foregroundStyle(Theme.text)
@@ -141,7 +142,7 @@ struct EinladungsCode: View {
             }
         }
         // Auf einem kleinen iPhone lägen Meldung und Knopf sonst hinter der Tastatur.
-        .task(id: "\(isTyping) \(problem?.text() ?? "")") {
+        .task(id: "\(isTyping) \(problem?.copyText() ?? "")") {
             guard isTyping || problem != nil else { return }
             try? await Task.sleep(for: .milliseconds(400))      // bis die Tastatur steht
             if !Task.isCancelled { withAnimation(reduceMotion ? nil : .default) { reader.scrollTo(Self.connectID) } }
@@ -170,5 +171,6 @@ struct GleicherKnopf: ButtonStyle {
         configuration.label.font(.headline).foregroundStyle(isEnabled ? Theme.text : Theme.textSoft).multilineTextAlignment(.center)
             .padding(.horizontal, Theme.Space.l).padding(.vertical, Theme.Space.s)
             .frame(maxWidth: .infinity, minHeight: 50).background(Theme.cardStrong, in: MainButtonStyle.shape).contentShape(MainButtonStyle.shape).opacity(configuration.isPressed ? 0.75 : 1)
+            .pressHaptic(isPressed: configuration.isPressed)
     }
 }

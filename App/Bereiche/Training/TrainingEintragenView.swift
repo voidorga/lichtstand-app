@@ -11,7 +11,6 @@ struct TrainingEintragenView: View {
     @State private var start = Date()
     @State private var minutes = 60
     /// Zählt die Schritte am Regler, die Knöpfe darunter spielen ihre Haptik selbst.
-    @State private var steps = 0
     @State private var effort: Double?
     @State private var title = ""
     @State private var startTouched = false
@@ -44,7 +43,7 @@ struct TrainingEintragenView: View {
             .scrollDismissesKeyboard(.interactively)
             .trainingScreen()
             .navigationTitle("Training eintragen").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { Haptic.tap.play(); dismiss() } } }
         }
         .onAppear(perform: prepare)
     }
@@ -53,10 +52,10 @@ struct TrainingEintragenView: View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             HStack(spacing: 14) {
                 TrainingSymbol(kind.trainingSymbol, color: kind.trainingColor, size: 44)
-                Picker(selection: $kind) {
+                Picker(selection: $kind.haptic(.select)) {
                     ForEach(WorkoutKind.allCases) { item in Label(ganz: item.name, systemImage: item.trainingSymbol).labelStyle(ZeichenUeberText()).tag(item) }
                 } label: { Text("Sportart").foregroundStyle(Theme.text) }
-                    .pickerStyle(.navigationLink).frame(minHeight: 44)
+                    .pickerStyle(.navigationLink).frame(minHeight: 44).openingHaptic()
             }
             Divider().overlay(Theme.line)
             TextField(leise: "Titel oder Notiz, z. B. Abendrunde", text: $title, axis: .vertical).foregroundStyle(Theme.text).frame(minHeight: 44).tippKasten()
@@ -66,13 +65,12 @@ struct TrainingEintragenView: View {
 
     private var whenCard: some View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
-            DatePicker("Beginn", selection: Binding(get: { start }, set: { start = $0; startTouched = true }), in: ...Date(), displayedComponents: [.date, .hourAndMinute])
+            DatePicker("Beginn", selection: Binding(get: { start }, set: { start = $0; startTouched = true }).dayHaptic(), in: ...Date(), displayedComponents: [.date, .hourAndMinute])
                 .foregroundStyle(Theme.text).tint(Theme.accent)
             Divider().overlay(Theme.line)
-            Stepper(value: Binding(get: { minutes }, set: { setMinutes($0); steps += 1 }), in: 5...600, step: 5) {
+            Stepper(value: Binding(get: { minutes }, set: { setMinutes($0) }).haptic(.select), in: 5...600, step: 5) {
                 HStack { Text("Dauer"); Spacer(); Text.ganz(Format.duration(Double(minutes))).scaledFigure(20, relativeTo: .headline) }.foregroundStyle(Theme.text)
             }
-            .haptic(.select, trigger: steps)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: Theme.Space.s)], spacing: Theme.Space.s) {
                 ForEach(Self.durations, id: \.self) { value in durationButton(value) }
             }

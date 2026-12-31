@@ -7,6 +7,8 @@ import UniformTypeIdentifiers
 /// Ein Dokument: erste Seite, darunter Titel, Art und Datum zum Ändern.
 struct DokumentView: View {
     let id: UUID
+    /// Gerade abgelegt: Dann beginnt das Auslesen von selbst.
+    var isNew = false
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
@@ -16,6 +18,10 @@ struct DokumentView: View {
     @State private var pdf: Data?
     @State private var problem: String?
     @State private var asksToDelete = false
+    /// Wird gerade ausgelesen und geprüft.
+    @State private var examined: HealthDocument?
+    /// Von selbst nur einmal, nicht noch einmal nach dem Blättern in den Seiten.
+    @State private var hasStarted = false
 
     private var document: HealthDocument? { model.data.documents.first { $0.id == id } }
 
@@ -28,12 +34,15 @@ struct DokumentView: View {
         .navigationTitle("Dokument").navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .topBarTrailing) { if let document { menu(document) } } }
         .rueckfrage("Dokument löschen?", isPresented: $asksToDelete) {
-            Button("Löschen", role: .destructive) { delete() }
-            Button("Abbrechen", role: .cancel) { asksToDelete = false }
+            Button("Löschen", role: .destructive) { Haptic.tap.play(); delete() }
+            Button("Abbrechen", role: .cancel) { Haptic.tap.play(); asksToDelete = false }
         } message: { Text("Das lässt sich nicht rückgängig machen.") }
-        .haptic(.tap, trigger: asksToDelete) { _, new in new }
+        .befundPruefung($examined)
         .haptic(.warning, trigger: problem != nil) { _, new in new }
-        .task { await load() }
+        .task {
+            await load()
+            if isNew, !hasStarted, problem == nil, let document { hasStarted = true; examined = document }
+        }
         .onChange(of: isNaming) { if !isNaming { rename() } }
         // Auch wer mitten im Tippen zurückgeht oder die App verlässt, behält den Titel.
         .onChange(of: scenePhase) { _, phase in if phase != .active { rename() } }
@@ -49,17 +58,18 @@ struct DokumentView: View {
                     DokumentSeite(document: document, isCropped: false).frame(maxWidth: .infinity, maxHeight: 420)
                 }
                 .buttonStyle(.card).disabled(pdf == nil).accessibilityLabel("Seiten ansehen")
+                examine(document)
             }
             VStack(spacing: 0) {
                 row("Titel") {
                     TextField(leise: "Titel", text: Binding(get: { title ?? document.title }, set: { title = $0 }))
                         .focused($isNaming).submitLabel(.done).multilineTextAlignment(typeSize.isAccessibilitySize ? .leading : .trailing).foregroundStyle(Theme.text)
-                        .tapArea(maxWidth: .infinity, alignment: .trailing).contentShape(.rect).onTapGesture { isNaming = true }
+                        .tapArea(maxWidth: .infinity, alignment: .trailing).contentShape(.rect).onTapGesture { Haptic.tap.play(); isNaming = true }
                 }
                 Divider().overlay(Theme.line).padding(.leading, Theme.Space.l)
                 row("Art") {
                     Menu {
-                        Picker("Art", selection: Binding(get: { document.kind }, set: { new in Haptic.select.play(); change { $0.kind = new } })) {
+                        Picker("Art", selection: Binding(get: { document.kind }, set: { new in change { $0.kind = new } }).haptic(.select)) {
                             ForEach(HealthDocument.Kind.allCases, id: \.self) { Text($0.title).tag($0) }
                         }
                     } label: { MenueWert(text: document.kind.title).tapArea(isWide: true, alignment: .trailing) }
@@ -72,6 +82,11 @@ struct DokumentView: View {
             Text.ganz([DokumentText.added(document), document.pages.map(DokumentText.pages)].compactMap { $0 }.joined(separator: " · "))
                 .font(.footnote).foregroundStyle(Theme.textFaint).padding(.horizontal, Theme.Space.xs)
         }
+    }
+
+    private func examine(_ document: HealthDocument) -> some View {
+        Button(ganz: "Werte auslesen", systemImage: "text.viewfinder") { isNaming = false; rename(); Haptic.tap.play(); examined = document }
+            .buttonStyle(.glass).controlSize(.large).frame(maxWidth: .infinity)
     }
 
     private func row(_ name: String, @ViewBuilder _ value: () -> some View) -> some View {
@@ -89,7 +104,7 @@ struct DokumentView: View {
     @ViewBuilder private func date(_ document: HealthDocument) -> some View {
         if let day = document.day {
             HStack(spacing: 0) {
-                DatePicker("Datum", selection: Binding(get: { day.start() }, set: { new in change { $0.day = DayKey(new) } }), in: ...Date(), displayedComponents: .date)
+                DatePicker("Datum", selection: Binding(get: { day.start() }, set: { new in change { $0.day = DayKey(new) } }).dayHaptic(), in: ...Date(), displayedComponents: .date)
                     .labelsHidden().environment(\.locale, KoerperText.german)
                 Button { change { $0.day = nil } } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.textFaint).tapSquare(alignment: .trailing) }
                     .buttonStyle(.tap).accessibilityLabel("Datum entfernen")
@@ -104,9 +119,10 @@ struct DokumentView: View {
         Menu("Mehr", systemImage: "ellipsis") {
             if let pdf {
                 let file = DokumentDatei(name: [document].exportNames[id] ?? "Dokument.pdf", pdf: pdf)
+                // Haptik: fehlt, iOS nennt den Tipp in einem Menü nirgends
                 ShareLink(item: file, preview: SharePreview(document.title)) { Label("Teilen", systemImage: "square.and.arrow.up") }
             }
-            Button("Löschen", systemImage: "trash", role: .destructive) { asksToDelete = true }
+            Button("Löschen", systemImage: "trash", role: .destructive) { Haptic.tap.play(); asksToDelete = true }
         }
     }
 

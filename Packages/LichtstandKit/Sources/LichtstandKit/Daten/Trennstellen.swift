@@ -9,16 +9,18 @@ extension LineBreaks {
         schlaf|ziel wechseln|den
         abbau|produkt abkühl|satz abduktoren|maschine ab|gebrochen ab|geschlossen ab|geschlos|sene ab|geschlos|senen ab|gestützter ab|schwächung absenk|phase ab|sicherung
         ab|verlangen ab|wechselnd abwehr|zellen achter|kreisen adduktoren|maschine aktuali|siere aktuali|sieren aktuali|siert aktuali|sierung all|gemeines
-        alltags|werte alltags|werten alters|gruppe alters|skala aneinander|gedrückt aneinander|gehängt an|gefangener an|gehalten an|geheftete an|gehobenem an|genommenen an|gestrengt
+        alltags|werte alltags|werten alters|gruppe alters|skala aneinander|gedrückt aneinander|gehängt an|gefangener an|gehalten an|geheftete an|gehobenem
+        an|genommenen an|gestrengt auseinander|liegen
         an|gewinkelt an|gewinkelten an|gezogenen an|melde|verfahren an|strengend an|strengung an|vertraust an|weisungen apfel|schnitze apo|lipo|protein
         ar|beitenden arbeits|satz arbeits|seite arbeits|sätze assis|tenten atem|frequenz aufeinander|folgenden auf|forderung auf|fälligen auf|fälliger
         auf|gebraucht auf|gegessen auf|geklappt auf|geschrieben auf|gestellt auf|gezeichnet auf|gezeich|neten aufhänge|punkt auf|munternd aufnahme|daten
         auf|schlagen auf|schreibst aufwärm|satz aufwärm|sätze ausdauer|basis ausdauer|training ausein|ander auseinander|gleiten auseinander|ziehen
-        ausfall|kniebeuge ausfall|schritt ausfall|schritte aus|führlicher aus|geblendet aus|geglichen aus|gelassen aus|gelastet aus|gewogen aus|gerechnet aus|geschaltet aus|geschal|tetem
-        aus|gesucht sport|arten aus|gewertet aus|gewählte aus|gewählten aussage|kräftig aussage|kräftiger aus|schalten aus|scheiden aus|schlagen aus|strecken auto|matisch
+        ausfall|kniebeuge ausfall|schritt ausfall|schritte aus|führlicher aus|geblendet aus|geglichen aus|gelassen aus|gelastet aus|gewogen aus|gerechnet
+        aus|geschaltet aus|geschal|tetem aus|gesucht aus|schnitt sport|arten aus|gewertet aus|gewählte aus|gewählten aussage|kräftig aussage|kräftiger
+        aus|schalten aus|scheiden aus|schlagen aus|strecken auto|matisch
         auto|matische auto|matischen außen|drehung außen|rotation außer|gewöhn|lichen balance|polster ballast|stoffe band|unter|stützung bank|drücken
         bauch|roller bauch|speichel|drüse be|antworten be|antwortet be|arbeitest be|einflusst be|herrschen beid|armigen bein|einsatz bein|hebe|stütz
-        bein|schlagen bein|schläge bein|schwung bein|strecker beispiel|daten beispiel|wecker bei|tragenden be|lastungen belastungs|ziel be|nach|richtigt
+        bein|schlagen bein|schläge bein|schwung bein|strecker bei|tragenden be|lastungen belastungs|ziel be|nach|richtigt
         benutzer|definierten be|obachtungs|studien bereit|liegt bereit|schaft berg|steiger be|richtigen beschleu|nigen be|schreiben be|schreibung
         be|schrei|bungen be|schwerden bestand|teil bestand|teile bestand|teilen be|stätigung be|teiligten beweg|lichkeit bio|logischen bio|logisches
         bizeps|maschine blut|abnahme blut|abnahmen blut|befunden blut|bildung blut|farbstoff blut|farbstoffs blut|gerinnung blut|körperchen blut|plättchen
@@ -41,7 +43,7 @@ extension LineBreaks {
         ge|speicherte ge|spreizten ge|strecktem ge|streckten ge|streckter ge|strecktes ge|strichelt ge|strichelte gesund|heits|werte ge|wichtetes
         gewichts|gürtel gewichts|ziel gewohn|heiten gleich|gewicht gleich|mäßig gleich|mäßige gleich|zeitig grie|chischer griff|stelle grund|bedarf
         grund|lebens|mittel grund|sprüngen grund|technik grund|umsatz grund|übungen grätsch|sprung gymnastik|ball hacken|schmidt hack|kniebeuge hafer|flocken
-        halbwerts|zeit halte|übungen hand|flächen handgelenk|curl handgelenk|drehen hand|gelenke hand|gelenken handgelenk|strecken handgelenk|temperatur
+        halb|marathon halbwerts|zeit halte|übungen hand|flächen handgelenk|curl handgelenk|drehen hand|gelenke hand|gelenken handgelenk|strecken handgelenk|temperatur
         hand|trainer hand|wandern hand|wechsel hantel|scheibe hantel|schwung haselnuss|mus haupt|muskel haupt|muskeln haupt|schlaf haupt|straße
         haut|temperatur hebel|maschine heran|ziehen heraus|suchen herein|ziehen herunter|rutschen herunter|steigen herz|frequenz herz|frequenz|varia|bilität
         herz|infarkt herz|schläge herz|schlägen hier|bleiben hinder|nissen hinter|grund hintergrund|aktuali|sierung hinzu|gefügt hoch|drücken hoch|schieben hoch|springen
@@ -66,7 +68,7 @@ extension LineBreaks {
         scheiben|lenken schien|beine schien|beinen schiff|schaukel schild|drüse schild|drüsen|hormon schild|drüsen|hormons schlaf|bedarf schlaf|blöcke
         schlaf|daten schlaf|dauer schlaf|defizit schlaf|effizienz schlafens|zeit schlaf|fokus schlaf|konto schlaf|messung schlaf|phasen schlaf|position schlaf|regel|mäßigkeit
         schlaf|tracking schlaf|verlauf schlaf|wert schlaf|zimmer schlag|anfall schlangen|stütz schlech|terem schlitten|griffe schlitten|zug schluss|zeichen
-        schlüssel|bund schnee|schauer schritt|stellung schritt|weite schrägbank|drücken schräg|brust|presse schulter|ablage schulter|blatt schulter|blatt|zug
+        schlüssel|bund schnee|schauer schritt|stellung schritt|weite schnee|regen schnee|sturm schnee|treiben schrägbank|drücken schräg|brust|presse schulter|ablage schulter|blatt schulter|blatt|zug
         schulter|blätter schulter|breit schulter|drücken schulter|heben schulter|höhe schulter|presse schulter|tippen schwanger|schaft schweine|schnitzel
         schwung|drücken schwäch|sten schät|zungen schätzungs|weise seil|klettern seil|springen seiten|wechsel seit|sprünge silben|trennung sitz|polster
         skater|sprung ski|langlauf snow|boarden sonntag|abend spazier|gang speicher|form speise|karte sperr|bildschirm spiri|tuose sprach|modell sprung|kniebeuge
@@ -74,8 +76,9 @@ extension LineBreaks {
         steuer|zeichen stirn|drücken stress|hormon studien|reihe stumm|schaltung stütz|position such|begriff systo|lischer süß|kartoffel tages|belastung
         tages|durch|schnitt tages|mittel tages|planung tages|summen tages|verlauf tages|werten team|training technik|übung teilchen|zahl telefon|Seelsorge
         telefon|nummern testo|steron thrombo|zyten tipp|fehlers tisch|tennis trai|niertes trainings|frei trainings|minuten trainings|plan trainings|pläne
-        trocken|obst trainings|punkte trainings|reize trainings|routine trainings|stand trainings|tag trainings|vorlagen trainings|zeit|plan trans|ferrin trans|ferrins transferrin|sättigung treppen|steigen
-        treppen|tragen tri|glyzeride tritt|sicher trizeps|drücken trizeps|kopf trizeps|maschine trizeps|strecken um|gekehrter um|gerechnet umlenk|rolle
+        trocken|obst trainings|punkte trainings|reize trainings|routine trainings|stand trainings|tag trainings|vorlagen trainings|zeit|plan trans|ferrin
+        trans|ferrins transferrin|sättigung treppen|steigen treppen|tragen tri|glyzeride tritt|sicher trizeps|drücken trizeps|kopf trizeps|maschine
+        trizeps|strecken tropen|sturm um|gekehrter um|gerechnet umlenk|rolle
         um|schließen umsetz|griff um|sortieren un|bekannter un|gewöhn|lich un|günstigere un|günstiger un|verändert un|regel|mäßig un|sichtbare unterarm|curl unterarm|rolle unterarm|stütz
         unter|brochen unter|fangen unter|halten unter|haltung unter|scheiden unter|schenkeln unter|schied unter|schiede unter|schied|lich unter|stützt
         unter|stützung unter|suchung un|ver|schlüsselt un|voll|ständig varia|bilität ver|bindungen ver|bundenen ver|fälschen ver|gangenen ver|gleich|bar
@@ -102,7 +105,7 @@ extension LineBreaks {
         rück|gängig nach|tragen liege|stütz körper|fett hand|rücken ge|schlecht ge|sättigte blut|werten bäuch|lings aus|geführt arzt|praxis wider|stand
         wach|phasen vor|schläge ver|glichen ver|gleicht ver|bundene unter|griff über|nommen über|nimmst über|nehmen trai|nieren spätes|tens sicher|heit
         seit|licher schwä|chere profil|bild kreuz|heben inter|valle ent|lastung donners|tag be|schreibt zenti|meter weg|drücken vor|gebeugt ver|standen
-        ver|gleiche um|benennen stress|wert schlum|mern mit|teilung man|schette mager|masse kraft|werte holz|hacker hand|fläche ge|sprächen front|heben
+        ver|gleiche ver|größern ver|größert um|benennen stress|wert schlum|mern mit|teilung man|schette mager|masse kraft|werte holz|hacker hand|fläche ge|sprächen front|heben
         er|scheinen erreich|bar ein|richten brust|mitte aus|gewählt ärzt|lichen an|genommen an|geheftet zusätz|lich zu|geklappt ziga|retten wochen|tage
         weit|sprung waden|heben vor|schlägt vorhe|riger vor|handene vier|füßler ver|rechnen ver|bindest unter|sucht un|bekannte tages|ziele tages|werte
         tages|licht sitz|sprung seit|liches schien|bein rutsch|pads regel|mäßig medi|tation lese|rechte kontin|gent kern|schlaf hammer|curl ge|schützte
@@ -130,7 +133,7 @@ extension LineBreaks {
         grenz|werte grenz|werten um|rechnung zusammen|hing emp|feh|lungen pflanzen|öl gesät|tigten schwings|hackl zu|gesetz|tem aus|drücklich ein|stufung curry|wurst salami|pizza fach|gesell|schaften ver|tretbar zar|garza|deh dahinter|steht
         durch|atmen ein|gestuft for|dernder gemüt|licher ge|steigert hin|gehörte ordent|lich ordent|liche schwäch|ster schwie|rige
         un|gewöhn|liche un|gewohnte un|gewohnter ver|fassung ver|nünftig vorher|sagen vor|sichtig
-        aller|dings dran|bleibst gesamt|dauer weg|gelassen
-        kraft|einheit trainings|einheit aus|rüstung be|gonnener muskel|aufbau unter|körper
+        abge|legtes aller|dings an|gekreuzt diffe|rence dran|bleibst druck|datum gesamt|dauer körper|werten muskel|protein normal|gewicht recht|liches
+        über|gewicht über|schrift unter|gewicht von|einander weg|gelassen kraft|einheit trainings|einheit aus|rüstung be|gonnener muskel|aufbau unter|körper
         """.split(whereSeparator: \.isWhitespace).map(String.init)
 }

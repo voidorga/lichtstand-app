@@ -3,7 +3,7 @@ import LichtstandUI
 import SwiftUI
 
 /// Eingabefeld, das gerade offen ist. Nur der Blutdruck hat zwei.
-private struct WertFokus: Hashable { let kind: BodyKind, isLower: Bool }
+struct WertFokus: Hashable { let kind: BodyKind, isLower: Bool }
 
 /// Blatt „Körperwerte“: eine Messung, so viele Werte, wie man hat. Mit `entry` ändert es genau diesen.
 struct KoerperwertEintrag: View {
@@ -14,10 +14,10 @@ struct KoerperwertEintrag: View {
     @State private var drafts: [BodyKind: BodyDraft]
     @State private var asksDiscard = false
     @State private var asksDelete = false
-    @State private var closings = 0
     @State private var savings = 0
     /// iOS fragt gerade nach dem Recht. Das Blatt bleibt so lange offen.
     @State private var isSaving = false
+    @State private var way = DokumentWeg()
     @FocusState private var focus: WertFokus?
 
     init(_ kinds: [BodyKind] = BodyKind.allCases) {
@@ -40,6 +40,7 @@ struct KoerperwertEintrag: View {
     var body: some View {
         NavigationStack {
             Form {
+                if entry == nil { DokumentWegZeile(way: $way) }
                 Section {
                     KoerperwertDatum(date: $date)
                 } footer: {
@@ -59,24 +60,24 @@ struct KoerperwertEintrag: View {
             .toolbar {
                 ToolbarItemGroup(placement: .keyboard) {
                     Spacer()
-                    if let following { Button { focus = following } label: { Image(systemName: "arrow.right.to.line") }.accessibilityLabel("Nächstes Feld") }
-                    Button("Fertig") { focus = nil }.fontWeight(.semibold)
+                    if let following { Button { Haptic.tap.play(); focus = following } label: { Image(systemName: "arrow.right.to.line") }.accessibilityLabel("Nächstes Feld") }
+                    Button("Fertig") { Haptic.tap.play(); focus = nil }.fontWeight(.semibold)
                 }
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Abbrechen") { if isChanged { asksDiscard = true } else { closings += 1; dismiss() } }
+                    Button("Abbrechen") { Haptic.tap.play(); if isChanged { asksDiscard = true } else { dismiss() } }
                         .confirmationDialog(entry == nil ? "Eingaben verwerfen?" : "Änderungen verwerfen?", isPresented: $asksDiscard, titleVisibility: .visible) {
-                            Button("Verwerfen", role: .destructive) { dismiss() }
-                            Button("Weiter eintragen", role: .cancel) { asksDiscard = false }
+                            Button("Verwerfen", role: .destructive) { Haptic.tap.play(); dismiss() }
+                            Button("Weiter eintragen", role: .cancel) { Haptic.tap.play(); asksDiscard = false }
                         }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(filled.count > 1 ? "Sichern (\(filled.count))" : "Sichern") { save() }.disabled(!isReady || isSaving)
+                    Button(filled.count > 1 ? "Sichern (\(filled.count))" : "Sichern") { Haptic.tap.play(); save() }.disabled(!isReady || isSaving)
                 }
             }
         }
+        .onChange(of: way.opens) { if way.opens { focus = nil } }
+        .dokumentWeg($way) { if !isChanged { dismiss() } }
         .interactiveDismissDisabled(isChanged)
-        .haptic(.tap, trigger: closings)
-        .haptic(.tap, trigger: asksDiscard || asksDelete) { _, new in new }
         .haptic(.success, trigger: savings)
         .onAppear { if kinds.count == 1, entry == nil { focus = WertFokus(kind: kinds[0], isLower: false) } }
     }
@@ -96,11 +97,11 @@ struct KoerperwertEintrag: View {
 
     private func delete(_ entry: BodyEntry) -> some View {
         Section {
-            Button(ganz: "Eintrag löschen", systemImage: "trash", role: .destructive) { focus = nil; asksDelete = true }
+            Button(ganz: "Eintrag löschen", systemImage: "trash", role: .destructive) { Haptic.tap.play(); focus = nil; asksDelete = true }
                 .foregroundStyle(Theme.alert).frame(minHeight: 44)
                 .confirmationDialog(entry.place == .health ? "Auch in Apple Health löschen?" : "Eintrag löschen?", isPresented: $asksDelete, titleVisibility: .visible) {
-                    Button("Löschen", role: .destructive) { savings += 1; dismiss(); Task { await model.removeBody(entry.result) } }
-                    Button("Abbrechen", role: .cancel) { asksDelete = false }
+                    Button("Löschen", role: .destructive) { Haptic.tap.play(); savings += 1; dismiss(); Task { await model.removeBody(entry.result) } }
+                    Button("Abbrechen", role: .cancel) { Haptic.tap.play(); asksDelete = false }
                 }
         }
         .listRowBackground(Theme.card)
@@ -135,19 +136,17 @@ private struct KoerperwertDatum: View {
     private static let first = DayKey(year: 1950, month: 1, day: 1).start()
 
     var body: some View {
-        DatePicker(selection: $date, in: Self.first...max(Date(), date), displayedComponents: [.date, .hourAndMinute]) { Text.ganz("Messung") }
+        DatePicker(selection: $date.dayHaptic(), in: Self.first...max(Date(), date), displayedComponents: [.date, .hourAndMinute]) { Text.ganz("Messung") }
             .environment(\.locale, KoerperText.german)
             .padding(.vertical, typeSize.isAccessibilitySize ? Theme.Space.s : 0).formularZeile()
     }
 }
 
 /// Eine Zeile: Name, Zahl und Einheit, darunter was nicht stimmt.
-private struct KoerperwertFeld: View {
+struct KoerperwertFeld: View {
     @Binding var draft: BodyDraft
     let focus: FocusState<WertFokus?>.Binding
     @Environment(\.dynamicTypeSize) private var typeSize
-    /// Zählt nur die eigene Wahl im Menü.
-    @State private var picks = 0
 
     /// Erst wenn das Feld verlassen ist, sonst tadelte es schon die erste Ziffer.
     private var isLeft: Bool { focus.wrappedValue?.kind != draft.kind }
@@ -169,7 +168,7 @@ private struct KoerperwertFeld: View {
         return layout {
             Text.ganz(draft.kind.title).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
                 .tapArea(maxWidth: .infinity, alignment: .leading)
-                .onTapGesture { focus.wrappedValue = WertFokus(kind: draft.kind, isLower: false) }
+                .onTapGesture { Haptic.tap.play(); focus.wrappedValue = WertFokus(kind: draft.kind, isLower: false) }
                 .accessibilityHidden(true)
             HStack(spacing: Theme.Space.s) {
                 if draft.kind == .bloodPressure {
@@ -192,20 +191,20 @@ private struct KoerperwertFeld: View {
             .padding(.horizontal, 10).frame(minHeight: 36).background(Theme.cardStrong, in: .rect(cornerRadius: Theme.Radius.small))
             .frame(minWidth: isPair ? 56 : 72, maxWidth: typeSize.isAccessibilitySize ? .infinity : isPair ? 60 : 84, minHeight: 44)
             // Auch der Rand des sichtbaren Felds setzt den Cursor.
-            .contentShape(.rect).onTapGesture { focus.wrappedValue = here }
+            .contentShape(.rect).onTapGesture { Haptic.tap.play(); focus.wrappedValue = here }
             .accessibilityLabel(label).accessibilityIdentifier("koerper-\(draft.id)\(isLower ? "-unten" : "")")
     }
 
     @ViewBuilder private var unit: some View {
         if draft.kind.units.count > 1 {
             Menu {
-                Picker("Einheit", selection: Binding(get: { draft.unit }, set: { draft.unit = $0; picks += 1 })) {
+                Picker("Einheit", selection: Binding(get: { draft.unit }, set: { draft.unit = $0 }).haptic(.select)) {
                     ForEach(draft.kind.units, id: \.self) { Text($0).tag($0) }
                 }
             } label: {
                 MenueWert(text: draft.unit).font(.subheadline).lineLimit(1).minimumScaleFactor(0.6).tapArea(isWide: true, alignment: .trailing)
             }
-            .buttonStyle(.borderless).accessibilityLabel("Einheit \(draft.kind.title)").accessibilityValue(draft.unit).haptic(.select, trigger: picks)
+            .buttonStyle(.borderless).accessibilityLabel("Einheit \(draft.kind.title)").accessibilityValue(draft.unit)
         } else {
             Text(draft.unit).font(.subheadline).foregroundStyle(Theme.textSoft).lineLimit(1).minimumScaleFactor(0.6).frame(minHeight: 44, alignment: .trailing)
         }

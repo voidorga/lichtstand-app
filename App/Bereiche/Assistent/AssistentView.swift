@@ -74,8 +74,8 @@ struct AssistentView: View {
         .sheet(item: $byHand) { day in EssenEintragenView(day: day) }
         .sheet(item: $checking) { EssenSchaetzungView(checking: $0.record, meals: $0.foods) }
         .rueckfrage("Korb leeren?", isPresented: Binding(get: { emptying != nil }, set: { if !$0 { emptying = nil } }), presenting: emptying) { basket in
-            Button("Korb leeren", role: .destructive) { empty(basket) }
-            Button("Abbrechen", role: .cancel) { emptying = nil }
+            Button("Korb leeren", role: .destructive) { Haptic.tap.play(); empty(basket) }
+            Button("Abbrechen", role: .cancel) { Haptic.tap.play(); emptying = nil }
         } message: { _ in Text("Die Schätzung wird verworfen. Eingetragen wird nichts.") }
         // Fotos versteht nur Claude.
         .onChange(of: provider) { talk.entry.removePhoto() }
@@ -148,7 +148,7 @@ struct AssistentView: View {
         talks.ask(question, model, withoutClaude: withoutClaude)
     }
 
-    /// „Nochmal versuchen“ und „Antwort ohne Claude“. Was sie fragen, steht für beide in `QuestionAgain`.
+    /// „Nochmal versuchen“ und „Antwort ohne KI“. Was sie fragen, steht für beide in `QuestionAgain`.
     private var nextQuestion: QuestionAgain {
         QuestionAgain(returned: talk.returned, field: talk.entry.trimmed, photo: attached?.photo, describesMeal: talk.entry.isDescribing, over: talk.entry.origin)
     }
@@ -229,19 +229,19 @@ struct AssistentView: View {
 
     @ToolbarContentBuilder private var barItems: some ToolbarContent {
         // Allein ganz links, wie auf jedem Blatt.
-        ToolbarItem(placement: .topBarLeading) { Button("Schließen", systemImage: "xmark") { dismiss() } }
+        ToolbarItem(placement: .topBarLeading) { Button("Schließen", systemImage: "xmark") { Haptic.tap.play(); dismiss() } }
         ToolbarSpacer(.fixed, placement: .topBarLeading)
         ToolbarItem(placement: .topBarLeading) {
-            Button { isTyping = false; showsTalks = true } label: { Image(systemName: "clock.arrow.circlepath").ungelesen(hasUnread) }
+            Button { Haptic.tap.play(); isTyping = false; showsTalks = true } label: { Image(systemName: "clock.arrow.circlepath").ungelesen(hasUnread) }
                 .accessibilityLabel(hasUnread ? "Gespräche, eine Antwort ist ungelesen" : "Gespräche")
         }
         ToolbarItemGroup(placement: .topBarTrailing) {
             if talk.messages.isEmpty {
-                Button(isConfidential ? "Vertraulich ausschalten" : "Vertrauliches Gespräch", systemImage: isConfidential ? "eye.slash.fill" : "eye.slash") { toggleConfidential() }
+                Button(isConfidential ? "Vertraulich ausschalten" : "Vertrauliches Gespräch", systemImage: isConfidential ? "eye.slash.fill" : "eye.slash") { Haptic.tap.play(); toggleConfidential() }
             } else {
-                Button("Neues Gespräch", systemImage: "square.and.pencil") { talks.startNew(.normal) }
+                Button("Neues Gespräch", systemImage: "square.and.pencil") { Haptic.tap.play(); talks.startNew(.normal) }
             }
-            Button("Assistent einstellen", systemImage: "slider.horizontal.3") { showsSettings = true }
+            Button("Assistent einstellen", systemImage: "slider.horizontal.3") { Haptic.tap.play(); showsSettings = true }
         }
     }
 
@@ -475,7 +475,7 @@ struct AssistentView: View {
         return [turn] + sizes + [keyboardMoves ? "fährt" : "ruht"]
     }
 
-    /// Nach „Antwort ohne Claude“ stehen zwei Antworten unter einer Frage.
+    /// Nach „Antwort ohne KI“ stehen zwei Antworten unter einer Frage.
     private var isSecondAnswer: Bool { talk.messages.suffix(2).map(\.role) == [.coach, .coach] }
     /// Neue Höhe, oder `nil`, wenn sie praktisch gleich ist. Jedes Schreiben zeichnete das Gespräch neu.
     private func changed(_ measured: CGFloat, _ old: CGFloat?) -> CGFloat? {
@@ -685,7 +685,7 @@ private extension AppSettings.CoachProvider {
         switch self {
         case .rules: "Tippe eine Frage an oder schreib deine eigene. Die Antwort entsteht auf deinem iPhone aus deinen Berichten."
         case .onDevice: "Apples Sprachmodell antwortet auf deinem iPhone. Es kann sich irren, prüfe Wichtiges an deinen Werten."
-        case .claude: "Claude bekommt eine Übersicht deines Tages und liest nach, was es sonst noch braucht. Claude kann sich irren, prüfe Wichtiges an deinen Werten."
+        case .claude: "Lichtstand Intelligence bekommt eine Übersicht deines Tages und liest nach, was es sonst noch braucht. Es kann sich irren, prüfe Wichtiges an deinen Werten."
         }
     }
 }
@@ -827,13 +827,13 @@ private struct AssistentVorschlaege: View {
                         way(.byHand, "square.and.pencil", wayOut)
                     }
                     ForEach(following, id: \.self) { question in
-                        Button { follow(question) } label: {
+                        Button { Haptic.tap.play(); follow(question) } label: {
                             Label(question, systemImage: "arrow.turn.down.right").lineLimit(1).font(.footnote.weight(.semibold)).foregroundStyle(Theme.text).padding(.horizontal, Theme.Space.xs).frame(minHeight: 32)
                         }
                         .buttonStyle(.glass)
                     }
                     ForEach(following.isEmpty ? CoachFrage.allCases : []) { question in
-                        Button { ask(question) } label: {
+                        Button { Haptic.tap.play(); ask(question) } label: {
                             Label(question.title(model), systemImage: question.symbol).lineLimit(1).font(.footnote.weight(.semibold)).foregroundStyle(Theme.text).padding(.horizontal, Theme.Space.xs).frame(minHeight: 32)
                         }
                         .buttonStyle(.glass)
@@ -846,7 +846,7 @@ private struct AssistentVorschlaege: View {
     }
 
     private func way(_ remedy: ServerProblem.Remedy, _ symbol: String, _ open: @escaping (ServerProblem.Remedy) -> Void) -> some View {
-        Button { open(remedy) } label: {
+        Button { Haptic.tap.play(); open(remedy) } label: {
             Label(remedy.title, systemImage: symbol).lineLimit(1).font(.footnote.weight(.semibold)).foregroundStyle(Theme.text).padding(.horizontal, Theme.Space.xs).frame(minHeight: 32)
         }
         .buttonStyle(.glass)
@@ -1079,7 +1079,7 @@ extension ServerProblem.Remedy {
         switch self {
         case .retry: "Nochmal versuchen"
         case .newChat: "Neues Gespräch"
-        case .withoutClaude: "Antwort ohne Claude"
+        case .withoutClaude: "Antwort ohne KI"
         case .signIn: ServerZugang.shared.codeTitle
         case .settings: "Assistent einstellen"
         case .describe: "Beschreiben"
@@ -1128,6 +1128,6 @@ private struct AssistentEingabe: View {
                 .frame(width: 36, height: 36).background(isOn ? Theme.selected : Theme.cardStrong, in: .circle)
                 .frame(width: 52, height: 52).contentShape(.rect)
         }
-        .buttonStyle(.plain).accessibilityLabel(label)
+        .buttonStyle(.tap).accessibilityLabel(label)
     }
 }

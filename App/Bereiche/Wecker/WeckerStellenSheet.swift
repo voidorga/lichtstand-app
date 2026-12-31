@@ -19,11 +19,6 @@ struct WeckerStellenSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.Space.l) {
-                    if model.wecker.display.isDemo {
-                        TimelineView(.everyMinute) { time in
-                            if let demo = model.wecker.display.demo(now: time.date) { WeckerText(demo.text).font(.subheadline).foregroundStyle(demo.tone.color).fixedSize(horizontal: false, vertical: true) }
-                        }
-                    }
                     DatePicker("Weckzeit", selection: time, displayedComponents: .hourAndMinute)
                         .datePickerStyle(.wheel).labelsHidden().environment(\.locale, HeuteText.locale)
                         .frame(maxWidth: .infinity).frame(height: 150).mask { wheelFade }.glassCard(padding: Theme.Space.s)
@@ -50,7 +45,7 @@ struct WeckerStellenSheet: View {
             .unterLeisteAusblenden().safeAreaInset(edge: .bottom) { footer }
             .starrySheetBackground()
             .navigationTitle("Wecker stellen").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { Haptic.tap.play(); dismiss() } } }
         }
         .interactiveDismissDisabled(isBusy)
         .onAppear { if draft == nil { draft = model.wecker.alarm } }
@@ -84,6 +79,7 @@ struct WeckerStellenSheet: View {
     private static let fade = 28.0
 
     private var saveButton: some View {
+        // Haptik: der Stil, den `footer` setzt
         Button(action: save) { if isBusy { ProgressView().tint(Theme.onAccent) } else { Text.ganz("Wecker stellen") } }.disabled(isBusy)
     }
 
@@ -130,7 +126,6 @@ private struct WeckerTage: View {
                 HStack(spacing: Theme.Space.s) { ForEach(5...7, id: \.self, content: button) }
             }
         }
-        .sensoryFeedback(.selection, trigger: selection)
     }
 
     private func button(_ day: Int) -> some View {
@@ -140,6 +135,6 @@ private struct WeckerTage: View {
                 .foregroundStyle(isOn ? Theme.onAccent : Theme.textSoft).frame(width: width, height: width)
                 .background(isOn ? Theme.accent : Theme.cardStrong, in: Circle().inset(by: 2)).contentShape(.circle)
         }
-        .buttonStyle(.plain).accessibilityLabel(WakeText.dayNames[day - 1]).accessibilityAddTraits(isOn ? [.isSelected] : [])
+        .buttonStyle(.tap(.select)).accessibilityLabel(WakeText.dayNames[day - 1]).accessibilityAddTraits(isOn ? [.isSelected] : [])
     }
 }

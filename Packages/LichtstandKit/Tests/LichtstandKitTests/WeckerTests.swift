@@ -57,8 +57,38 @@ import Testing
         #expect(weekly(3).id.uuidString == "3B3FD351-C753-8182-A3EA-59C480D64E63")      // Ändert er sich, verliert die App ihre gestellten Wecker.
         let date = at(lastDay, 7)
         let all = [weekly(3), weekly(3, 7, 1), weekly(4), PhoneAlarm(hour: 7, minute: 0, snoozes: false, rule: .weekly(3)),
-                   PhoneAlarm(hour: 7, minute: 0, snoozes: true, rule: .once(lastDay)), PhoneAlarm(hour: 7, minute: 0, snoozes: true, rule: .fixed(date))]
+                   PhoneAlarm(hour: 7, minute: 0, snoozes: true, rule: .once(lastDay)), PhoneAlarm(hour: 7, minute: 0, snoozes: true, rule: .fixed(date)),
+                   PhoneAlarm(hour: 7, minute: 0, snoozes: true, rule: .weekly(3), sound: .loud)]
         #expect(Set(all.map(\.id)).count == all.count)
+    }
+
+    /// watchOS nimmt nur Abstände über 0 bis 60 Sekunden an. Gleiche Stöße hintereinander gibt es nicht, auch nicht am Übergang.
+    @Test func vibrationDerUhr() {
+        #expect(WakeHaptic.pause > 0 && WakeHaptic.pause <= 5 && WakeHaptic.at(0) == .alarm)
+        #expect((0..<100).allSatisfy { WakeHaptic.at($0) != WakeHaptic.at($0 + 1) })
+    }
+
+    /// Die Datei im Repo: ein Format, das iOS spielt, unter 30 Sekunden, laut ab dem ersten Moment und ohne lange Pause.
+    /// Dass sie auch in der App liegt, prüft `Scripts/archiv_pruefen.py`.
+    @Test func weckton() throws {
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../../App/\(PhoneAlarm.Sound.file)").standardizedFileURL
+        let bytes = [UInt8](try Data(contentsOf: file))
+        func number(_ at: Int, _ count: Int) -> Int { (0..<count).reduce(0) { $0 | Int(bytes[at + $1]) << (8 * $1) } }
+        #expect(String(decoding: bytes[0..<4], as: UTF8.self) == "RIFF" && String(decoding: bytes[36..<40], as: UTF8.self) == "data")
+        #expect(number(20, 2) == 1 && number(22, 2) == 1 && number(34, 2) == 16)      // Linear PCM, ein Kanal, 16 Bit
+        let rate = number(24, 4), count = number(40, 4) / 2
+        #expect(count == (bytes.count - 44) / 2 && Double(count) / Double(rate) < PhoneAlarm.Sound.longest && count > 10 * rate)
+        // Lautstärke je Zehntelsekunde, 1 ist voll ausgesteuert.
+        let step = rate / 10
+        let levels: [Double] = stride(from: 0, to: count - step, by: step).map { start in
+            let sum = (start..<start + step).reduce(0.0) { sum, index in
+                let value = Double(Int16(truncatingIfNeeded: number(44 + 2 * index, 2))) / 32768
+                return sum + value * value
+            }
+            return (sum / Double(step)).squareRoot()
+        }
+        #expect(levels[0] > 0.7 && levels.reduce(0, +) / Double(levels.count) > 0.6)
+        #expect(!zip(levels, levels.dropFirst()).contains { $0 < 0.3 && $1 < 0.3 })
     }
 
     @Test func gewuenschteWecker() {
@@ -397,9 +427,9 @@ import Testing
         #expect(WakeAlarm.newer(saved, WakeAlarm()) == saved)
     }
 
-    @Test func demoModusLaesstDenEchtenWeckerInRuhe() {
+    @Test func beispielLaesstDenEchtenWeckerInRuhe() {
         var data = UserData()
-        data.change(\.settings) { $0.demoMode = true }
+        data.useSamples()
         data.show(sample: UserCollections(demo: DemoData.make(days: 20, now: at(lastDay, 19), calendar: berlin)), for: lastDay)
         let sample = data.shown.wakeAlarm, own = alarm(6, 30)
         #expect(sample.isOn && sample.weekdays.count == 7)

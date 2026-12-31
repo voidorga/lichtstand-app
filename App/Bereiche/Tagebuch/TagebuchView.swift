@@ -41,7 +41,7 @@ struct TagebuchView: View {
 
     @ToolbarContentBuilder private var barItems: some ToolbarContent {
         ToolbarItem(placement: .topBarTrailing) {
-            Button { insights.open(model) } label: {
+            Button { Haptic.tap.play(); insights.open(model) } label: {
                 // Aus einem `Label` macht die Kopfleiste nur das Symbol.
                 HStack(spacing: 6) { Image(systemName: "sparkles").accessibilityHidden(true); Text("Einblicke") }
                     .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).fixedSize().padding(.horizontal, Theme.Space.xs)
@@ -50,8 +50,8 @@ struct TagebuchView: View {
         ToolbarSpacer(.fixed, placement: .topBarTrailing)
         ToolbarItem(placement: .topBarTrailing) {
             MehrMenu {
-                Button("Einträge verwalten", systemImage: "slider.horizontal.3") { showManage = true }
-                Button("Eigenen Eintrag anlegen", systemImage: "plus") { showNew = true }
+                Button("Einträge verwalten", systemImage: "slider.horizontal.3") { Haptic.tap.play(); showManage = true }
+                Button("Eigenen Eintrag anlegen", systemImage: "plus") { Haptic.tap.play(); showNew = true }
             }
         }
     }

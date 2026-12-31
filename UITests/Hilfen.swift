@@ -3,7 +3,9 @@ import XCTest
 /// Was die App an den Test zurückruft, siehe `Zuruf.tell`.
 private enum Rueckruf {
     private static let lock = NSLock()
-    private static var touched = 0, answered = 0
+    private static var touched = 0, answered = 0, felt = 0
+    /// So viele Haptiken hat die App gespielt.
+    static var haptics: Int { lock.withLock { felt } }
     /// So viele Berührungen hat die App seit dem ersten Tipp dieses Durchgangs gemeldet.
     static var touches: Int { lock.withLock { touched } }
     /// So oft hat sie geantwortet, dass sie gerade nicht rechnet.
@@ -15,6 +17,11 @@ private enum Rueckruf {
         for name in ["lichtstand.beruehrt.a", "lichtstand.beruehrt.b"] {
             CFNotificationCenterAddObserver(center, nil, { _, _, _, _, _ in
                 Rueckruf.lock.withLock { Rueckruf.touched += 1 }
+            }, name as CFString, nil, .deliverImmediately)
+        }
+        for name in ["lichtstand.haptik.a", "lichtstand.haptik.b"] {
+            CFNotificationCenterAddObserver(center, nil, { _, _, _, _, _ in
+                Rueckruf.lock.withLock { Rueckruf.felt += 1 }
             }, name as CFString, nil, .deliverImmediately)
         }
         CFNotificationCenterAddObserver(center, nil, { _, _, _, _, _ in
@@ -156,7 +163,7 @@ struct Bediener {
     enum Halt: String {
         case antwort, suche, rechnen, zuruecknehmen
         case ki, netz, rueckzug
-        case laden
+        case laden, bild
         case meldung
     }
 
@@ -167,18 +174,26 @@ struct Bediener {
         guard let end = workingTime(), end.clock > start.clock else { return nil }
         return (end.work - start.work) / (end.clock - start.clock)
     }
+    /// Was seit dem Start beim Rollen neu entstand: nachgestellte Neigungen, dabei gemalte Glaskanten, Blöcke des Motivs, wie oft derselbe Block höchstens entstand, wie oft ein lebendiges Diagramm rechnete, und alle fertigen Bilder von Diagrammen.
+    func drawings() -> (tilts: Int, rims: Int, blocks: Int, most: Int, charts: Int, pictures: Int)? {
+        guard let part = report()?.components(separatedBy: "Gerollt ").last else { return nil }
+        let numbers = part.components(separatedBy: CharacterSet.decimalDigits.inverted).compactMap { Int($0) }
+        return numbers.count >= 6 ? (numbers[0], numbers[1], numbers[2], numbers[3], numbers[4], numbers[5]) : nil
+    }
+
     private func workingTime() -> (work: Double, clock: Double)? {
+        guard let part = report()?.components(separatedBy: "Prozessor ").last else { return nil }
+        let numbers = part.replacingOccurrences(of: " s", with: "").components(separatedBy: " von ").compactMap { Double($0) }
+        return numbers.count == 2 ? (work: numbers[0], clock: numbers[1]) : nil
+    }
+    /// Frische Meldung vom `Bewegungsmelder`.
+    private func report() -> String? {
         let field = app.descendants(matching: .any)["bewegungen"].firstMatch
         // Jede Meldung nennt die Uhrzeit, eine neue lautet deshalb immer anders als die vorige.
         let last = field.exists ? (try? field.snapshot())?.label : nil
         Self.call("lichtstand.bewegungen")
         for _ in 0..<20 {
-            if field.waitForExistence(timeout: 1), let label = (try? field.snapshot())?.label, label != last {
-                guard let part = label.components(separatedBy: "Prozessor ").last else { return nil }
-                let numbers = part.replacingOccurrences(of: " s", with: "").components(separatedBy: " von ").compactMap { Double($0) }
-                guard numbers.count == 2 else { return nil }
-                return (work: numbers[0], clock: numbers[1])
-            }
+            if field.waitForExistence(timeout: 1), let label = (try? field.snapshot())?.label, label != last { return label }
             Thread.sleep(forTimeInterval: 0.2)
         }
         return nil
@@ -208,6 +223,19 @@ struct Bediener {
 
     /// Ein Knopf außerhalb der App, etwa in der Dynamic Island. Die App meldet diese Berührung nicht, deshalb prüft der Aufrufer die Wirkung.
     func tapOutside(_ target: XCUIElement) { target.tap() }
+
+    /// Bedient etwas und zählt, wie oft die App dabei spielt. Eine Haptik zu viel käme kurz danach, deshalb wird am Ende noch gewartet.
+    func feel(_ wanted: Int = 1, _ what: String, file: StaticString = #filePath, line: UInt = #line, _ step: () -> Void) {
+        _ = Rueckruf.listens
+        _ = Rueckruf.wait(0.7) { false }
+        let before = Rueckruf.haptics
+        step()
+        _ = Rueckruf.wait(5) { Rueckruf.haptics > before + max(wanted, 1) - 1 || wanted == 0 }
+        _ = Rueckruf.wait(1) { false }
+        let count = Rueckruf.haptics - before
+        XCTContext.runActivity(named: "HAPTIK \(count) von \(wanted): \(what)") { _ in }
+        XCTAssertEqual(count, wanted, "Haptik bei „\(what)“", file: file, line: line)
+    }
 
     /// Auf einem langsamen Mac verliert der Simulator vereinzelt eine Berührung. Nur wenn die App keine gemeldet hat (`Zuruf.reportsTouches`), folgt genau ein zweiter Tipp.
     /// Kam sie an und es passiert trotzdem nichts, liegt es an der App, und der Test soll rot werden. `false`: Auch der zweite kam nicht an.
@@ -415,6 +443,23 @@ struct Bediener {
         let isThere = target.waitForExistence(timeout: timeout)
         if let picture { settle(); photograph(picture.name, in: picture.test) }
         guard isThere else { XCTFail("Keines von \(labels) da", file: file, line: line); return }
+        waitForPlace(of: target)
+        target.tap()
+    }
+
+    /// Sichert im Blatt von iOS für Dateien. Liegt dort schon ein Export vom selben Tag, etwa aus einem anderen Test im selben Simulator, fragt iOS nach dem Ersetzen.
+    func saveExport(picture: (name: String, test: XCTestCase), file: StaticString = #filePath, line: UInt = #line) {
+        tapFirst(["Sichern", "Speichern", "Save"], picture: picture, file: file, line: line)
+        let done = "Deine Daten sind gesichert."
+        tapFirst(["Ersetzen", "Replace"], unless: element(done))
+        expect(done, timeout: 20, file: file, line: line)
+    }
+
+    /// Tippt wie `tapFirst`, sobald eine der Beschriftungen da ist. Kommt vorher `other`, war der Tipp nicht nötig.
+    private func tapFirst(_ labels: [String], unless other: XCUIElement) {
+        let target = app.descendants(matching: .any).matching(NSPredicate(format: "label IN %@", labels)).firstMatch
+        let either = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in target.exists || other.exists }, object: nil)
+        guard XCTWaiter().wait(for: [either], timeout: 20) == .completed, target.exists else { return }
         waitForPlace(of: target)
         target.tap()
     }

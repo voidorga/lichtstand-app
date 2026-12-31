@@ -5,7 +5,7 @@ import SwiftUI
 
 /// Verbindet die eigenen Körperwerte mit der App. Was wohin gehört, entscheidet `BodyBook`.
 extension AppModel: BodyHost {
-    var isBodyDemo: Bool { data.settings.demoMode }
+    var isBodyDemo: Bool { showsSamples }
     var bodyGeneration: Int { dataGeneration }
     var phoneBody: [BodyResult] { data.bodyResults }
     func changePhoneBody(_ change: (inout [BodyResult]) -> Void) async throws {
@@ -24,24 +24,24 @@ extension AppModel: BodyHost {
             let outcome = try await body.add(results)
             finishBody()
             if let problem = refusal ?? outcome.problem { reportUnsynced(results.count == 1 ? "Der Eintrag" : "Ein Teil deiner Einträge", problem, perKind: true) }
-            else if tellsKnown, !outcome.known.isEmpty { tell(KoerperwertText.known(outcome.known.map(\.kind)), title: "Schon eingetragen") }
+            else if tellsKnown, !outcome.known.isEmpty { tell(KoerperwertText.known(outcome.known.map(\.kind)), title: "Schon eingetragen", haptic: .warning) }
         } catch { notice = "Sichern fehlgeschlagen: \(error.localizedDescription)" }
     }
 
     func changeBody(_ id: UUID, to new: BodyResult) async {
         do { try await body.change(id, to: new); finishBody() }
-        catch { tell("Es gilt weiter der alte Wert. \(error.localizedDescription)", title: "Nicht geändert") }
+        catch { tell("Es gilt weiter der alte Wert. \(error.localizedDescription)", title: "Nicht geändert", haptic: .warning) }
     }
 
     func removeBody(_ result: BodyResult) async {
         do { try await body.remove(result); finishBody() }
-        catch { tell("Der Eintrag ist noch da. \(error.localizedDescription)", title: "Nicht gelöscht") }
+        catch { tell("Der Eintrag ist noch da. \(error.localizedDescription)", title: "Nicht gelöscht", haptic: .warning) }
     }
 
     /// Mehrere Messungen am Tag mittelt Apple Health, und nach dem Löschen gilt dort vielleicht ein anderer Wert. Beides steht erst nach neuem Laden da.
     private func finishBody() {
         recalculate()
-        if !data.settings.demoMode { Task { await refresh() } }
+        if !showsSamples { Task { await refresh() } }
     }
 }
 
@@ -76,7 +76,9 @@ extension BodyKind {
         case .boneMass: "figure.stand"
         case .visceralFat: "circle.dashed"
         case .waist: "ruler.fill"
-        case .bmi: "function"
+        case .bmi, .ffmi: "function"
+        case .muscleProtein: "figure.strengthtraining.functional"
+        case .basalRate: "flame.fill"
         case .bloodPressure: "gauge.with.needle"
         case .bloodGlucose: "drop.fill"
         }

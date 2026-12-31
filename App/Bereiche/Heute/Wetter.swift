@@ -3,7 +3,7 @@ import LichtstandUI
 import SwiftUI
 import UIKit
 
-// Alles, was Wetter zeigt. Open-Meteo verlangt die Nennung: Wo eine Temperatur steht, führt ein Tipp zum `WetterBlatt` mit Verweis und Lizenz.
+// Alles, was Wetter zeigt. Apple verlangt die Nennung: Wo eine Temperatur steht, führt ein Tipp zum `WetterBlatt` mit `WetterQuelle`.
 
 /// Kleine Kapsel unter der Begrüßung.
 struct KopfKapsel: View {
@@ -132,15 +132,32 @@ struct WetterBlatt: View {
                 Text.ganz("\(Format.number(now.temperature)) °C").scaledFigure(44).foregroundStyle(Theme.text)
                 Text.ganz(now.place.map { "\(now.text) in \($0)" } ?? now.text).font(.callout.weight(.medium)).foregroundStyle(Theme.textSoft).multilineTextAlignment(.center)
             }
-            VStack(spacing: 0) {
-                if let source = WeatherService.source { link("Wetterdaten von Open-Meteo.com", source) }
-                if let license = WeatherService.license { link("Lizenz CC BY 4.0", license) }
-            }
+            WetterQuelle()
         }
         .frame(maxWidth: .infinity)
     }
+}
 
-    private func link(_ text: String, _ page: URL) -> some View {
-        Link(destination: page) { Text.ganz(text).font(.footnote.weight(.medium)).foregroundStyle(Theme.accent).multilineTextAlignment(.center).tapArea(maxWidth: .infinity) }
+/// Apples Zeichen und der Weg zur Rechtsseite mit allen Datenquellen. Ohne Antwort von Apple steht das Zeichen als Text da.
+struct WetterQuelle: View {
+    var alignment = HorizontalAlignment.center
+    @Environment(\.colorScheme) private var scheme
+    @ScaledMetric(relativeTo: .footnote) private var height: CGFloat = 14
+
+    var body: some View {
+        let source = WeatherService.shared.source
+        Link(destination: source.legalPage) {
+            VStack(alignment: alignment, spacing: Theme.Space.xs) {
+                AsyncImage(url: scheme == .dark ? source.darkMark : source.lightMark) { image in
+                    image.resizable().scaledToFit().frame(height: height).accessibilityLabel("Apple Weather")
+                } placeholder: {
+                    Text.ganz(WeatherService.mark, spoken: "Apple Weather").font(.footnote.weight(.semibold)).foregroundStyle(Theme.text)
+                }
+                Text.ganz("Quellen der Wetterdaten").font(.footnote.weight(.medium)).foregroundStyle(Theme.accent)
+            }
+            .multilineTextAlignment(alignment == .center ? .center : .leading)
+            .tapArea(maxWidth: .infinity, alignment: Alignment(horizontal: alignment, vertical: .center))
+        }
+        .linkHaptic()
     }
 }

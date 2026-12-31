@@ -35,6 +35,8 @@ public enum Edit: Codable, Sendable, Equatable {
 public struct ChangeRecord: Codable, Sendable, Identifiable, Equatable {
     public enum Source: Codable, Sendable, Equatable {
         case assistant, connection(id: UUID, name: String), rules
+        /// Steht als Name einer Verbindung, die es nicht mehr gibt, in gespeicherten Einträgen und bleibt deshalb. Angezeigt wird `authorName`.
+        public static let unknownName = "Eigene KI"
         /// Eine umbenannte Verbindung bleibt dieselbe Quelle.
         public func isSame(as other: Source) -> Bool {
             switch (self, other) {
@@ -88,7 +90,12 @@ public struct ChangeRecord: Codable, Sendable, Identifiable, Equatable {
     /// Wer das getan hat, für die Zeile im Verlauf.
     public var authorName: String {
         if isByUser == true { return "Von dir" }
-        return switch source { case .assistant, .rules: "Assistent"; case .connection(_, let name): name }
+        return switch source { case .assistant, .rules: "Assistent"; case .connection(_, let name): name == Source.unknownName ? "Eine verbundene KI" : name }
+    }
+    /// Derselbe Name nach „von“.
+    public var authorAfterVon: String {
+        if isByUser != true, case .connection(_, let name) = source, name == Source.unknownName { return "einer verbundenen KI" }
+        return authorName
     }
 
     /// Diese Rücknahme bringt einen laufenden Check-in nur pausiert zurück, siehe `CheckIn.restored`.

@@ -18,8 +18,16 @@ hits=$(grep -rnEi 'TODO|FIXME|coming soon|bald verfügbar|demnächst|lorem ipsum
 hits=$(grep -rniE '\bbevel\b|\bwhoop\b|\boura\b' "${src[@]}" --include='*.swift')
 [ -n "$hits" ] && report "Fremder Markenname im Code. Lösung: eigene Bezeichnung." "$hits"
 
+# Es gelten nur echte Daten oder keine. Beispieldaten kennen nur Bedientests und Bilder, eingeschaltet werden sie allein in AppModel.start.
+hits=$(find "${src[@]}" -name '*.swift' -print0 | xargs -0 perl Scripts/nur-debug.pl 2>&1)
+[ -n "$hits" ] && report "Beispieldaten in der ausgelieferten App. Lösung: Ohne Werte den leeren Zustand zeigen. Was nur ein Bedientest braucht, gehört in #if DEBUG." "$hits"
+
 hits=$(grep -rnE '"[^"]*\bCoach\b[^"]*"' App Watch Widgets* --include='*.swift')
 [ -n "$hits" ] && report "„Coach“ in der Oberfläche. Lösung: „Assistent“ schreiben, zwei Wörter für dasselbe verwirren." "$hits"
+
+# Die Person kennt nur „Lichtstand Intelligence“ und „Lichtstand MCP“. Claude steht noch da, wo sie zustimmt oder ihre eigene App gemeint ist.
+hits=$(find "${src[@]}" \( -name '*.swift' -o -name '*.plist' \) -print0 | xargs -0 perl Scripts/ki-namen.pl 2>&1)
+[ -n "$hits" ] && report "„Claude“ oder „eigene KI“ in der Oberfläche, oder ein Satz der Zustimmung fehlt. Lösung: „Lichtstand Intelligence“ oder „der Assistent“ schreiben, für verbundene KIs „Lichtstand MCP“. Geht es um Zustimmung, Datenschutz oder die eigene App der Person, den Satz mit Grund in Scripts/ki-namen.pl eintragen." "$hits"
 
 hits=$(grep -rnE '"[^"]*Anthropic (kann|löscht|speichert|behält)' App Packages/LichtstandKit/Sources --include='*.swift' | grep -v '/SharedWithClaude.swift:')
 [ -n "$hits" ] && report "Eigener Satz zur Speicherfrist bei Anthropic. Lösung: SharedWithClaude.deletion oder deletionInFull, zwei Fassungen widersprechen sich." "$hits"
@@ -43,8 +51,8 @@ grep -q '\.umbruchwache()' Packages/LichtstandKit/Sources/LichtstandUI/Flaechen.
   || report "Seitengrund oder Textblatt ohne Umbruchwache. Lösung: .umbruchwache() in pageBackground und Textblatt anhängen." "Flaechen.swift, AntwortBausteine.swift"
 # `Text.ganz` trennt nicht. Ein Wort, das in größter Schrift breiter als die Zeile ist, bricht dort ohne Trennstrich mitten durch.
 # „Lichtstand“ passt mit seinen schmalen Buchstaben. Die englischen Wörter stehen in Quellen und Namen, nicht in der Oberfläche.
-# Ausgenommen sind Listen, in denen nur gesucht wird, Anfragen an den Server und Beispiele, die nur beim Entwickeln vorkommen.
-hits=$(find App Watch WatchWidgets KomplikationAnsichten Widgets WidgetsAnsichten WidgetsGemeinsam KraftKnoepfe Packages/LichtstandKit/Sources/Lichtstand{Kit,Aktionen,UI} -name '*.swift' | grep -vE '/(Lebensmittelgruppen|Lebensmittelnamen|Einnahme|Fragen|HarmloseWoerter|Uebungssuche|ServerCall|ServerClient|FoodSearch|Abgleich|CoachDienste|Probefoto|Pruefansicht|KalenderEchtprobe|Trennstellen|Umbruchwache|[A-Za-z]*Beispiel|[A-Za-z]*Kanarie|Nachgestellte[A-Za-z]*)\.swift$' | tr '\n' '\0' | xargs -0 perl -CSD -Mutf8 -ne '
+# Ausgenommen sind Listen, in denen nur gesucht wird, auch die Namen aus Befunden, Anfragen an den Server und Beispiele, die nur beim Entwickeln vorkommen.
+hits=$(find App Watch WatchWidgets KomplikationAnsichten Widgets WidgetsAnsichten WidgetsGemeinsam KraftKnoepfe Packages/LichtstandKit/Sources/Lichtstand{Kit,Aktionen,UI} -name '*.swift' | grep -vE '/(Lebensmittelgruppen|Lebensmittelnamen|Einnahme|Fragen|HarmloseWoerter|Uebungssuche|ServerCall|ServerClient|FoodSearch|Abgleich|CoachDienste|Probefoto|Pruefansicht|KalenderEchtprobe|Befundnamen|Probebefund|Trennstellen|Umbruchwache|[A-Za-z]*Beispiel|[A-Za-z]*Kanarie|Nachgestellte[A-Za-z]*)\.swift$' | tr '\n' '\0' | xargs -0 perl -CSD -Mutf8 -ne '
   BEGIN { open(my $f, "<:utf8", "Packages/LichtstandKit/Sources/LichtstandKit/Daten/Trennstellen.swift") or die; while (<$f>) { while (/(\p{L}+(?:\|\p{L}+)+)/g) { my $w = $1; $w =~ s/\|//g; $known{$w} = $known{ucfirst $w} = 1 } } }
   next if m{^\s*//} or /CFBundle|timeIntervalSince/; s/\\(\((?:[^()]++|(?1))*\))/ /g; s/\\n/ /g;
   while (/"((?:[^"\\]|\\.)*)"/g) { my $s = $1; next unless $s =~ / / or $s =~ /^\p{Lu}/; while ($s =~ /(\p{L}{10,})/g) { print "$ARGV: $1\n" unless $known{$1} or $1 =~ /^(?:[Ll]ichtstand|LSAppGroup|healthspan|epigenetic|understand|remembered|Enterprise|Connections?)$/ } }' | sort -u)
@@ -67,15 +75,32 @@ hits=$(grep -rnF 'systemName: "ellipsis"' App/Bereiche/Tagebuch --include='*.swi
 [ -n "$hits" ] && report "Menü „…“ von Hand neben einen Eintrag gesetzt. Lösung: AktionsReihe(name:) { … } actions: { … } benutzen." "$hits"
 # Der Titel eines Hinweises ist fett und trennt nicht, in größter Schrift passen elf Buchstaben in eine Zeile.
 hits=$(perl -CSD -Mutf8 -ne 'while (/(?:\.tell|HinweisFenster\.show)\(.*title: "([^"]*)"/g) { my $s = $1; print "$ARGV:$.: $s\n" if $s =~ /\p{L}{12,}/ } close ARGV if eof' $(find App -name '*.swift'))
-[ -n "$hits" ] && report "Wort im Titel eines Hinweises zu lang, es bricht in größter Schrift mitten durch. Lösung: kürzer, etwa „Claude ist aus“." "$hits"
+[ -n "$hits" ] && report "Wort im Titel eines Hinweises zu lang, es bricht in größter Schrift mitten durch. Lösung: kürzer, etwa „Nicht gelöscht“." "$hits"
 
 # Während der Suche blendet iOS die obere Leiste aus, dann fehlt „Fertig“ und das Blatt lässt sich nicht schließen.
 hits=$(grep -rlF '.searchable(' App --include='*.swift' | xargs grep -lE 'placement: \.(confirmation|cancellation)Action' | xargs -r grep -LF '.searchPresentationToolbarBehavior(.avoidHidingContent)')
 [ -n "$hits" ] && report "Suchfeld in einem Blatt mit Knopf in der oberen Leiste, beim Suchen verschwindet er. Lösung: .searchPresentationToolbarBehavior(.avoidHidingContent) hinter .searchable." "$hits"
 
-# Open-Meteo verlangt die Nennung mit Verweis und Lizenz, sie steht im WetterBlatt.
+# Apple verlangt bei WeatherKit das Zeichen „ Weather“ und den Verweis auf die Rechtsseite, beides steht in WetterQuelle.
 hits=$(grep -rnE '\.temperature\b' App --include='*.swift' | grep -vE '^App/(Kern/WeatherService|Bereiche/Heute/Wetter)\.swift:')
-[ -n "$hits" ] && report "Temperatur ohne Weg zur Quelle. Lösung: WetterKapsel oder WetterKopf benutzen, ein Tipp darauf öffnet das WetterBlatt mit Verweis und Lizenz." "$hits"
+[ -n "$hits" ] && report "Temperatur ohne Weg zur Quelle. Lösung: WetterKapsel oder WetterKopf benutzen, ein Tipp darauf öffnet das WetterBlatt mit WetterQuelle." "$hits"
+hits=""
+while IFS='|' read -r path part; do grep -qsF -- "$part" "$path" || hits+="$path: $part"$'\n'; done <<'EOF'
+App/Kern/WeatherService.swift|static let mark = "\u{F8FF} Weather"
+App/Kern/WeatherService.swift|https://weatherkit.apple.com/legal-attribution.html
+App/Kern/WeatherService.swift|answer.legalPageURL
+App/Bereiche/Heute/Wetter.swift|WetterQuelle()
+App/Bereiche/Heute/Wetter.swift|Link(destination: source.legalPage)
+App/Bereiche/Heute/Wetter.swift|Text.ganz(WeatherService.mark, spoken: "Apple Weather")
+App/Bereiche/Heute/Wetter.swift|.sheet(isPresented: $isOpen) { WetterBlatt() }
+App/Bereiche/Einstellungen/UebersichtEinstellungenView.swift|WetterQuelle(
+App/Bereiche/Einstellungen/RechnungView.swift|\(WeatherService.mark)
+App/Bereiche/Einstellungen/RechnungView.swift|WeatherService.shared.source.legalPage
+App/Lichtstand.entitlements|com.apple.developer.weatherkit
+EOF
+[ -n "$hits" ] && report "Nennung von Apple Weather oder die Berechtigung dafür fehlt. Lösung: WetterQuelle, WeatherService.mark und com.apple.developer.weatherkit wieder einsetzen, das verlangt Apple." "${hits%$'\n'}"
+hits=$(grep -rniE 'open[-_ ]?meteo' "${src[@]}" UITests Packages/LichtstandKit/Tests Config project.yml docs)
+[ -n "$hits" ] && report "Alter Wetterdienst. Lösung: Das Wetter kommt nur von Apple (WeatherKit), siehe App/Kern/WeatherService.swift." "$hits"
 
 # iOS zeichnet ein niedriges Blatt auf rund 0,957 verkleinert, 44 Punkt sind dort nur noch 42.
 hits=$(grep -rn 'presentationDetents(' App --include='*.swift')
@@ -102,6 +127,17 @@ hits=$(grep -rnE 'Format\.time\([^"]*\)( |\\u\{A0\})Uhr' App --include='*.swift'
 # Eine Animation ohne Ende hält jeden Bedientest 60 Sekunden je Schritt auf und kostet Akku.
 hits=$(grep -rn 'repeatForever' App Packages/LichtstandKit/Sources Widgets WidgetsAnsichten Watch WatchWidgets --include='*.swift')
 [ -n "$hits" ] && report "Animation ohne Ende. Lösung: ProgressView oder eine Animation, die endet." "$hits"
+# `FileWrapper(url:)` bringt den Namen aus dem Speicher mit: Im Export hieß das Profilbild deshalb anders als angekündigt.
+hits=$(grep -rnE 'FileWrapper\(url:' App --include='*.swift' | grep -vE '^App/Bereiche/Einstellungen/DatenExport\.swift:[0-9]+:        let file = try FileWrapper\(url: url\)$')
+[ -n "$hits" ] && report "Datei im Export unter fremdem Namen. Lösung: JSONDokument.file(_:as:) benutzen, das setzt den Namen." "$hits"
+
+# Das Motiv hinter den Tagesseiten liegt unter einer rollenden Seite. Als `Canvas` zeichnete SwiftUI es beim Rollen manchmal bei jedem Schritt neu.
+hits=$(grep -nE 'Canvas *(\(|\{)|GraphicsContext' App/Kern/Seitenmuster.swift App/Kern/Musterpinsel.swift)
+[ -n "$hits" ] && report "Motiv als Canvas, das ruckelt beim Rollen. Lösung: in PatternBlock.image() mit PatternBrush malen." "$hits"
+
+# Ein lebendiges Diagramm baut SwiftUI beim Rollen manchmal bei jedem Bild neu auf, auf diesen Seiten stehen mehrere untereinander.
+hits=$(grep -rnE '(\.|[^A-Za-z.])scrub\(' App/Bereiche/Heute --include='*.swift' | grep -vE 'asPicture: true|///')
+[ -n "$hits" ] && report "Lebendiges Diagramm auf einer Tagesseite, das ruckelt beim Rollen. Lösung in einer Zeile: .scrub(…, asPicture: true) und die Beschreibung mit chartSummary dahinter." "$hits"
 
 # Nach einem schließenden Anführungszeichen bricht iOS vor einer Klammer nicht um. Beides zusammen gilt als ein Wort und wird mitten darin getrennt.
 hits=$(grep -rnF '“ (' App/Bereiche/Verbinden App/Bereiche/Assistent/{Hinausliste,ClaudeEinrichtung}.swift --include='*.swift')
@@ -298,7 +334,7 @@ done
 # Ordner aus `src`, den es nicht mehr gibt, ist ein Fehler, damit nichts still veraltet.
 for path in "${src[@]}" UITests; do [ -d "$path" ] || report "Ordner fehlt. Lösung: src in Scripts/pruefe.sh anpassen." "$path"; done
 # In den Einstiegsdateien zählen nur diese Ausdrücke nicht, alles andere darin wird geprüft.
-entries='^App/Bereiche/(Einstellungen/(EinstellungenView|RechnungView)|Heute/(ErholungView|HeuteView|Vitaldiagramm)|Koerper/KoerperView|Tagebuch/(TagebuchVerwalten|TagebuchView)|Assistent/FreieAntwort)\.swift:'
+entries='^App/Bereiche/(Einstellungen/(EinstellungenView|DatenSichernView|RechnungView)|Heute/(ErholungView|HeuteView|Vitaldiagramm)|Koerper/KoerperView|Tagebuch/(TagebuchVerwalten|TagebuchView)|Assistent/FreieAntwort)\.swift:'
 fixed='Zyklus(Einstieg|Zeile|Hinweis|Blatt|EinstellungenView)\(|ZyklusText\.exportNote|settings\.cycle\.(isOn|onToday)|userData\.own\.cycle\.isEmpty|entersLab|LaborEintragView\(|LaborAbschnitt\(|Formel heißt PhenoAge|Neun Laborwerte nach PhenoAge'
 # Die beiden Symbolnamen und die Übungs-ID des Fahrrad-Crunch werden vor der Suche entfernt, der Rest der Zeile zählt.
 code=$(find . -name '*.swift' -not -path '*/.*' -not -path '*/Tests/*' -not -path './UITests/*' -not -path './build/*' -print0 \
@@ -318,31 +354,82 @@ kit=Packages/LichtstandKit/Sources/LichtstandKit
 guarded "Laborwerte" \
   '[Ll]ab[A-Z]|[a-z]Lab([^a-z]|$)|Labor[A-Z]|[Pp]henoAge|laborwerte' \
   "Laborwerte und das Alter aus Blutwerten bleiben in App/Bereiche/Labor und gehen nie an Coach, Uhr, Widgets, Mitteilungen oder Austausch." \
-  App/Bereiche/Labor/ "$kit"/Daten/{Laborwerte,Laborliste}.swift "$kit"/Rechnung/{Laborverlauf,PhenoAge}.swift "$kit"/Modelle/Koerperwerte.swift \
+  App/Bereiche/Labor/ "$kit"/Daten/{Laborwerte,Laborliste}.swift "$kit"/Rechnung/{Laborverlauf,PhenoAge,Befundnamen,Befundaufbau,Befundzeilen,Befundleser,Befundeintrag}.swift "$kit"/Modelle/Koerperwerte.swift \
   "$kit"/Daten/{Ablage,DemoDaten,EigeneDaten}.swift App/Kern/Pruefansicht.swift
+
+# „Mein Ziel“ aus dem Profil. An Claude geht es nur als OutgoingGoal, und das entsteht nur mit einer Zustimmung, die es nennt.
+aktionen=Packages/LichtstandKit/Sources/LichtstandAktionen
+guarded "Ziel aus dem Profil" \
+  '[Pp]ersonalGoal|OutgoingGoal|GoalReach|MeinZiel' \
+  "Den Satz kennen nur das Profil und der eigene Assistent. Eine verbundene KI, Aktionen, Export für die KI, Abgleich, Karten, Widgets, Uhr und Mitteilungen bekommen ihn nie." \
+  App/Bereiche/Einstellungen/{MeinZiel,ProfilKopf,ProfilView,ProfilZielwerte}.swift App/Bereiche/Assistent/{CoachKontext,Kanarie}.swift \
+  "$kit"/Modelle/{PersoenlichesZiel,Koerperdaten}.swift "$kit"/Daten/{DemoDaten,Dateiablage}.swift \
+  "$aktionen"/Aktionen/{OutgoingGoal,Fuellung,ChatOpening,CoachValues}.swift "$aktionen"/Gespraech/ChatLog.swift
 
 # Selbst eingetragene Körperwerte. Gewicht, Körperfett und Magermasse kennt der Assistent nur aus `DayRecord` und nur mit Zustimmung, die übrigen nie.
 guarded "Eigene Körperwerte" \
-  'Body(Result|Entry|Book|Draft|Kind|Store|Host|Text)([^A-Za-z]|$)|(phone|own)Body([^A-Za-z]|$)|bodyResults|Koerperwert' \
+  'Body(Result|Entry|Book|Draft|Kind|Store|Host|Text|Estimate)([^A-Za-z]|$)|(phone|own)Body([^A-Za-z]|$)|bodyResults|Koerperwert' \
   "Die Liste bleibt in App/Bereiche/Koerper. Nach außen gehen nur die Tageswerte, die Fuellung.swift freigibt." \
-  App/Bereiche/Koerper/ "$kit"/Modelle/Koerperwerte.swift "$kit"/Rechnung/Koerperspeicher.swift "$kit"/Daten/{Ablage,DemoDaten,EigeneDaten,Messwerte}.swift \
-  Packages/LichtstandKit/Sources/LichtstandHealth/HealthBody.swift App/Kern/{AppModel,Pruefansicht}.swift App/Bereiche/Labor/LaborKanarie.swift
+  App/Bereiche/Koerper/ "$kit"/Modelle/Koerperwerte.swift "$kit"/Rechnung/{Koerperspeicher,Koerperformeln,Befundnamen,Befundaufbau,Befundleser,Befundeintrag}.swift "$kit"/Daten/{Ablage,DemoDaten,EigeneDaten,Messwerte}.swift \
+  Packages/LichtstandKit/Sources/LichtstandHealth/HealthBody.swift App/Kern/{AppModel,Pruefansicht}.swift App/Bereiche/Labor/{LaborKanarie,BefundModell,BefundPruefung}.swift
 
 # Abgelegte Dokumente enthalten alles, was ein Arzt oder ein Labor schreibt.
 guarded "Gesundheitsdokumente" \
   'HealthDocument|DocumentStore|DocumentMonth|Dokumentmappe|\.documents([^A-Za-z]|$)|path: "befunde"' \
   "Dokumente bleiben in App/Bereiche/Labor und gehen an kein Sprachmodell, keinen Server, keine Uhr und kein Widget." \
-  App/Bereiche/Labor/ "$kit"/Daten/{Befunde,EigeneDaten,Ablage}.swift App/Kern/{AppModel,LocalStore,Pruefansicht}.swift App/Bereiche/Einstellungen/EinstellungenView.swift
+  App/Bereiche/Labor/ "$kit"/Daten/{Befunde,EigeneDaten,Ablage}.swift App/Kern/{AppModel,LocalStore,Pruefansicht}.swift App/Bereiche/Einstellungen/DatenSichernView.swift
 # In diesen Dateien entsteht auch, was an den Assistenten geht. Dort sind nur ganze, feste Zeilen erlaubt.
 erlaubt='let unlisted = isLoaded \? Dokumentmappe\.store\.unlisted\(in: userData\.own\.documents\) : \[\]$|if Pruefansicht\.losesDocumentEntry \{ try\? Dokumentmappe\.store\.add\(Data\("%PDF"\.utf8\), as: UUID\(\)\) \}$|try Dokumentmappe\.store\.erase\(\)$'
 erlaubt+='|case \.dokument: if let document = model\.data\.documents\.first \{ DokumentView\(id: document\.id\) \}$|if !model\.userData\.own\.documents\.isEmpty \{ Toggle\(isOn: \$includesDocuments\) \{ FarbLabel\("Mit deinen Dokumenten", "doc\.text\.fill", Theme\.water\) \} \}$'
-erlaubt+='|let chosen = includesDocuments \? model\.userData\.own\.documents : \[\], names = chosen\.exportNames$|let all = Dictionary\(uniqueKeysWithValues: chosen\.map \{ [^;]*Dokumentmappe\.store\.url\(\$0\.id\)\) \}\)$|let note = "[^;]*model\.userData\.own\.documents\.isEmpty [^;]*"$'
-hits=$(grep -HnE 'HealthDocument|DocumentStore|DocumentMonth|Dokumentmappe|\.documents([^A-Za-z]|$)' App/Kern/{AppModel,LocalStore,Pruefansicht}.swift App/Bereiche/Einstellungen/EinstellungenView.swift | grep -vE "^[^:]*:[0-9]+: *($erlaubt)")
+erlaubt+='|let chosen = includesDocuments \? model\.userData\.own\.documents : \[\], names = chosen\.exportNames$|let all = Dictionary\(uniqueKeysWithValues: chosen\.map \{ [^;]*Dokumentmappe\.store\.url\(\$0\.id\)\) \}\)$'
+hits=$(grep -HnE 'HealthDocument|DocumentStore|DocumentMonth|Dokumentmappe|\.documents([^A-Za-z]|$)' App/Kern/{AppModel,LocalStore,Pruefansicht}.swift App/Bereiche/Einstellungen/DatenSichernView.swift | grep -vE "^[^:]*:[0-9]+: *($erlaubt)")
 [ -n "$hits" ] && report "Gesundheitsdokumente in einer Datei, aus der auch der Assistent liest. Lösung: weglassen oder die Zeile in Scripts/pruefe.sh bewusst erlauben." "$hits"
 # Kein Weg hinaus in jeder Datei unter Labor/, die Dokumente kennt.
 papers=$(grep -rlE 'HealthDocument|Dokumentmappe|\.documents([^A-Za-z]|$)' App/Bereiche/Labor "$kit"/Daten/Befunde.swift | grep -v 'Kanarie\.swift$'; ls App/Bereiche/Labor/Dokument*.swift)
 hits=$(sort -u <<<"$papers" | tr '\n' '\0' | xargs -0 grep -HnE 'URLSession|URLRequest|ServerCall|Outgoing|CoachQuestion|UIPasteboard|FoundationModels|NSLog|os_log|OSLog|Logger|print\(|CSSearchable|UNMutable|UNNotification|NSUserActivity|userActivity|SharedContainer|UserDefaults')
 [ -n "$hits" ] && report "Weg aus dem iPhone in den Dateien der Dokumente. Lösung: Hinaus geht ein Dokument nur mit „Teilen“ oder dem Export, beides von Hand." "$hits"
+
+# Was die Texterkennung in einem Dokument liest, kennen nur diese Dateien, und keine davon sichert, sendet oder protokolliert.
+reader=("$kit"/Rechnung/{Befundnamen,Befundaufbau,Befundzeilen,Befundleser,Befundeintrag}.swift App/Bereiche/Labor/Befund{Erkennung,Modell,Pruefung}.swift)
+guarded "Erkannter Text aus Dokumenten" \
+  '(^|[^A-Za-z])Report(Piece|Page|Row|Reading|Finding|Unknown|Entry|Reader|Dates?|Names|Target|Comma|Doubt|Suggestion|ID|Question|Answer|Reason|Conflict|Layout|Grid)([^A-Za-z]|$)|Befund(Erkennung|Modell|Zuordnung|Pruefung)|Recognize(Documents|Text)Request|RecognizedTextObservation' \
+  "Gelesen wird ein Dokument nur in Befund*.swift, eingetragen erst auf der Prüfseite." "${reader[@]}"
+hits=$(grep -HnE 'URLSession|URLRequest|ServerCall|Outgoing|CoachQuestion|UIPasteboard|ShareLink|NSLog|os_log|OSLog|Logger|print\(|dump\(|CSSearchable|UNMutable|UNNotification|serActivity|SharedContainer|UserDefaults|AppStorage|SceneStorage|Codable|JSONEncoder|FileManager|FileStore|\.write\(' "${reader[@]}" | grep -vE '^[^:]*:[0-9]+: *//')
+[ -n "$hits" ] && report "Erkannter Text aus einem Dokument würde gesichert, gesendet oder protokolliert. Lösung: weglassen, er lebt nur, solange die Prüfseite offen ist." "$hits"
+# Apples Modell sieht nur den fertigen Text einer Frage (eine unklare Zeile mit ihren Nachbarn), nie Seite, Datum oder schon gefundene Werte. Zurück kommt nur `ReportAnswer`: Kennung und Platz.
+hits=$(grep -HnE 'Report(Piece|Page|Row|Reading|Finding|Unknown|Entry|Reader|Dates?|Names|Suggestion|Grid|Layout)([^A-Za-z]|$)|\.(source|page|row|findings|unknown|suggestions|pieces|tables|context|candidates)([^A-Za-z]|$)' App/Bereiche/Labor/BefundModell.swift
+  grep -HnE '\.text([^A-Za-z]|$)' App/Bereiche/Labor/BefundModell.swift | grep -vE 'session\.respond\(to: question\.text, generating: BefundZuordnung\.self'
+  grep -HnE 'respond\(' App/Bereiche/Labor/BefundModell.swift | grep -vE 'respond\(to: question\.text, generating: BefundZuordnung\.self'
+  awk '/struct BefundZuordnung/,/^}/' App/Bereiche/Labor/BefundModell.swift | grep -E '^ *var ' | grep -vE 'var (kennung: String|platz: Int)$')
+[ -n "$hits" ] && report "Apples Modell sähe oder nennte mehr als erlaubt. Lösung: nur question.text fragen, zurück nur Kennung und Platz der Zahl." "$hits"
+
+# Apples Modell läuft nur auf dem iPhone. Ein anderes Modell oder Apples Server wäre ein Weg hinaus.
+guarded "Apples Sprachmodell" 'import FoundationModels' "GeraeteCoach benutzen, Dokumente kennt nur BefundModell." \
+  App/Bereiche/Assistent/{CoachDienste,EssenDienste}.swift App/Bereiche/Labor/BefundModell.swift
+hits=$(grep -E 'PrivateCloudCompute|LanguageModelSession\([^)]*model:|LanguageModelSession\($' <<<"$code")
+[ -n "$hits" ] && report "Sprachmodell, das nicht sicher auf dem iPhone läuft. Lösung: LanguageModelSession(instructions: …), das nimmt immer SystemLanguageModel.default." "$hits"
+
+# Eigene Fotos, die bleiben (Fotomappe). Auch dass es eins gibt, erfährt niemand.
+fotos='Fotomappe|FotoFehler|Fotoleser|FotoBeispiel|Photo(Store|Kind|Crop)([^A-Za-z]|$)|StoredPhoto|CleanPhoto|ProfilFoto|Profilbild[A-Z]|ProfilKreis|Profil(Karte|Kopf|Knopf)\(|"fotos["/]|\.portrait([^A-Za-z]|$)'
+guarded "Eigene Fotos" "$fotos" \
+  "Sie bleiben in Fotomappe.swift und den Ansichten, die sie zeigen, und gehen an kein Sprachmodell, keinen Server, keine Uhr, kein Widget und in keine Mitteilung." \
+  "$kit"/Daten/Fotospeicher.swift "$kit"/Rechnung/Fotoausschnitt.swift App/Kern/{Fotomappe,Kopfleiste,LocalStore,Pruefansicht}.swift \
+  App/Bereiche/Einstellungen/{ProfilFoto,ProfilKopf,ProfilbildBlatt,ProfilbildZuschnitt,FotoBeispiel,BildKanarie,DatenSichernView,EinstellungenView,ProfilView}.swift App/Bereiche/Heute/HeuteView.swift
+# Wie bei den Dokumenten: In diesen Dateien sind nur ganze, feste Zeilen erlaubt.
+erlaubt='try Fotomappe\.store\.erase\(\)$|Fotomappe\.shared\.forget\(\)$|case \.fotomappe: FotomappeProbe\(\)$|ProfilFoto\(size: 33\) \{$|let picture = Fotomappe\.shared\.portrait == nil \? "" : "Profilbild, "$'
+erlaubt+='|ProfilKnopf\(\)$|ProfilKopf\(profile: draft, goal: \$goal\)$|Section \{ NavigationLink \{ ProfilView\(\)\.arrivalHaptic\(\) \} label: \{ ProfilKarte\(profile: model\.data\.profile\) \} \}$'
+erlaubt+='|do \{ pictures = try Fotomappe\.exportFiles\(\) \} catch \{[^{}]*\}$'
+hits=$(grep -HnE "$fotos" App/Kern/{Kopfleiste,LocalStore,Pruefansicht}.swift App/Bereiche/Einstellungen/{DatenSichernView,EinstellungenView,ProfilView}.swift App/Bereiche/Heute/HeuteView.swift | grep -vE "^[^:]*:[0-9]+: *($erlaubt)")
+[ -n "$hits" ] && report "Eigene Fotos in einer Datei, die mehr als Bilder zeigt. Lösung: weglassen oder die Zeile in Scripts/pruefe.sh bewusst erlauben." "$hits"
+hits=$(grep -HnE 'URLSession|URLRequest|ServerCall|Outgoing|CoachQuestion|UIPasteboard|ShareLink|UIActivity|FoundationModels|NSLog|os_log|OSLog|Logger|print\(|CSSearchable|UNMutable|UNNotification|NSUserActivity|userActivity|SharedContainer|UserDefaults|AppStorage|PhoneLink|WCSession|SnapshotPublisher|WidgetCenter|Abgleich|SyncEngine|ServerZugang|ServerSession|(^|[^A-Za-z])ImageRenderer|PHPhotoLibrary|UIImageWriteToSavedPhotosAlbum' \
+  "$kit"/Daten/Fotospeicher.swift "$kit"/Rechnung/Fotoausschnitt.swift App/Kern/Fotomappe.swift App/Bereiche/Einstellungen/{ProfilFoto,ProfilKopf,ProfilbildBlatt,ProfilbildZuschnitt,FotoBeispiel,BildKanarie}.swift)
+[ -n "$hits" ] && report "Weg aus dem iPhone in den Dateien der eigenen Fotos. Lösung: Hinaus geht ein Foto nur mit dem Export, von Hand." "$hits"
+# Der Speicher nimmt nur gereinigte Fotos und liegt nur an einer Stelle. Woanders entsteht aus einem Bild nur in festen Dateien eine Bilddatei.
+hits=$(grep -rnE 'PhotoStore\(' App Packages/LichtstandKit/Sources --include='*.swift' | grep -vE '^App/(Kern/Fotomappe|Bereiche/Einstellungen/FotoBeispiel)\.swift:')
+[ -n "$hits" ] && report "Zweiter Fotospeicher. Lösung: Fotomappe.store benutzen und in PhotoKind eine Art ergänzen." "$hits"
+hits=$(grep -rnE '(jpeg|png|heic|heif)(Data|Representation)\(|CGImageDestination|UIImageWriteToSavedPhotosAlbum|PHPhotoLibrary' App Packages/LichtstandKit/Sources --include='*.swift' \
+  | grep -vE '^App/(Kern/Fotomappe|Bereiche/(Einstellungen/(ProfilbildBlatt|FotoBeispiel)|Tagebuch/EssenFoto|Assistent/Probefoto|Koerper/AltersVerlauf|Labor/(Dokumentmappe|Probebefund)))\.swift:')
+[ -n "$hits" ] && report "Neue Stelle, die aus einem Bild eine Datei macht. Lösung: Ein Foto, das bleiben soll, geht nur mit Fotoleser und Fotomappe.store. Bleibt es nicht, die Datei hier bewusst erlauben." "$hits"
 
 guarded "Antworten zu Rauchen und Alkohol" \
   '[Ll]ifestyle|KnownHabits|AntwortEntwurf' \
@@ -371,9 +458,9 @@ guarded "RMSSD aus Apple Health" \
   "Er steht nur zum Vergleich unter „So wurde gemessen“ und geht in keine Rechnung ein. Den Wert aus dem VitalReport nehmen (.hrv)." \
   "$kit"/Daten/{Messnacht,Nachtgedaechtnis}.swift "$health"/{HealthNights,HealthGateway}.swift App/Bereiche/Heute/HRVMessung.swift
 guarded "Anzahl der HRV-Messungen" \
-  'overnightSeries|\.measurements([^A-Za-z0-9_]|$)' \
+  'overnight(Series|IsSpread)|\.(measurements|isSpread)([^A-Za-z0-9_]|$)' \
   "Sie steht nur bei der HRV und unter „So wurde gemessen“, darf die HRV in der Erholung gewichten und geht nie an Assistent, Aktionen, Export für die KI oder Server." \
-  "$kit"/Modelle/Koerperdaten.swift "$kit"/Rechnung/{Vitalwerte,Erholung}.swift "$kit"/Daten/Nachtspeicher.swift "$health"/HealthRead.swift \
+  "$kit"/Modelle/Koerperdaten.swift "$kit"/Rechnung/{Vitalwerte,Erholung}.swift "$kit"/Daten/{Nachtspeicher,Messnacht}.swift "$health"/HealthRead.swift \
   App/Bereiche/Heute/Vitaldiagramm.swift Packages/LichtstandKit/Sources/LichtstandAktionen/Aktionen/Fuellung.swift
 guarded "Regelmäßigkeit des Schlafs" \
   '(\.|var |let |static let )(regularity|allParts|regularityID)([^A-Za-z0-9_]|$)' \
@@ -397,7 +484,7 @@ hits=$(grep -rnE '(^|[^A-Za-z])(tonight|TonightPlan|forecast)([^A-Za-z]|$)' App/
 # Der Plan kennt nur die Weckzeit, nicht ob der Wecker klingelt. Das weiß allein `WakeDisplay`.
 hits=$(grep -rnE 'followsAlarm|(Wecker|[Kk]lingel|[Ww]eckt).*\.wakeTime|\.wakeTime.*(Wecker|[Kk]lingel|[Ww]eckt)' App Watch Widgets WatchWidgets WidgetsGemeinsam WidgetsAnsichten KomplikationAnsichten Packages/LichtstandKit/Sources/LichtstandUI --include='*.swift' \
   | grep -vE '^App/Bereiche/(Assistent/|Wecker/WeckerKanarie\.swift)')
-[ -n "$hits" ] && report "Aussage über den Wecker aus dem Schlafplan. Lösung: WakeDisplay.tonight zeigen, das kennt Demo-Modus, Erlaubnis und Ablauf." "$hits"
+[ -n "$hits" ] && report "Aussage über den Wecker aus dem Schlafplan. Lösung: WakeDisplay.tonight zeigen, das kennt Erlaubnis und Ablauf." "$hits"
 
 # „Um 07:00“ ist nach „Ich bin wach“ und vor freien Tagen falsch, der Tag muss dabeistehen. Die bloßen Ziffern sind deshalb überall verboten,
 # außer in diesen ganzen Zeilen: große Anzeige in App und Uhr, Titel der Schlafkarte und die Karte „Heute Nacht“, deren Überschrift den Tag nennt.
@@ -423,11 +510,11 @@ guarded "Sammlung aller eigenen Daten" \
   'UserCollections|CollectionFile|userData|zyklus\.json|(^|[^A-Za-z0-9_])(model|m|appModel)\.data([^A-Za-z0-9_.?!]|$)' \
   "Nur die einzelnen Felder benutzen, die wirklich gebraucht werden (model.data.profile)." \
   "$kit"/Daten/{EigeneDaten,Ablage,Dateiablage}.swift Packages/LichtstandKit/Sources/LichtstandAktionen/Aktionen/Fuellung.swift App/Kern/{AppModel,LocalStore,ZyklusStand}.swift \
-  App/Bereiche/Zyklus/ZyklusView.swift App/Bereiche/Einstellungen/EinstellungenView.swift App/Kern/Kalender/KalenderEchtprobe.swift
+  App/Bereiche/Zyklus/ZyklusView.swift App/Bereiche/Einstellungen/{EinstellungenView,DatenSichernView}.swift App/Kern/Kalender/KalenderEchtprobe.swift
 
 # Der Export enthält die offenen Einträge, deshalb gilt für ihn dasselbe.
 guarded "Datenexport" 'UserExport' "Den Export erzeugen nur die Einstellungen." \
-  "$kit"/Daten/Ablage.swift App/Bereiche/Einstellungen/{EinstellungenView,DatenExport}.swift
+  "$kit"/Daten/Ablage.swift App/Bereiche/Einstellungen/{DatenSichernView,DatenExport}.swift
 
 # Rückblick, Notizen zu Übungen, angefangene Notizen, Satzzeiten und Unterbrechungen eines Krafttrainings. Notizen heißen überall `note`, die fängt nur die Kanarienprobe.
 # Apple Health bekommt nur, wann das Training angehalten war, sonst stimmten dort Dauer und Kalorien nicht.
@@ -709,8 +796,8 @@ hits=$(grep -rnE '\.tap\(\)' UITests --include='*.swift' | grep -v '^UITests/Hil
 # XCTest wartet vor dem ersten Blick rund eine Sekunde, auch wenn alles dasteht. Tippen und Schreiben warten danach ohnehin selbst.
 hits=$(find UITests -name '*.swift' ! -name Hilfen.swift -print0 | xargs -0 perl Scripts/wartezeit.pl 2>&1)
 [ -n "$hits" ] && report "Unnötige Sekunde vor dem Tippen. Lösung: element.isThere(within: …) statt element.waitForExistence(timeout: …). Vor einem Bild, einem abgelesenen Wert oder „ist nicht da“ bleibt waitForExistence." "$hits"
-calls() { grep -oE '"lichtstand\.(beruehrt\.[ab]|da|bist\.du\.da)"' "$1" | sort -u; }
-[ "$(calls App/Kern/Zuruf.swift | wc -l)" = 4 ] && [ "$(calls App/Kern/Zuruf.swift)" = "$(calls UITests/Hilfen.swift)" ] || report "Test und App rufen sich mit verschiedenen Namen. Lösung: „lichtstand.beruehrt.a“ und „.b“, „lichtstand.da“ und „lichtstand.bist.du.da“ angleichen." "App/Kern/Zuruf.swift, UITests/Hilfen.swift"
+calls() { grep -oE '"lichtstand\.(beruehrt\.[ab]|haptik\.[ab]|da|bist\.du\.da)"' "$1" | sort -u; }
+[ "$(calls App/Kern/Zuruf.swift | wc -l)" = 6 ] && [ "$(calls App/Kern/Zuruf.swift)" = "$(calls UITests/Hilfen.swift)" ] || report "Test und App rufen sich mit verschiedenen Namen. Lösung: „lichtstand.beruehrt.a“ und „.b“, „lichtstand.haptik.a“ und „.b“, „lichtstand.da“ und „lichtstand.bist.du.da“ angleichen." "App/Kern/Zuruf.swift, UITests/Hilfen.swift"
 # Eine Meldung, die nach Sekunden verschwindet, verpasst ein Test auf einem langsamen Mac.
 hits=$(perl -0777 -ne '
   while (/Task\.sleep\(for: \.seconds\((?:[^()\n]*\b(?:[2-9]|\d\d+)|pause\.remaining\(\))\)\)[^\n]*(?:\n[^\n]*){0,2}?\b(?:is[A-Z]\w* = false|\w+ = nil)/g) { my $n = 1 + (substr($_, 0, $-[0]) =~ tr/\n//); print "$ARGV:$n\n" }' $(find App -name '*.swift' ! -name Zuruf.swift))
@@ -720,6 +807,9 @@ halts() { sed -n '/enum Halt: String/,/^ *}$/p' "$1" | grep -oE '^ *case [a-z, ]
 # Geht beim Umbau oder Zusammenführen ein Blatt verloren, setzt der Knopf davor nur noch einen Schalter, den niemand liest.
 hits=$(find App Watch WatchWidgets Widgets WidgetsAnsichten KomplikationAnsichten -name '*.swift' -print0 | xargs -0 perl Scripts/tote-schalter.pl 2>&1)
 [ -n "$hits" ] && report "Schalter ohne Wirkung, der Knopf dazu täte nichts. Lösung: das Blatt, Ziel oder die Bedingung dazu ergänzen (.sheet(isPresented: …)) oder den Schalter entfernen." "$hits"
+# Kommt in einer Gruppe ein Knopf dazu, schließt iOS das offene Menü daneben (gemessen am 30.12.2026).
+hits=$(perl -0777 -ne 's/"(?:[^"\\\n]|\\.)*"/"\"" . ("x" x (length($&) - 2)) . "\""/ge; while (/\bToolbarItemGroup\s*(\((?:[^()]++|(?1))*\))\s*(\{(?:[^{}]++|(?2))*\})/g) { my ($at, $bar) = ($-[0], $2); next unless $bar =~ s/\b(?:Menu|MehrMenu)\b\s*(?:\((?:[^()]++|\([^()]*\))*\))?\s*(\{(?:[^{}]++|(?1))*\})//g && $bar =~ /\b(?:if|switch)\b/; my $n = 1 + (substr($_, 0, $at) =~ tr/\n//); print "$ARGV:$n\n" }' $(find App -name '*.swift'))
+[ -n "$hits" ] && report "Menü in einer Gruppe, in der etwas dazukommen kann: iOS schließt es dann. Lösung: jedem Knopf ein eigenes ToolbarItem geben, die Bedingung davor." "$hits"
 # Knöpfe in Kopfleisten sind weiß, das „i“ unter Karten ist grau.
 hits=$(perl -0777 -ne 's/"(?:[^"\\\n]|\\.)*"/"\"" . ("x" x (length($&) - 2)) . "\""/ge; while (/(?:\.toolbar|\bToolbarItem(?:Group)?)\s*(\((?:[^()]++|(?1))*\))?\s*(\{(?:[^{}]++|(?2))*\})/g) { my ($at, $bar) = ($-[2], $2); while ($bar =~ /\bInfoButton(\((?:[^()]++|(?1))*\))/g) { next if index($1, "isInBar: true") >= 0; my $n = 1 + (substr($_, 0, $at + $-[0]) =~ tr/\n//); print "$ARGV:$n\n" } }' $(find App -name '*.swift'))
 [ -n "$hits" ] && report "Graues „i“ in einer Kopfleiste. Lösung: InfoButton(…, isInBar: true)." "$hits"
@@ -740,6 +830,32 @@ hits=$(Scripts/teile-test.sh)
 [ $? != 0 ] && report "Scripts/teile.sh wählt falsch. Lösung: Skript oder Beispiele in Scripts/teile-test.sh anpassen." "$hits"
 hits=$(Scripts/wiederholbar-test.sh)
 [ $? != 0 ] && report "Scripts/wiederholbar.sh ließe einen Bedientest falsch neu laufen. Lösung: Skript oder Beispiele in Scripts/wiederholbar-test.sh anpassen." "$hits"
+
+# Jede Bedienung hat genau eine Haptik aus dem Vokabular `Haptic`. Was als versorgt gilt, steht in Scripts/haptik.pl.
+haptik=$(perl Scripts/haptik.pl Scripts/haptik-ausnahmen.txt App Packages/LichtstandKit/Sources/LichtstandUI 2>&1)
+haptik_regel() { hits=$(sed -n "s/^$1: //p" <<<"$haptik"); [ -n "$hits" ] && report "$2" "$hits"; }
+haptik_regel direkt "sensoryFeedback oder ein eigener FeedbackGenerator am Vokabular vorbei. Lösung: „.haptic(.select, trigger: …)“ oder „Haptic.select.play()“ mit einem Fall aus Haptic."
+haptik_regel diagramm "chartXSelection als neue Stelle. Lösung: „.scrub(…)“ aus Streichen.swift, das bringt Strich, Punkt, Wert und Haptik mit."
+haptik_regel still "Knopf mit einem Stil ohne Haptik. Lösung: „.buttonStyle(.tap)“ statt „.plain“ und „.borderless“, bei „.glass“ „Haptic.tap.play()“ in der Handlung."
+haptik_regel knopf "Knopf ohne Haptik. Lösung: „Haptic.tap.play()“ an den Anfang der Handlung, bei NavigationLink „.arrivalHaptic()“ ans Ziel, oder ein eigener Stil wie „.tap“. Bringt sie ein Stil mit, den das Skript nicht sieht, steht direkt darüber „// Haptik: der Stil …“. Eine Meldung danach reicht nicht. Für Link „.linkHaptic()“, für PhotosPicker und Ähnliches „.openingHaptic()“."
+haptik_regel stumm "Knopf bewusst ohne Haptik. Lösung: „nil“ weglassen. Jeder Tipp antwortet sofort, doppelte fängt HapticTouch ab. Nur wo „.haptic(…)“ am selben Knopf jeden Schritt spielt, bleibt „nil“."
+haptik_regel geste "onTapGesture ohne Haptik. Lösung: „Haptic.tap.play()“ an den Anfang."
+haptik_regel doppelt "Haptik doppelt, aus dem Stil und noch einmal am selben Knopf. Lösung: „play()“, „.haptic(…)“ oder „arrivalHaptic()“ weglassen oder den Stil abschalten, z. B. „.tap(nil)“."
+haptik_regel stil "Eigener Knopfstil ohne Haptik. Lösung: „.pressHaptic(isPressed: configuration.isPressed)“ ans Ende."
+haptik_regel auswahl "Auswahl, Stepper oder Löschen in der Liste ohne Haptik. Lösung: „selection: \$wert.haptic(.select)“, beim Stepper ebenso „value: \$wert.haptic(.select)“, bei „.onDelete“ „Haptic.tap.play()“ in den Aufruf, bei DatePicker „selection: \$tag.dayHaptic()“, bei DisclosureGroup „isExpanded: \$offen.haptic(.tap)“."
+haptik_regel liste "Scripts/haptik-ausnahmen.txt nennt mehr, als es noch gibt. Lösung: dort die Zahlen senken, bei 0 0 0 die Zeile löschen."
+grep -q '\.tippwache()' App/Kern/RootView.swift || report "Ohne die Tippwache spielen Zurück, Menüs und Textfelder nichts, und Knöpfe spielen doppelt. Lösung: „.tippwache()“ wieder an die Wurzel in RootView." "App/Kern/RootView.swift"
+hits=$(grep -vE '^(direkt|diagramm|still|knopf|doppelt|stumm|stil|auswahl|geste|liste): ' <<<"$haptik" | grep .)
+[ -n "$hits" ] && report "Scripts/haptik.pl ist gescheitert." "$hits"
+hits=$(Scripts/haptik-liste.sh "${GITHUB_BASE_REF:-}")
+case $hits in
+  "") ;;
+  HINWEIS:*) echo "$hits" ;;
+  FEHLT:*) report "Der Zielzweig fehlt für den Vergleich von Scripts/haptik-ausnahmen.txt. Lösung: ihn vorher holen, siehe .github/workflows/ci.yml." "$hits" ;;
+  *) report "Scripts/haptik-ausnahmen.txt ist gewachsen. Lösung: „scrub“ und Haptic benutzen, die Liste wird nur kleiner." "$hits" ;;
+esac
+hits=$(Scripts/haptik-test.sh)
+[ $? != 0 ] && report "Scripts/haptik.pl prüft falsch. Lösung: Skript oder Beispiele in Scripts/haptik-test.sh anpassen." "$hits"
 
 if command -v swiftc >/dev/null; then
   # Einzeln, weil Dateinamen in verschiedenen Targets doppelt vorkommen dürfen.

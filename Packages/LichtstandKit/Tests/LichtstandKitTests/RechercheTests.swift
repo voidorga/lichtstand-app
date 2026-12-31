@@ -263,19 +263,18 @@ private func source(_ title: String?, _ address: String) throws -> WebSource {
     /// Über und unter dem Feld steht nie Widersprüchliches: Wozu nur jemand etwas ändern kann, der suchen darf, das steht auch nur dann da.
     @Test func einSatzJeLage() {
         for hold in [nil, ResearchQuestion.Hold.period, .reading, .report] {
-            for number in 0..<16 {
-                let isDemo = number & 1 > 0, canContinue = number & 2 > 0, soundsPersonal = number & 4 > 0, isLoading = number & 8 > 0, isLocked = hold == .period || hold == .reading
-                let now = ResearchProspect(isDemo: isDemo, canContinue: canContinue, isLoading: isLoading, hold: hold, soundsPersonal: soundsPersonal), shown = [now.warning, now.text].compactMap { $0 }.joined(separator: " ")
-                #expect(now.isPossible == (!isDemo && canContinue && !isLocked && !isLoading), "\(now)")
-                #expect(now.canContinue == (!isDemo && canContinue), "\(now)")
+            for number in 0..<8 {
+                let canContinue = number & 1 > 0, soundsPersonal = number & 2 > 0, isLoading = number & 4 > 0, isLocked = hold == .period || hold == .reading
+                let now = ResearchProspect(canContinue: canContinue, isLoading: isLoading, hold: hold, soundsPersonal: soundsPersonal), shown = [now.warning, now.text].compactMap { $0 }.joined(separator: " ")
+                #expect(now.isPossible == (canContinue && !isLocked && !isLoading), "\(now)")
+                #expect(now.canContinue == canContinue, "\(now)")
                 #expect(now.isPossible == (shown.contains("geht genau so") || shown.contains("Lies sie vorher durch")), "\(now): \(shown)")
                 for advice in ["dann kannst du suchen", "Nimm sie", "Ändere die Frage"] where shown.contains(advice) { #expect(now.canContinue, "\(now): \(shown)") }
                 #expect(now.canContinue || now.warning == nil && now.text != nil, "\(now): \(shown)")
                 #expect(!now.canContinue || isLocked == (now.text == nil) && (isLocked || !isLoading && (soundsPersonal || hold == .report)) == (now.warning != nil), "\(now): \(shown)")
             }
         }
-        #expect(ResearchProspect(isDemo: true, canContinue: false, isLoading: true, hold: .period, soundsPersonal: true) == .demo)
-        #expect(ResearchProspect(isDemo: false, canContinue: false, isLoading: true, hold: .period, soundsPersonal: false) == .ended)
+        #expect(ResearchProspect(canContinue: false, isLoading: true, hold: .period, soundsPersonal: false) == .ended)
     }
 
     /// Schreibt der Assistent nach dem Vorschlag weiter, steht die Karte trotzdem unter dem Text.

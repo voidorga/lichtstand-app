@@ -19,29 +19,29 @@ struct NameFeld: View {
         }
         .blassWennGesperrt().formularZeile()
         .contentShape(.rect)
-        .onTapGesture { isFocused = true }
+        .onTapGesture { Haptic.tap.play(); isFocused = true }
     }
 }
 
-/// Geburtsdatum, das auch fehlen darf.
+/// Geburtsdatum in der Einrichtung, es darf auch fehlen. Im Profil steht `GeburtsdatumZeile`.
 struct GeburtsdatumFeld: View {
     @Binding var date: Date?
 
-    private static let suggestion = DayKey(year: 2000, month: 1, day: 1).start()
-    private var range: ClosedRange<Date> { DayKey.today.adding(-365 * 110).start()...DayKey.today.start() }
+    static let suggestion = DayKey(year: 2000, month: 1, day: 1).start()
+    static var range: ClosedRange<Date> { DayKey.today.adding(-365 * 110).start()...DayKey.today.start() }
 
     var body: some View {
         if let current = date {
-            DatePicker(selection: Binding(get: { current }, set: { date = $0 }), in: range, displayedComponents: .date) { Text.ganz("Geburtsdatum") }
+            DatePicker(selection: Binding(get: { current }, set: { date = $0 }).dayHaptic(), in: Self.range, displayedComponents: .date) { Text.ganz("Geburtsdatum") }
                 .foregroundStyle(Theme.text).tint(Theme.accent)
                 .environment(\.locale, Locale(identifier: "de_DE"))
                 .blassWennGesperrt().formularZeile()
-            Button(role: .destructive) { date = nil } label: {
+            Button(role: .destructive) { Haptic.tap.play(); date = nil } label: {
                 Text.ganz("Geburtsdatum entfernen").font(.footnote).foregroundStyle(Theme.attention).tapArea()
             }
             .blassWennGesperrt().formularZeile()
         } else {
-            Button { date = Self.suggestion } label: {
+            Button { Haptic.tap.play(); date = Self.suggestion } label: {
                 HStack {
                     Text.ganz("Geburtsdatum").foregroundStyle(Theme.text).multilineTextAlignment(.leading)
                     Spacer()
@@ -91,7 +91,7 @@ struct ZahlFeld: View {
         }
         .blassWennGesperrt().formularZeile()
         .contentShape(.rect)
-        .onTapGesture { isFocused = true }
+        .onTapGesture { Haptic.tap.play(); isFocused = true }
         .onAppear { text = value.map { Format.number($0, digits: $0.rounded() == $0 ? 0 : 1).replacingOccurrences(of: ".", with: "") } ?? "" }
         .onChange(of: text) {
             if text.isEmpty { value = nil } else if let parsed, range.contains(parsed) { value = parsed }
@@ -100,7 +100,7 @@ struct ZahlFeld: View {
             ToolbarItemGroup(placement: .keyboard) {
                 if isFocused {
                     Spacer()
-                    Button("Fertig") { isFocused = false }
+                    Button("Fertig") { Haptic.tap.play(); isFocused = false }
                 }
             }
         }
@@ -129,7 +129,7 @@ struct MenueFeld<Value: Hashable>: View {
 
     var body: some View {
         Menu {
-            Picker(title, selection: $selection) {
+            Picker(title, selection: $selection.haptic(.select)) {
                 ForEach(options, id: \.value) { option in Text(option.name).tag(option.value) }
             }
         } label: {

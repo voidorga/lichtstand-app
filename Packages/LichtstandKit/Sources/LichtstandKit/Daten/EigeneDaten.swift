@@ -156,6 +156,7 @@ public extension [DayKey: DayRecord] {
     }
 }
 
+#if DEBUG
 public extension UserCollections {
     /// Die Einträge des Beispiels, dazu ein eigenes Gericht.
     init(demo: (input: EngineInput, routines: [Routine], plan: TrainingPlan)) {
@@ -175,6 +176,7 @@ public extension UserCollections {
         if let last = demo.input.records.keys.max() { cycle = DemoCycle.entries(today: last) }
     }
 }
+#endif
 
 public extension [Food] {
     /// Ist dasselbe Lebensmittel gespeichert, gilt dessen Wahl von Hand, auch „Automatisch“: Ein Korb kann älter sein.
@@ -231,7 +233,6 @@ public struct StrengthSettings: Codable, Sendable, Equatable {
 
 public struct AppSettings: Codable, Sendable, Equatable {
     public var onboardingDone = false
-    public var demoMode = false
     public var historyDays = 365
     public var notifyMorning = false
     public var notifyBedtime = false
@@ -262,11 +263,10 @@ public struct AppSettings: Codable, Sendable, Equatable {
     public enum CoachProvider: String, Codable, Sendable, CaseIterable { case rules, onDevice, claude }
 
     public init() {}
-    // Fehlende Schlüssel dürfen ältere Dateien nicht unlesbar machen.
+    // Fehlende Schlüssel dürfen ältere Dateien nicht unlesbar machen. Bis 1.1 stand hier auch `demoMode`, der Schlüssel zählt nicht mehr.
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self); let d = AppSettings()
         onboardingDone = try c.decodeIfPresent(Bool.self, forKey: .onboardingDone) ?? d.onboardingDone
-        demoMode = try c.decodeIfPresent(Bool.self, forKey: .demoMode) ?? d.demoMode
         historyDays = try c.decodeIfPresent(Int.self, forKey: .historyDays) ?? d.historyDays
         notifyMorning = try c.decodeIfPresent(Bool.self, forKey: .notifyMorning) ?? d.notifyMorning
         notifyBedtime = try c.decodeIfPresent(Bool.self, forKey: .notifyBedtime) ?? d.notifyBedtime
@@ -286,8 +286,8 @@ public struct AppSettings: Codable, Sendable, Equatable {
         strength = try c.decodeIfPresent(StrengthSettings.self, forKey: .strength) ?? d.strength
     }
 
-    /// Ob die Übersicht nach dem Namen fragt. Mit Beispieldaten nie, dort gehört das Profil zum Beispiel.
-    public func asksForName(_ profile: UserProfile) -> Bool { onboardingDone && !demoMode && !skipsNameQuestion && profile.firstName == nil }
+    /// Ob die Übersicht nach dem Namen fragt.
+    public func asksForName(_ profile: UserProfile) -> Bool { onboardingDone && !skipsNameQuestion && profile.firstName == nil }
 
     /// Fassung 1.0 merkte sich den Namen des Modells. Opus war dort voreingestellt, deshalb zählt es nur, wenn Claude auch gewählt war.
     private static func wasThorough(_ decoder: Decoder, _ coach: CoachProvider) -> Bool {
@@ -297,19 +297,31 @@ public struct AppSettings: Codable, Sendable, Equatable {
     }
 }
 
-/// Hält eigene Daten und Beispieldaten getrennt. Gespeichert und exportiert wird nur `own`; im Demo-Modus landen
-/// Änderungen im Beispiel. Einzige Ausnahme sind die Einstellungen, sie gelten in beiden Fällen.
+/// Die eigenen Daten. Gespeichert und exportiert wird nur `own`. Bedientests und Bilder zeigen stattdessen Beispieldaten, streng getrennt davon:
+/// Änderungen landen dann im Beispiel. Einzige Ausnahme sind die Einstellungen, sie gelten in beiden Fällen.
 public struct UserData: Sendable {
     public private(set) var own: UserCollections
-    /// Nur im Demo-Modus vorhanden, danach vergessen.
+    /// Gesetzt wird es nur im Debug-Build mit `useSamples`, gespeichert nie. In der ausgelieferten App bleibt es deshalb immer leer.
     private var sample: UserCollections?
-    private var sampleDay: DayKey?
 
-    public init(own: UserCollections = UserCollections()) { self.own = own; align() }
+    public init(own: UserCollections = UserCollections()) { self.own = own }
 
-    public var isDemo: Bool { own.settings.demoMode }
+    /// Einzige Quelle dafür, ob Beispieldaten zu sehen sind.
+    public var isDemo: Bool { sample != nil }
     /// Was die Oberfläche zeigt.
     public var shown: UserCollections { sample ?? own }
+
+    #if DEBUG
+    private var sampleDay: DayKey?
+    /// Ab jetzt sind bis zum Ende der App Beispieldaten zu sehen, bis zu `show` leere. Einen Weg zurück gibt es nicht.
+    public mutating func useSamples() { sample = UserCollections(); sample?.settings = own.settings; sampleDay = nil }
+    /// Ob für diesen Tag noch Beispieldaten fehlen.
+    public func needsSample(for day: DayKey) -> Bool { isDemo && sampleDay != day }
+    public mutating func show(sample new: UserCollections, for day: DayKey) {
+        guard isDemo else { return }
+        sample = new; sample?.settings = own.settings; sampleDay = day
+    }
+    #endif
 
     /// `isMarked`: siehe `UserCollections.change`.
     public mutating func change<Value>(_ path: WritableKeyPath<UserCollections, Value>, isMarked: Bool = false, _ change: (inout Value) -> Void) {
@@ -319,10 +331,9 @@ public struct UserData: Sendable {
         } else {
             own.change(path, isMarked: isMarked, change)
         }
-        align()
     }
 
-    /// Echter Eintrag, den Apple Health nicht annahm. Bleibt auch dann erhalten, wenn inzwischen der Demo-Modus begann.
+    /// Echter Eintrag, den Apple Health nicht annahm. Er gehört immer zu den eigenen Daten.
     public mutating func keep(_ value: LocalValue) { if !own.localValues.contains(where: { $0.id == value.id }) { own.localValues.append(value) } }
     /// Ältere Versionen legten ein Gewicht, das Apple Health nicht annahm, zu den Getränken. Hier kommt es zu den Körperwerten, mit derselben Kennung.
     /// Der Aufrufer sichert und entfernt es erst danach mit `handedOver`, sonst ginge es bei einem Abbruch zwischen den beiden Dateien verloren.
@@ -338,7 +349,7 @@ public struct UserData: Sendable {
     }
     /// Dateien, deren Eintrag fehlte. Sie gehören immer zu den eigenen Daten.
     public mutating func recover(_ found: [HealthDocument]) { own.documents += found.filter { new in !own.documents.contains { $0.id == new.id } } }
-    /// Einziger Weg, den echten Wecker auch im Demo-Modus nachzuziehen.
+    /// Zieht den echten Wecker nach, auch wenn Beispieldaten zu sehen sind.
     public mutating func adopt(_ alarm: WakeAlarm) { own.wakeAlarm = alarm }
     /// Entfernt abgelaufene vertrauliche Gespräche, auch die eigenen, während die Beispieldaten zu sehen sind. `answering`: Dort läuft noch eine Antwort, das zählt
     /// als Nutzung. Liefert, ob sich etwas geändert hat.
@@ -360,22 +371,6 @@ public struct UserData: Sendable {
     public mutating func handedOver(_ id: UUID) { own.localValues.removeAll { $0.id == id } }
     /// Nur, wenn sich der Eintrag inzwischen nicht geändert hat.
     public mutating func handedOver(_ entry: CycleEntry) { own.cycle.removeAll { $0 == entry } }
-
-    /// Ob der Demo-Modus für diesen Tag noch Beispieldaten braucht.
-    public func needsSample(for day: DayKey) -> Bool { isDemo && sampleDay != day }
-
-    public mutating func show(sample new: UserCollections, for day: DayKey) {
-        guard isDemo else { return }
-        sample = new; sampleDay = day
-        align()
-    }
-
-    private mutating func align() {
-        guard isDemo else { sample = nil; sampleDay = nil; return }
-        var current = sample ?? UserCollections()
-        current.settings = own.settings
-        sample = current
-    }
 }
 
 extension UserCollections {

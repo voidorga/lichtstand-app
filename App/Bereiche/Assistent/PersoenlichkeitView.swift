@@ -19,11 +19,11 @@ struct PersoenlichkeitView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Space.xl) {
-                Text.ganz(isClaude ? "So antwortet Claude auf die Frage „Soll ich heute trainieren?“" : "So klingen die festen Hinweise auf der Übersicht, zum Beispiel bei guter Erholung:").font(.subheadline).foregroundStyle(Theme.textSoft)
+                Text.ganz(isClaude ? "So antwortet Lichtstand Intelligence auf die Frage „Soll ich heute trainieren?“" : "So klingen die festen Hinweise auf der Übersicht, zum Beispiel bei guter Erholung:").font(.subheadline).foregroundStyle(Theme.textSoft)
                     .fixedSize(horizontal: false, vertical: true).padding(.horizontal, Theme.Space.l)
                 cards
                 if isClaude { wishField }
-                Label { Text.ganz(isClaude ? "Beides gilt ab dem nächsten Gespräch mit Claude. Die festen Hinweise auf der Übersicht klingen sofort wie die gewählte Persönlichkeit." : "Gilt sofort für die festen Hinweise auf der Übersicht.") } icon: { Image(systemName: "info.circle") }.labelStyle(ZeichenUeberText())
+                Label { Text.ganz(isClaude ? "Beides gilt ab dem nächsten Gespräch mit Lichtstand Intelligence. Die festen Hinweise auf der Übersicht klingen sofort wie die gewählte Persönlichkeit." : "Gilt sofort für die festen Hinweise auf der Übersicht.") } icon: { Image(systemName: "info.circle") }.labelStyle(ZeichenUeberText())
                     .font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).padding(.horizontal, Theme.Space.l)
             }
             .padding(.vertical, Theme.Space.l)
@@ -33,7 +33,7 @@ struct PersoenlichkeitView: View {
         .toolbar {
             // Die Eingabetaste macht hier einen Absatz, und auf dem kleinen iPhone verdeckt die Tastatur den Rest der Seite.
             // Oben, denn über der Tastatur schwebt der Knopf und läge auf der Ecke des Felds.
-            if isTyping { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { isTyping = false } } }
+            if isTyping { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { Haptic.tap.play(); isTyping = false } } }
         }
         .onAppear { if !isLoaded { wish = model.data.settings.toneWish; isLoaded = true } }
         // Nicht bei jedem Buchstaben sichern.
@@ -70,7 +70,7 @@ struct PersoenlichkeitView: View {
                         // Eine angeschnittene Karte rückt in die Mitte, sonst läge die gewählte halb neben dem Bildschirm.
                         withAnimation(reduceMotion ? nil : .smooth) { shown = persona }
                     } label: { PersonaKarte(persona: persona, example: isClaude ? persona.example : Briefing.voiceSample(persona).text, isSelected: persona == chosen) }
-                        .buttonStyle(.card(nil)).frame(width: typeSize.isAccessibilitySize ? 320 : 272).accessibilityAddTraits(persona == chosen ? .isSelected : [])
+                        .buttonStyle(.card(.select)).frame(width: typeSize.isAccessibilitySize ? 320 : 272).accessibilityAddTraits(persona == chosen ? .isSelected : [])
                 }
             }
             .fixedSize(horizontal: false, vertical: true).scrollTargetLayout()
@@ -78,7 +78,6 @@ struct PersoenlichkeitView: View {
         .contentMargins(.horizontal, Theme.Space.l, for: .scrollContent).scrollTargetBehavior(.viewAligned).scrollPosition(id: $shown, anchor: .center).scrollIndicators(.hidden)
         // Erst nach dem ersten Aufbau: Vorher kennt iOS die Karten noch nicht und bliebe bei der ersten stehen.
         .task { try? await Task.sleep(for: .milliseconds(50)); shown = chosen }
-        .sensoryFeedback(.selection, trigger: chosen)
     }
 }
 

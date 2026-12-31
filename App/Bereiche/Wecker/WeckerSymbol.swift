@@ -10,7 +10,7 @@ struct WeckerSymbol: View {
         let lage = model.wecker
         TimelineView(.everyMinute) { time in
             let sign = lage.display.sign(now: lage.now(time.date))
-            NavigationLink { WeckerView() } label: { icon(sign, isOn: lage.display.isOn) }.accessibilityLabel(sign.spoken)
+            NavigationLink { WeckerView().arrivalHaptic() } label: { icon(sign, isOn: lage.display.isOn) }.accessibilityLabel(sign.spoken)
         }
     }
 

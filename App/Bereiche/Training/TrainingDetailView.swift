@@ -82,7 +82,7 @@ struct TrainingDetailView: View {
 
     private func menu(_ workout: Workout) -> some View {
         Menu {
-            Button("Training löschen", systemImage: "trash", role: .destructive) { asksDelete = true }
+            Button("Training löschen", systemImage: "trash", role: .destructive) { Haptic.tap.play(); asksDelete = true }
         } label: { Image(systemName: "ellipsis") }
         .accessibilityLabel("Optionen für das Training")
         .confirmationDialog("Training löschen?", isPresented: $asksDelete, titleVisibility: .visible) {

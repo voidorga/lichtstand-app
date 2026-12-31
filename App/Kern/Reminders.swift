@@ -24,20 +24,16 @@ enum Reminders {
         await Mitteilungsdienst.status() == .denied
     }
 
-    /// Ohne ausgewertete Nacht gibt es noch keine Uhrzeit, zu der erinnert werden könnte.
-    static func knowsTimes(today: DayReport?) -> Bool { today?.sleep != nil || defaults.object(forKey: Key.bed) != nil }
-
     /// Plant alles neu. Beliebig oft aufrufbar: Jede Erinnerung hat je Tag eine feste Kennung, und der letzte Aufruf gilt.
     /// Ohne `async`, damit der Start der App nie auf iOS wartet. Wer das Ende braucht, wartet auf den `Task`.
     @discardableResult
     static func reschedule(settings: AppSettings, today: DayReport?) -> Task<Void, Never> {
-        if !settings.demoMode, let plan = today?.sleep?.tonight {
+        if let plan = today?.sleep?.tonight {
             defaults.set(plan.wakeTime, forKey: Key.wake); defaults.set(plan.bedtime, forKey: Key.bed); defaults.set(plan.needMinutes, forKey: Key.need)
         }
         let isOpen = UIApplication.shared.applicationState == .active
         return Mitteilungsdienst.run(.reminders) { turn in
             removePending(turn)
-            guard !settings.demoMode else { return }
             let status = await Mitteilungsdienst.status()
             guard status == .authorized || status == .provisional || status == .ephemeral else { return }
             if settings.notifyBedtime { await planBedtime(turn) }

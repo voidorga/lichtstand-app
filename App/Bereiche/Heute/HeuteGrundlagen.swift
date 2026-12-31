@@ -126,7 +126,7 @@ struct DaySwitcher: View {
                 .font(.subheadline.weight(.medium)).foregroundStyle(Theme.text)
                 .padding(.horizontal, Theme.Space.xs).tapArea()
             }
-            .buttonStyle(.plain).accessibilityHint("Öffnet den Kalender")
+            .buttonStyle(.tap).accessibilityHint("Öffnet den Kalender")
             arrow("chevron.right", label: "Nächster Tag", days: 1, enabled: model.selectedDay < .today)
         }
         .frame(maxWidth: .infinity)
@@ -141,7 +141,7 @@ struct DaySwitcher: View {
             Image(systemName: symbol).font(.footnote.weight(.semibold)).foregroundStyle(Theme.text).opacity(enabled ? 1 : 0.3)
                 .tapSquare()
         }
-        .buttonStyle(.plain).disabled(!enabled).accessibilityLabel(label)
+        .buttonStyle(.tap(.select)).disabled(!enabled).accessibilityLabel(label)
     }
 }
 
@@ -151,7 +151,7 @@ struct CalendarSheet: View {
 
     var body: some View {
         CompactSheet("Tag wählen") {
-            DatePicker("Tag", selection: selection, in: model.firstDay.start()...Date(), displayedComponents: .date)
+            DatePicker("Tag", selection: selection.dayHaptic(), in: model.firstDay.start()...Date(), displayedComponents: .date)
                 .datePickerStyle(.graphical).labelsHidden().tint(Theme.accent)
                 .environment(\.locale, HeuteText.locale)
         } actions: {
@@ -172,7 +172,7 @@ struct LoadFailureNote: View {
     var body: some View {
         if case .failed(let reason) = model.phase {
             if model.lacksHealth {
-                EmptyNote(symbol: "heart.slash", title: "Kein Apple Health", text: "Auf diesem Gerät lässt sich Apple Health nicht nutzen. Eintragen kannst du trotzdem. Beispieldaten zeigt der Demo-Modus in den Einstellungen.")
+                EmptyNote(symbol: "heart.slash", title: "Kein Apple Health", text: "Auf diesem Gerät lässt sich Apple Health nicht nutzen. Eintragen kannst du trotzdem alles selbst.")
             } else {
                 EmptyNote(symbol: "exclamationmark.triangle", title: "Laden hat nicht geklappt", text: reason, actionTitle: "Erneut versuchen") { Task { await model.refresh() } }
             }
@@ -226,10 +226,11 @@ private struct ScrollingBackdrop<Backdrop: View>: ViewModifier {
     let ground: Color, tint: Color?, rest: Double, pattern: PagePattern?
     @ViewBuilder let backdrop: () -> Backdrop
     @State private var place = ScrollPlace()
+    @State private var roll = PageRoll()
     func body(content: Content) -> some View {
         // Ohne Motiv zählt nur der Weg, bis das Bild weggerollt ist.
         let end: CGFloat = pattern == nil ? 600 : .infinity
-        return content
+        return content.reportsRolling(roll)
             .onScrollGeometryChange(for: CGFloat.self) { min(max($0.contentOffset.y + $0.contentInsets.top, 0), end) } action: { _, new in place.y = new }
             .background {
                 ZStack {
@@ -485,6 +486,7 @@ extension View {
 struct TrendLink: View {
     let metric: TrendMetric
     var body: some View {
+        // Haptik: der Stil von `SectionHeader`
         NavigationLink { VerlaufView(metric: metric) } label: { LinkText("Mehr") }
             .accessibilityLabel("Längeren Verlauf öffnen: \(metric.name)")
     }

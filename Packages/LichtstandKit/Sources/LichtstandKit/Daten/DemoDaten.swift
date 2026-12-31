@@ -1,3 +1,5 @@
+#if DEBUG
+// Nur für Tests und Bilder: Die ausgelieferte App enthält keine Beispieldaten.
 import Foundation
 
 /// Erfundener, aber realistischer Verlauf: sportlich, 38 Jahre, Kraft, Laufen, Rad und Fußball mit Uhr, selten eine Einheit ohne.
@@ -80,6 +82,7 @@ private struct DemoMaker {
         profile.name = "Demo"; profile.sex = .male; profile.heightCm = 176; profile.weightGoalKg = 75
         profile.birthDate = calendar.date(byAdding: .day, value: -13_900, to: today.start(calendar))
         profile.lifestyle = Lifestyle(isDone: true); profile.seenAgeWeek = today.monday; profile.waterGoalMl = 2800; profile.proteinPerKg = 1.8
+        profile.personalGoal = PersonalGoal("Einen Halbmarathon unter zwei Stunden laufen")
         let input = EngineInput(records: records, profile: profile, strength: sessions, journal: journal, tags: DefaultTags.start, meals: meals)
         return (input, StarterRoutines.all, plan(trainedToday: records[today]?.workouts.isEmpty == false))
     }
@@ -427,7 +430,7 @@ public extension DemoData {
         ]
         return scans.enumerated().flatMap { index, scan -> [BodyResult] in
             guard let record = records[scan.day], let weight = record.weightKg, let fat = record.bodyFat else { return [] }
-            let rows: [(BodyKind, Double)] = [(.weight, weight), (.bodyFat, fat * 100), (.muscleMass, scan.muscle), (.bodyWater, scan.water), (.boneMass, scan.bone), (.visceralFat, scan.visceral), (.waist, scan.waist)]
+            let rows: [(BodyKind, Double)] = [(.weight, weight), (.bodyFat, fat * 100), (.muscleMass, scan.muscle), (.bodyWater, scan.water), (.boneMass, scan.bone), (.visceralFat, scan.visceral), (.waist, scan.waist), (.ffmi, (weight * (1 - fat) / 3.13).rounded(toTenth: true)), (.muscleProtein, (weight * (1 - fat) * 0.19).rounded(toTenth: true)), (.basalRate, (weight * (1 - fat) * 21.2 + 410).rounded())]
             let date = scan.day.start().addingTimeInterval(8 * 3600)
             return rows.enumerated().map { row, item in BodyResult(id: UUID(uuidString: "00000000-0000-4000-8000-0000000002\(index)\(row)") ?? UUID(), kind: item.0, value: item.1, date: date, changed: date) }
         }
@@ -487,3 +490,4 @@ public extension DayRecord {
     /// Für Bilder: eine Nacht ohne HRV.
     mutating func dropVariability() { overnightRMSSD = nil; overnightHRV = nil; hrv = [] }
 }
+#endif

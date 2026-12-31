@@ -210,7 +210,7 @@ final class RechercheTests: XCTestCase {
         let user = proposal("rechercheLangsam")
         search(user); user.expect("Sucht im Netz")
         user.tap("Assistent einstellen"); user.expect("dieser Woche genutzt")
-        user.tap("Zustimmung zurückziehen"); user.tap(user.app.buttons["Zurückziehen"].firstMatch); user.confirmNotice("Claude ist aus")
+        user.tap("Zustimmung zurückziehen"); user.tap(user.app.buttons["Zurückziehen"].firstMatch); user.confirmNotice("Zustimmung beendet")
         // Erst jetzt antwortet der Server. Ankommen darf davon nichts.
         Bediener.release(.suche); Thread.sleep(forTimeInterval: 3); user.settle()
         user.tap(user.app.navigationBars.buttons.firstMatch); user.settle()
@@ -295,18 +295,6 @@ final class RechercheTests: XCTestCase {
         XCTAssertFalse(user.element("Hilft mir etwas beim Einschlafen?").exists, "Das vertrauliche Gespräch ist nach seiner Frist noch da")
     }
 
-    func testBeispieldaten() {
-        let user = Bediener("recherche", options: server("recherche") + ["-server-beispiel"])
-        user.expect("Mit Beispieldaten geht nichts ins Netz", timeout: 20); user.settle()
-        XCTAssertFalse(user.element("Lies sie vorher durch").exists, "Zwei Sätze widersprechen sich")
-        XCTAssertFalse(button("Suchen", user).isEnabled, "Mit Beispieldaten lässt sich suchen")
-        user.photograph("recherche-beispieldaten", in: self)
-        // Auch eine gesperrte Frage verspricht dann nicht, dass eine andere ginge.
-        let held = Bediener("recherche", options: ["-recherche", "zyklus", "-zyklus"] + server("recherche") + ["-server-beispiel"])
-        held.expect("Mit Beispieldaten geht nichts ins Netz", timeout: 20); held.settle()
-        XCTAssertFalse(held.element("dann kannst du suchen").exists, "Zwei Sätze widersprechen sich"); held.photograph("recherche-beispieldaten-zyklus", in: self)
-    }
-
     /// Jeder gespeicherte Zustand als Bild.
     func testZustaende() {
         for fall in ["gefunden", "gekuerzt", "lang"] { show(fall, "Aus dem Netz", prefix: "ganz-", pages: 8, more: []) }
@@ -340,7 +328,7 @@ final class RechercheTests: XCTestCase {
         // Weiter oben ansetzen, unten läge der Finger auf der festen Leiste und nichts rollte.
         user.photograph("\(prefix)recherche-\(fall)", pages: pages, from: 0.6, in: self)
         guard pages > 1, ["gefunden", "gekuerzt", "lang"].contains(fall) else { return }
-        let end = user.element("Zusammengefasst von Claude"), bar = user.app.descendants(matching: .any).matching(identifier: "eingabe").firstMatch
+        let end = user.element("Zusammengefasst von Lichtstand Intelligence"), bar = user.app.descendants(matching: .any).matching(identifier: "eingabe").firstMatch
         XCTAssertTrue(end.exists && end.frame.maxY <= bar.frame.minY + 1, "\(prefix)\(fall): Der Schluss des Ergebnisses ist auf keinem Bild")
     }
 }

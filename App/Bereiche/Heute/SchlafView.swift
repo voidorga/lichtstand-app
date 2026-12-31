@@ -62,7 +62,7 @@ struct SchlafView: View {
         .buttonStyle(.card)
     }
     /// Steht nur da, bis jemand ein Ziel wählt. Danach lässt es sich hinter „Schlafbedarf“ und im Profil ändern.
-    private var asksForGoal: Bool { model.data.profile.ownSleepGoal == nil && !model.data.settings.demoMode && model.selectedDay == .today }
+    private var asksForGoal: Bool { model.data.profile.ownSleepGoal == nil && model.selectedDay == .today }
 
     private var goalRow: some View {
         Button { showsGoal = true } label: {
@@ -122,9 +122,7 @@ private struct SleepNeedSheet: View {
                     .font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true)
             }
         } actions: {
-            if !model.data.settings.demoMode {
-                Button(ganz: isOwn ? "Schlafziel ändern" : "Schlafziel festlegen") { showsGoal = true }.buttonStyle(.main)
-            }
+            Button(ganz: isOwn ? "Schlafziel ändern" : "Schlafziel festlegen") { showsGoal = true }.buttonStyle(.main)
         }
         .sheet(isPresented: $showsGoal) { SchlafzielBlatt() }
     }
@@ -219,7 +217,7 @@ private struct Hypnogram: View {
         .chartXScale(domain: session.start...max(session.end, session.start.addingTimeInterval(60)))
         .chartXAxis(.hidden).chartYAxis(.hidden)
         .frame(height: hasStages ? 170 : 90)
-        .scrub($selection, at: touched(pick))
+        .scrub($selection, at: touched(pick), asPicture: true)
         #if DEBUG
         .onAppear { if Pruefansicht.showsScrub { selection = session.start.addingTimeInterval(session.end.timeIntervalSince(session.start) * 0.4) } }
         #endif
@@ -325,7 +323,7 @@ private struct SleepAccountSection: View {
         .dayAxis(model.selectedDay.adding(-13).start()...model.selectedDay.adding(1).start(), every: 4)
         .valueAxis(scale.values) { metric.axisText($0, scale) }
         .frame(height: 200)
-        .scrub($selection, at: touched(nights))
+        .scrub($selection, at: touched(nights), asPicture: true)
         #if DEBUG
         .onAppear { if Pruefansicht.showsScrub { selection = nights[nights.count / 2].date } }
         #endif

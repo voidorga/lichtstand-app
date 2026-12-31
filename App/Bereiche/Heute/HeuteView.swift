@@ -54,14 +54,14 @@ struct HeuteView: View {
 
     @ToolbarContentBuilder private var bar: some ToolbarContent {
         ToolbarItem(placement: .topBarLeading) {
-            Button { showsCalendar = true } label: { dayLabel }.buttonStyle(.plain)
+            Button { showsCalendar = true } label: { dayLabel }.buttonStyle(.tap)
                 .accessibilityLabel(HeuteText.titledDay(model.selectedDay)).accessibilityHint("Öffnet den Kalender")
                 .accessibilityAction(named: "Vorheriger Tag") { move(-1) }
                 .accessibilityAction(named: "Nächster Tag") { move(1) }
         }
         .sharedBackgroundVisibility(.hidden)
         ToolbarItemGroup(placement: .topBarTrailing) {
-            Button { router.section = .training } label: {
+            Button { Haptic.tap.play(); router.section = .training } label: {
                 Image(systemName: "figure.run").font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.accent)
                     .frame(width: 33, height: 33).background(Theme.accent.opacity(0.24), in: .circle)
             }
@@ -83,7 +83,7 @@ struct HeuteView: View {
 
     private func move(_ days: Int) {
         let next = model.selectedDay.adding(days)
-        if next >= model.firstDay, next <= .today { model.selectedDay = next }
+        if next >= model.firstDay, next <= .today { Haptic.select.play(); model.selectedDay = next }
     }
 
     // MARK: Inhalt
@@ -154,7 +154,6 @@ enum Daytime {
 private struct TodayHeader: View {
     private enum Page: String, Identifiable { case name, weather; var id: String { rawValue } }
     @Environment(AppModel.self) private var model
-    @Environment(AppRouter.self) private var router
     @State private var page: Page?
 
     var body: some View {
@@ -163,9 +162,8 @@ private struct TodayHeader: View {
             // Jede Zeile ist eine Tippfläche hoch. Ohne Abstand dazwischen, aber auch ohne dass eine in die nächste ragt.
             VStack(alignment: .leading, spacing: 0) {
                 if model.selectedDay != .today {
-                    link("Zurück zu heute", symbol: "arrow.uturn.backward", haptic: nil) { model.selectedDay = .today }
+                    link("Zurück zu heute", symbol: "arrow.uturn.backward", haptic: .select) { model.selectedDay = .today }
                 } else { today }
-                if model.data.settings.demoMode { link("Du siehst Beispieldaten", symbol: "arrow.right") { router.sheet = .einstellungen } }
             }
             .font(.callout.weight(.medium)).foregroundStyle(Theme.textSoft).padding(.top, -Theme.Space.xs).padding(.bottom, -Theme.Space.s)
         }
@@ -195,8 +193,8 @@ private struct TodayHeader: View {
         WetterKopf { page = .weather }
     }
 
-    /// Zeile zum Tippen, `haptic: nil`, wo der Wechsel des Tages schon eine spielt.
-    private func link(_ text: String, symbol: String, haptic: Haptic? = .tap, action: @escaping () -> Void) -> some View {
+    /// Zeile zum Tippen.
+    private func link(_ text: String, symbol: String, haptic: Haptic = .tap, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 6) { Text.ganz(text); Image(systemName: symbol).font(.footnote.weight(.semibold)).accessibilityHidden(true) }
         }
@@ -251,9 +249,9 @@ private struct DayRings: View {
         }
         .scrollTargetBehavior(.paging).scrollPosition(id: $shown).defaultScrollAnchor(.trailing).scrollIndicators(.hidden)
         .padding(.horizontal, -Theme.Space.l)
-        .onChange(of: shown) { _, new in if let new, new != model.selectedDay { model.selectedDay = new } }
+        // Nur beim Wischen: Knöpfe und Kalender, die den Tag wechseln, spielen selbst.
+        .onChange(of: shown) { _, new in if let new, new != model.selectedDay { Haptic.select.play(); model.selectedDay = new } }
         .onChange(of: day) { _, new in if shown != new { shown = new } }
-        .sensoryFeedback(.selection, trigger: day)
     }
 }
 

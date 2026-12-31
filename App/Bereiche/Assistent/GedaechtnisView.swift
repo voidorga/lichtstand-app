@@ -20,27 +20,27 @@ struct GedaechtnisView: View {
                 Toggle(ganz: "Gedächtnis nutzen", isOn: Binding(get: { isOn }, set: { on in model.update(\.settings, recompute: false) { $0.usesMemory = on } })).foregroundStyle(Theme.text)
             } footer: {
                 if book.lines.isEmpty {
-                    Text.ganz(isOn ? "Was sich der Assistent merkt oder du hier aufschreibst, kennt Claude in jedem neuen Gespräch. Zu Labor, Zyklus, Blutzucker, Blutdruck und Wecker merkt sich Lichtstand nichts, wenn es das erkennt."
+                    Text.ganz(isOn ? "Was sich der Assistent merkt oder du hier aufschreibst, kennt Lichtstand Intelligence in jedem neuen Gespräch. Zu Labor, Zyklus, Blutzucker, Blutdruck und Wecker merkt sich Lichtstand nichts, wenn es das erkennt."
                               : "Ausgeschaltet merkt sich der Assistent nichts Neues.")
                 } else {
-                    Text.ganz(isOn ? "Claude kennt diese Zeilen in jedem neuen Gespräch und kann sich Neues merken. Zu Labor, Zyklus, Blutzucker, Blutdruck und Wecker merkt sich Lichtstand nichts, wenn es das erkennt. Alles erkennt es nicht, lies deine Zeilen also durch."
-                              : "Ausgeschaltet merkt sich der Assistent nichts Neues, und nichts davon geht mehr an Claude. Die Zeilen bleiben gespeichert. Gespräche, die sie schon kennen, kannst du nur noch lesen.")
+                    Text.ganz(isOn ? "Lichtstand Intelligence kennt diese Zeilen in jedem neuen Gespräch und kann sich Neues merken. Zu Labor, Zyklus, Blutzucker, Blutdruck und Wecker merkt sich Lichtstand nichts, wenn es das erkennt. Alles erkennt es nicht, lies deine Zeilen also durch."
+                              : "Ausgeschaltet merkt sich der Assistent nichts Neues, und nichts davon geht mehr hinaus. Die Zeilen bleiben gespeichert. Gespräche, die sie schon kennen, kannst du nur noch lesen.")
                 }
             }
             .listRowBackground(Theme.card)
             lines
             Section {
-                Button { edited = Bearbeitet(memory: nil) } label: { FarbLabel("Zeile hinzufügen", "plus", Theme.accent) }.formularZeile(isLocked: book.lines.count >= Memory.most)
-                NavigationLink { GedaechtnisImport() } label: { FarbLabel("Text aus einer anderen KI", "doc.on.clipboard", Theme.sleep) }.formularZeile()
+                Button { Haptic.tap.play(); edited = Bearbeitet(memory: nil) } label: { FarbLabel("Zeile hinzufügen", "plus", Theme.accent) }.formularZeile(isLocked: book.lines.count >= Memory.most)
+                NavigationLink { GedaechtnisImport().arrivalHaptic() } label: { FarbLabel("Text aus einer anderen KI", "doc.on.clipboard", Theme.sleep) }.formularZeile()
                 if !book.lines.isEmpty {
-                    Button { asksToDeleteAll = true } label: { FarbLabel("Alles löschen", "trash.fill", Theme.alert) }.formularZeile()
+                    Button { Haptic.tap.play(); asksToDeleteAll = true } label: { FarbLabel("Alles löschen", "trash.fill", Theme.alert) }.formularZeile()
                         .rueckfrage("Alles Gemerkte löschen?", isPresented: $asksToDeleteAll) {
-                            Button("Alles löschen", role: .destructive) { model.forgetAllMemories() }
-                            Button("Abbrechen", role: .cancel) { asksToDeleteAll = false }
+                            Button("Alles löschen", role: .destructive) { Haptic.tap.play(); model.forgetAllMemories() }
+                            Button("Abbrechen", role: .cancel) { Haptic.tap.play(); asksToDeleteAll = false }
                         } message: { Text("Das lässt sich nicht rückgängig machen. Es verschwindet auch aus „Änderungen“.") }
                 }
             } footer: {
-                if !book.lines.isEmpty { Text.ganz("Was du löschst oder änderst, geht so nicht mehr an Claude. Gespräche, die es schon kennen, kannst du danach nur noch lesen.") }
+                if !book.lines.isEmpty { Text.ganz("Was du löschst oder änderst, geht so nicht mehr hinaus. Gespräche, die es schon kennen, kannst du danach nur noch lesen.") }
             }
             .listRowBackground(Theme.card)
         }
@@ -48,8 +48,8 @@ struct GedaechtnisView: View {
         .navigationTitle("Was ich mir merke").navigationBarTitleDisplayMode(.inline)
         .sheet(item: $edited) { ZeileBearbeiten(memory: $0.memory) }
         .rueckfrage("Zeile löschen?", isPresented: Binding(get: { doomed != nil }, set: { if !$0 { doomed = nil } }), presenting: doomed) { memory in
-            Button("Löschen", role: .destructive) { model.forgetMemories([memory.number]) }
-            Button("Abbrechen", role: .cancel) { doomed = nil }
+            Button("Löschen", role: .destructive) { Haptic.tap.play(); model.forgetMemories([memory.number]) }
+            Button("Abbrechen", role: .cancel) { Haptic.tap.play(); doomed = nil }
         } message: { memory in Text("\(memory.quoted) lässt sich danach nicht zurückholen.") }
     }
 
@@ -62,10 +62,10 @@ struct GedaechtnisView: View {
         } else {
             Section {
                 ForEach(book.lines.reversed()) { memory in
-                    Button { edited = Bearbeitet(memory: memory) } label: { row(memory) }.buttonStyle(.plain).formularZeile().accessibilityHint("Öffnet die Zeile zum Bearbeiten")
+                    Button { edited = Bearbeitet(memory: memory) } label: { row(memory) }.buttonStyle(.tap).formularZeile().accessibilityHint("Öffnet die Zeile zum Bearbeiten")
                         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                             // Ohne die Rolle: Sonst verschwände die Zeile schon vor der Rückfrage.
-                            Button("Löschen", systemImage: "trash") { doomed = memory }.tint(Theme.alert)
+                            Button("Löschen", systemImage: "trash") { Haptic.tap.play(); doomed = memory }.tint(Theme.alert)
                         }
                 }
             } header: { FormTitel(book.lines.count == 1 ? "1 Zeile" : "\(book.lines.count) Zeilen") } footer: {
@@ -131,15 +131,15 @@ private struct ZeileBearbeiten: View {
                 }
                 .listRowBackground(Theme.card)
                 if let memory {
-                    Button { asksToDelete = true } label: { FarbLabel("Zeile löschen", "trash.fill", Theme.alert) }.formularZeile().listRowBackground(Theme.card)
+                    Button { Haptic.tap.play(); asksToDelete = true } label: { FarbLabel("Zeile löschen", "trash.fill", Theme.alert) }.formularZeile().listRowBackground(Theme.card)
                         .confirmationDialog("Zeile löschen?", isPresented: $asksToDelete, titleVisibility: .visible) {
-                            Button("Löschen", role: .destructive) { model.forgetMemories([memory.number]); dismiss() }
+                            Button("Löschen", role: .destructive) { Haptic.tap.play(); model.forgetMemories([memory.number]); dismiss() }
                         } message: { Text("Das lässt sich nicht rückgängig machen.") }
                 }
             }
             .unterLeisteAusblenden().hauptknopf("Sichern", action: save).lichtForm()
             .navigationTitle(memory == nil ? "Neue Zeile" : "Zeile ändern").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen", systemImage: "xmark") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen", systemImage: "xmark") { Haptic.tap.play(); dismiss() } } }
             .onAppear { isTyping = memory == nil }
         }
         .blattHoehe([.medium, .large]).presentationDragIndicator(.visible)
@@ -174,7 +174,7 @@ struct GedaechtnisImport: View {
         let found = MemoryImport(text)
         Form {
             if model.coach != .claude {
-                EmptyNote(symbol: "sparkles", title: "Dafür brauchst du Claude", text: "Zeilen aus einem Text heraussuchen kann nur Claude. Wähle es unter „Assistent“ aus oder schreib die Zeilen selbst.")
+                EmptyNote(symbol: "sparkles", title: "Dafür brauchst du Lichtstand Intelligence", text: "Nur damit lassen sich Zeilen aus einem Text heraussuchen. Wähle es in den Einstellungen aus oder schreib die Zeilen selbst.")
                     .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
             } else if !model.data.settings.usesMemory {
                 EmptyNote(symbol: "brain.head.profile", title: "Das Gedächtnis ist aus", text: "Schalte es eine Seite zurück ein, dann kann der Assistent sich etwas merken.")
@@ -189,7 +189,7 @@ struct GedaechtnisImport: View {
                 // für eine feste Leiste zu hoch. In einer Zeile bleiben beide zusammen.
                 Section {
                     VStack(spacing: Theme.Space.m) {
-                        Text.ganz("Der Text geht in einem neuen Gespräch an Claude. Gemerkt wird erst, was du dort übernimmst.")
+                        Text.ganz("Der Text geht in einem neuen Gespräch an Lichtstand Intelligence. Gemerkt wird erst, was du dort übernimmst.")
                             .font(.footnote).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Theme.Space.s)
                         Button(ganz: "Vorschläge holen") { if let question = found.question { router.ask(question, inNewTalk: true) } }.buttonStyle(.main).disabled(found.question == nil)
                     }
@@ -201,7 +201,7 @@ struct GedaechtnisImport: View {
         .navigationTitle("Text einfügen").navigationBarTitleDisplayMode(.inline)
         .toolbar {
             // Die Eingabetaste macht hier einen Absatz, und auf dem kleinen iPhone verdeckt die Tastatur „Vorschläge holen“. Oben wie in „Persönlichkeit“.
-            if isTyping { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { isTyping = false } } }
+            if isTyping { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { Haptic.tap.play(); isTyping = false } } }
         }
     }
 
@@ -211,9 +211,9 @@ struct GedaechtnisImport: View {
             Text.ganz(showsAll ? found.kept : found.preview ?? found.kept).font(.subheadline).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityIdentifier("import-bereinigt")
             if found.preview != nil {
-                Button(ganz: showsAll ? "Weniger zeigen" : "Ganzen Text zeigen") { showsAll.toggle() }.foregroundStyle(Theme.accent).formularZeile()
+                Button(ganz: showsAll ? "Weniger zeigen" : "Ganzen Text zeigen") { Haptic.tap.play(); showsAll.toggle() }.foregroundStyle(Theme.accent).formularZeile()
             }
-        } header: { FormTitel("Das geht an Claude") } footer: {
+        } header: { FormTitel("Das geht an Lichtstand Intelligence") } footer: {
             Text.ganz("Erkennt Lichtstand etwas zu Labor, Zyklus, Blutzucker, Blutdruck oder Wecker, lässt es das und den Rest des Absatzes weg. Alles erkennt es nicht. Lies den Text durch und lösche oben, was nicht mitgehen soll.")
         }
         .listRowBackground(Theme.card)
