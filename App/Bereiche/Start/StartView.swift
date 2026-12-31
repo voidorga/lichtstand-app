@@ -27,6 +27,8 @@ struct StartView: View {
     @State private var wantsWeather = false
     @State private var flight = Ringflug.shared
     @State private var height: CGFloat = 874
+    /// Oberkante der Knöpfe auf dem Bildschirm.
+    @State private var buttons = CGFloat.infinity
 
     init(step: StartStep = .welcome) { _step = State(initialValue: step) }
 
@@ -56,16 +58,20 @@ struct StartView: View {
             StartHimmel(step: step).opacity(isLeaving && flight.phase != .waiting ? 0 : 1).animation(.easeInOut(duration: 1.1).delay(0.3), value: flight.phase)
                 .onGeometryChange(for: CGFloat.self, of: { $0.size.height + $0.safeAreaInsets.top + $0.safeAreaInsets.bottom }) { height = $0 }
             if step == .calculate || step == .goals && run.phase == .done && run.isVisible, let steps {
-                StartBerechnen(run: run, steps: steps, goal: suggestion.plan.goal, title: values.records == nil ? "Deine Angaben sind da" : "Deine Daten sind da", isCalm: reducesMotion, isList: isList) { showGoals() }
+                StartBerechnen(run: run, steps: steps, goal: suggestion.plan.goal, title: suggestion.usesHealth ? "Deine Daten sind da" : "Deine Angaben sind da", isCalm: reducesMotion, isList: isList,
+                              buttons: buttons) { showGoals() }
             }
             VStack(spacing: 0) {
                 header.opacity(run.coversHeader ? 0 : 1).animation(.easeInOut(duration: 0.3).delay(run.phase == .done ? 0.25 : 0), value: run.coversHeader).accessibilityHidden(run.coversHeader).abgang(isLeaving)
                 page.id(step).transition(reducesMotion ? .opacity : AnyTransition(.blurReplace)).frame(maxWidth: .infinity, maxHeight: .infinity)
                 // Neben dem Rollbereich statt darüber: So liegt nie Text unter den Knöpfen, und der Himmel bleibt ganz zu sehen.
-                footer.padding(.horizontal, Theme.Space.xl).padding(.top, Theme.Space.s).padding(.bottom, Theme.Space.m).abgang(isLeaving)
+                footer.padding(.horizontal, Theme.Space.xl).padding(.top, Theme.Space.s).padding(.bottom, Theme.Space.m)
+                    .onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .global).minY }) { buttons = $0 }.abgang(isLeaving)
             }
             .allowsHitTesting(run.phase != .done || run.isOpen)
         }
+        // Weiß wäre die Uhrzeit auf der goldenen Seite kaum zu lesen.
+        .statusBarHidden(run.coversHeader)
         .umbruchwache()
     }
 
