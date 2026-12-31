@@ -294,7 +294,8 @@ final class BilderTests: XCTestCase {
             }
             showScreens(["schlaf", "tagebuch", "koerper", "schlafziel"], pages: 1, prefix: "glas-\(name)-", options: options)
         }
-        for (index, name) in [(0, "schwach"), (2, "stark")] where shots.count == 3 {
+        guard shots.count == 3 else { return XCTFail("Es fehlen Bilder zum Vergleichen: \(shots.count) von 3") }
+        for (index, name) in [(0, "schwach"), (2, "stark")] {
             guard let share = difference(shots[1], shots[index], by: 6) else { XCTFail("Die Bilder lassen sich nicht vergleichen"); continue }
             XCTContext.runActivity(named: "GLASSTÄRKE \(name) und Vorgabe: \(String(format: "%.3f", share * 100)) % anders") { _ in }
             XCTAssertGreaterThan(share, 0.0005, "\(name) sieht aus wie die Vorgabe")
