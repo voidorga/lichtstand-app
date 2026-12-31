@@ -68,7 +68,7 @@ struct ClaudeEinrichtung: View {
             Text.ganz("Claude ist eine KI und kann sich irren. Kein Ersatz für ärztlichen Rat.").foregroundStyle(Theme.text)
             Text.ganz("Du kannst die Zustimmung jederzeit in den Einstellungen unter „Lichtstand Intelligence“ zurückziehen.")
             Link(destination: URL(string: "https://www.anthropic.com/legal/privacy")!) {
-                Text.ganz("Datenschutz bei Anthropic").underline().foregroundStyle(Theme.text).frame(minHeight: 44)
+                Text.ganz("Datenschutz bei Anthropic").underline().foregroundStyle(Theme.text).tapArea()
             }
             .buttonStyle(.tap)
         }
