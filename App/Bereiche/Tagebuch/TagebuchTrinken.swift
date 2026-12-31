@@ -20,17 +20,12 @@ struct TagebuchSchnellwahl: Identifiable {
     let drink: Drink, item: StandardDrink
     var id: String { "\(drink.rawValue) \(item.id)" }
 
-    /// Neben zwei anderen Kapseln passt ein längerer Name nicht, dann steht die Menge da.
-    private static let longestTitle = 12
-    var title: String {
-        let amount = TagebuchGetraenk.amount(item, drink)
-        guard drink == .caffeine else { return amount }
-        return item.name == "Filterkaffee" ? "Kaffee" : item.name.count <= Self.longestTitle ? item.name : amount
-    }
+    var amount: String { TagebuchGetraenk.amount(item, drink) }
+    /// Beim Koffein steht der Name da. Passt er neben zwei anderen Kapseln nicht, zeigt das Menü die Menge.
+    var title: String { drink == .water ? amount : item.name == "Filterkaffee" ? "Kaffee" : item.name }
     /// Für VoiceOver: was der Tipp einträgt.
     var spoken: String {
-        let amount = TagebuchGetraenk.amount(item, drink)
-        return drink == .water ? "\(amount) \(drink.title) eintragen" : "\(item.name) mit \(amount) \(drink.title) eintragen"
+        drink == .water ? "\(amount) \(drink.title) eintragen" : "\(item.name) mit \(amount) \(drink.title) eintragen"
     }
 
     static func all(_ drinks: StandardDrinks) -> [TagebuchSchnellwahl] {

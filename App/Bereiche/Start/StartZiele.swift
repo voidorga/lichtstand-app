@@ -22,7 +22,7 @@ struct StartZiele: View {
                 ZahlFeld(title: "Gewicht", unit: "kg", range: 20...350, value: $typedWeight)
                 Divider().overlay(Theme.line)
             }
-            ZahlFeld(title: "Zielgewicht", unit: "kg", range: 20...350, value: $profile.weightGoalKg)
+            ZahlFeld(title: "Zielgewicht", unit: "kg", range: GoalRange.weight.limits, value: $profile.weightGoalKg)
         }
         .padding(.horizontal, Theme.Space.l).padding(.vertical, Theme.Space.xs)
         .glassCard(padding: 0)

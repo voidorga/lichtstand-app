@@ -215,6 +215,8 @@ final class UnterseitenTests: XCTestCase {
 
         user.openEntry("Wasser"); user.settle(); user.photograph("getraenke-blatt", in: self)
         user.tap("Anpassen"); XCTAssertTrue(user.app.navigationBars["Wasser"].waitForExistence(timeout: 10), "„Anpassen“ öffnet die Seite nicht"); user.settle()
+        // Drei Blätter übereinander: Das neue Getränk muss im Entwurf darunter ankommen.
+        add("Krug", user); XCTAssertTrue(drink("Krug", user).exists, "Das neue Getränk fehlt auf der Seite")
         user.tap("Auf Vorgabe zurücksetzen"); user.expect("Dein Ziel und deine Einträge bleiben"); user.settle(); user.photograph("getraenke-zuruecksetzen", in: self)
         user.tap(user.app.alerts.buttons["Zurücksetzen"].firstMatch); user.settle()
         user.tap(user.app.navigationBars["Wasser"].buttons.firstMatch); user.expect("Deine Getränke sind noch nicht gesichert"); user.settle(); user.photograph("getraenke-verwerfen", in: self)
@@ -237,7 +239,9 @@ final class UnterseitenTests: XCTestCase {
         user = Bediener("heute", options: Self.own)
         user.openEntry("Koffein"); user.settle(); user.photograph("getraenke-blatt-sechs", in: self)
         user.tap("Erklärung zu Koffein"); user.expect("Ein eigenes Ziel ist das nicht"); user.settle(); user.photograph("getraenke-koffein-erklaerung", in: self)
-        user.tap(exact("Schließen", user)) { user.element("Ein eigenes Ziel ist das nicht").waitForNonExistence(timeout: 10) }
+        // Beide Blätter haben ein X namens „Schließen“, gemeint ist das obere.
+        guard let top = user.front(user.app.buttons.matching(identifier: "Schließen")) else { return XCTFail("Die Erklärung hat kein erreichbares X") }
+        user.tap(top) { user.element("Ein eigenes Ziel ist das nicht").waitForNonExistence(timeout: 10) }
         user.settle(); user.tap("Anpassen"); XCTAssertTrue(user.app.navigationBars["Koffein"].waitForExistence(timeout: 10), "„Anpassen“ öffnet die Seite nicht"); user.settle()
         user.tap("Bearbeiten"); user.settle()
         for name in ["Mate", "Matcha", "Energydrink", "Schwarztee", "Filterkaffee", "Espresso"] { user.tap(exact("\(name) entfernen", user)); user.settle() }
@@ -258,7 +262,8 @@ final class UnterseitenTests: XCTestCase {
                 let row = drink(page, user); XCTAssertTrue(user.reach(row), "Die Zeile „\(page)“ fehlt im Profil"); user.tap(row) { user.sheetTitle(page).waitForExistence(timeout: 10) }; user.settle()
             }
             user.photograph("getraenke-\(page)-riesig", pages: 6, in: self)
-            user.tap("Getränk hinzufügen"); user.expect("Neues Getränk"); user.settle(); user.photograph("getraenk-\(page)-riesig", pages: 5, in: self)
+            let new = exact("Getränk hinzufügen", user); XCTAssertTrue(user.reach(new), "\(page): „Getränk hinzufügen“ ist nicht zu erreichen"); user.tap(new)
+            user.expect("Neues Getränk"); user.settle(); user.photograph("getraenk-\(page)-riesig", pages: 5, in: self)
             XCTAssertTrue(user.smallTargets().isEmpty, "\(page): Zu kleine Knöpfe: \(user.smallTargets().joined(separator: ", "))")
             user.tap(exact("Abbrechen", user)) { user.sheetTitle("Neues Getränk").waitForNonExistence(timeout: 10) }
             user.settle()
