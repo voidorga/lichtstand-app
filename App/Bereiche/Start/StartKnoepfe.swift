@@ -24,7 +24,8 @@ struct StartKnoepfe: View {
         } else if ServerZugang.offersApple {
             AppleKnopf(flow: flow, canSkip: true, named: { if name.isEmpty { name = $0 } }, done: begin)
             Button(action: begin) {
-                Text.ganz("Ohne Konto starten").font(.subheadline.weight(.semibold)).foregroundStyle(flow.isBusy ? Theme.textSoft : Theme.text).frame(maxWidth: .infinity)
+                Text.ganz("Ohne Konto starten").font(.subheadline.weight(.semibold)).foregroundStyle(flow.isBusy ? Theme.textSoft : Theme.text)
+                    .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity)
             }
             .buttonStyle(TextButtonStyle()).disabled(flow.isBusy)
         } else {

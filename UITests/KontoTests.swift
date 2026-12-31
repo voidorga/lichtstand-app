@@ -42,7 +42,10 @@ final class KontoTests: XCTestCase {
     private func type(_ code: String, _ user: Bediener, file: StaticString = #filePath, line: UInt = #line) {
         let field = user.app.textFields["Einladungscode"]
         guard field.isThere(within: 10) else { XCTFail("Das Feld für den Code fehlt", file: file, line: line); return }
-        if let old = field.value as? String, old.contains("-") { user.tap(field); field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count)) }
+        if let old = field.value as? String, old.contains("-") {
+            // Am rechten Rand, dann steht die Schreibmarke am Ende. In der Mitte getippt, bliebe die zweite Hälfte des alten Codes stehen.
+            user.type(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count), into: field, at: field.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)), file: file, line: line)
+        }
         user.type(code, into: field, file: file, line: line)
     }
 
@@ -248,6 +251,7 @@ final class KontoTests: XCTestCase {
         XCTAssertTrue(user.isReachable(user.element(skip, in: .button)), "„\(skip)“ ist nicht zu sehen")
         signIn(user); user.expect("Heute entstehen keine neuen Konten mehr.", timeout: 20); show("riesig-konto-start-voll", user)
         XCTAssertTrue(user.isReachable(user.element(skip, in: .button)), "Nach dem Fehler ist „\(skip)“ nicht zu sehen")
+        XCTAssertGreaterThan(user.element(skip, in: .button).frame.height, 90, "Unter dem Fehler bleibt für „\(skip)“ nur eine Zeile, es endet mit „…“")
         user = profile("neu", more: Self.largest)
         user.expectBelow(button); user.settle()
         signIn(user); user.expectBelow("Code eingeben"); show("riesig-konto-angemeldet", user)

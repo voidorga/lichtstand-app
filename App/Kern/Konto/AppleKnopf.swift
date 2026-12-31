@@ -23,13 +23,15 @@ struct AppleKnopf: View {
         .rueckfrage("Dieses Apple-Konto wird schon benutzt", isPresented: Binding(get: { flow.taken != nil }, set: { if !$0 { flow.dropTaken() } }), presenting: flow.taken) { answer in
             Button("Dort anmelden") { Haptic.tap.play(); signIn(answer, replaces: true) }
             Button("Abbrechen", role: .cancel) { Haptic.tap.play(); flow.dropTaken() }
-        } message: { _ in Text("Es gehört zu einem anderen Lichtstand-Konto. Hier wurde nichts geändert. Meldest du dich dort an, geht dein bisheriger Zugang mit Code verloren.") }
+        } message: { _ in Text("Es gehört zu einem anderen Konto bei Lichtstand. Hier wurde nichts geändert. Meldest du dich dort an, geht dein bisheriger Zugang mit Code verloren.") }
     }
 
     @ViewBuilder private var note: some View {
         if let problem = flow.problem {
             Text.ganz(problem.appleText(canSkip: canSkip)).font(.footnote).foregroundStyle(Theme.attention).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity)
+                // Auf der Startseite steht er über zwei Knöpfen. In voller Größe bliebe dort in den größten Schriften kein Platz für die Seite.
+                .dynamicTypeSize(...(canSkip ? DynamicTypeSize.accessibility3 : .accessibility5))
         }
     }
 

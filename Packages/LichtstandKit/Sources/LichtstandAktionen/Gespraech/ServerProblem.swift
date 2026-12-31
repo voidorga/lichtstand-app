@@ -95,7 +95,7 @@ public struct ServerProblem: Error, Equatable, Sendable {
         case .tooManyAttempts: "Das waren heute zu viele falsche Codes. Ab Mitternacht kannst du es wieder versuchen."
         case .tooManyConnections: "Du hast schon 20\u{A0}Programme verbunden. Trenne eins, dann geht es weiter."
         case .signupsFull, .appleOff, .appleFailed: appleText()
-        case .appleTaken: "Dieses Apple-Konto gehört zu einem anderen Lichtstand-Konto. Hier wurde nichts geändert."
+        case .appleTaken: "Dieses Apple-Konto gehört zu einem anderen Konto bei Lichtstand. Hier wurde nichts geändert."
         case .tooManyTries: "Das waren zu viele Versuche. Warte ein paar Minuten."
         case .notSaved: "Der Schlüsselbund hat den Zugang nicht angenommen. Entsperre dein iPhone und versuche es noch einmal."
         case .refused: "Claude beantwortet diese Frage nicht. Lichtstand kann es ohne Claude versuchen, oder du fragst anders."

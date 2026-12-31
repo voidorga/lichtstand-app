@@ -74,7 +74,7 @@ struct KontoAbschnitt: View {
 
     @ViewBuilder private var signedIn: some View {
         Section {
-            // In großer Schrift steht der Haken oben neben dem Zeichen, neben dem Text bräche „angemeldet“ mitten im Wort.
+            // In großer Schrift steht der Haken oben neben dem Zeichen, neben dem Text nähme er ihm die halbe Zeile.
             ZeichenReihe(alignment: .center) {
                 HStack(spacing: 0) {
                     Image(systemName: "apple.logo").foregroundStyle(Theme.text).accessibilityHidden(true)
@@ -204,7 +204,8 @@ private struct KontoCode: View {
             .scrollDismissesKeyboard(.interactively).scrollBounceBehavior(.basedOnSize).unterLeisteAusblenden().pageBackground()
             .navigationBarTitleDisplayMode(.inline)
         }
-        .interactiveDismissDisabled(isSending)
+        // Wie überall ein weißes X. Aus der Liste im Profil käme sonst deren Grün mit.
+        .tint(Theme.text).interactiveDismissDisabled(isSending)
     }
 }
 
