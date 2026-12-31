@@ -132,6 +132,31 @@ extension KraftTests {
         XCTAssertTrue(probe.app.staticTexts["Export: ohne Bilder"].waitForExistence(timeout: 30), "Nach dem Löschen liegt noch ein Bild da: \(probe.element("Export:").label)")
     }
 
+    /// Die App endet mitten im Löschen eines Trainings. Der nächste Start bringt es zu Ende: Das Training bleibt weg, und seine Fotos gehen mit.
+    func testLoeschenNachAbbruch() {
+        var user = Bediener("training", options: ["-frisch", "-loeschen-haelt"] + Self.own)
+        user.tap("Freies Training"); user.expect("Womit fängst du an?"); user.settle()
+        openCamera(user); take(user); user.expect("Foto gesichert"); Bediener.release(.meldung)
+        user.tap("Übung hinzufügen")
+        let search = user.exerciseSearch
+        XCTAssertTrue(search.isThere(within: 15)); user.type("Unterarmstütz", into: search)
+        user.tap(user.app.buttons["Unterarmstütz auswählen"].firstMatch); user.tap(user.app.buttons["1 Übung hinzufügen"].firstMatch) { user.app.buttons["trainingsleiste"].firstMatch.waitForExistence(timeout: 8) }
+        user.tap("Nächsten Satz starten"); user.tap("Satz abhaken"); user.expect("Pause läuft"); user.settle()
+        user.tap("Fertig")
+        let question = user.app.alerts["Training beenden?"], removal = user.app.alerts["Training löschen?"]
+        XCTAssertTrue(question.waitForExistence(timeout: 8)); user.settle()
+        user.tap(question.buttons["Beenden und sichern"]) { user.element("Wie anstrengend war es?").waitForExistence(timeout: 10) }; user.settle()
+        user.tap("Training sichern"); user.expect("Training ansehen"); user.settle()
+        user.tap(user.app.buttons["Training löschen"].firstMatch) { removal.waitForExistence(timeout: 8) }; user.settle()
+        user.tap(removal.buttons["Training löschen"]) { user.element("Training ansehen").waitForNonExistence(timeout: 10) }
+
+        // Bis hierher ist nur die Liste leer. Der Neustart beendet die App, bevor sie die Fotos löscht.
+        user = Bediener("training", options: Self.own)
+        user.settle(); XCTAssertFalse(user.element("Unterarmstütz").exists, "Das gelöschte Training ist nach dem Neustart wieder da")
+        let probe = Bediener("fotomappe", options: Self.own)
+        XCTAssertTrue(probe.app.staticTexts["Export: ohne Bilder"].waitForExistence(timeout: 30), "Vom gelöschten Training liegt noch ein Foto da: \(probe.element("Export:").label)")
+    }
+
     /// Am beendeten Training steht der Streifen, und mit dem Training verschwinden seine Fotos.
     func testTrainingsfotosImDetail() {
         let user = beginWithPhotos()

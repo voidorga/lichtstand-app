@@ -65,7 +65,8 @@ final class KraftUhr {
     /// `last`: der Stand vor dem Beenden, mit allem, was offen blieb.
     func finished(_ session: StrengthSession, last: StrengthSession) { sending?.cancel(); send(.finished(session.wire, last: last.wire)) }
     func hasRecord(_ id: UUID) { send(.record(sessionID: id)) }
-    func deleted(_ id: UUID) { send(.deleted(sessionID: id)) }
+    /// `false`: Die Verbindung zur Uhr steht noch nicht, etwa gleich nach dem Start. Dann ging nichts hinaus.
+    @discardableResult func deleted(_ id: UUID) -> Bool { send(.deleted(sessionID: id)) }
     /// Verworfen oder mit allen Daten gelöscht. Gemerkt wird es, damit ein später Stand der Uhr es nicht zurückbringt.
     func discarded(_ id: UUID) {
         sending?.cancel()
@@ -74,10 +75,11 @@ final class KraftUhr {
     }
 
     /// Über beide Wege: Die gespiegelte Sitzung erreicht die Uhr auch mit dunklem Bildschirm, der andere auch ohne Sitzung. Doppelt schadet nicht.
-    private func send(_ message: TrainingMessage) {
-        guard model?.showsSamples == false else { return }
+    @discardableResult private func send(_ message: TrainingMessage) -> Bool {
+        guard let model else { return false }
+        guard !model.showsSamples else { return true }
         if let data = message.data { mirror?.send(data) }
-        PhoneLink.shared.send(message)
+        return PhoneLink.shared.send(message)
     }
 
     // MARK: Empfangen

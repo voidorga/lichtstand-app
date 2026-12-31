@@ -73,11 +73,15 @@ final class PhoneLink: NSObject {
     }
 
     /// Eine Nachricht zum laufenden Krafttraining: sofort, wenn die Uhr gerade erreichbar ist, und was ankommen muss, zusätzlich über die Warteschlange von iOS.
-    func send(_ message: TrainingMessage) {
-        guard isActivated, WCSession.default.activationState == .activated, WCSession.default.isPaired, WCSession.default.isWatchAppInstalled else { return }
+    /// `false`: Die Verbindung steht noch nicht. Ohne gekoppelte Uhr oder ohne Lichtstand darauf gibt es niemanden, der es erfahren könnte.
+    @discardableResult func send(_ message: TrainingMessage) -> Bool {
+        guard WCSession.isSupported() else { return true }
+        guard isActivated, WCSession.default.activationState == .activated else { return false }
+        guard WCSession.default.isPaired, WCSession.default.isWatchAppInstalled else { return true }
         let session = WCSession.default, payload = message.payload
         if session.isReachable { session.sendMessage(payload, replyHandler: nil, errorHandler: nil) }
         if message.mustArrive { session.transferUserInfo(payload) }
+        return true
     }
 
     /// Trainings, die es hier nicht mehr gibt. Hier und nicht bei den Trainings, denn auch nach „Alle eigenen Daten löschen“ darf die Uhr keines zurückbringen.

@@ -39,6 +39,20 @@ import Testing
         #expect(StrengthEnergy(s, bodyWeightKg: 80) == nil)
     }
 
+    /// Die Uhr trägt ihre Messung mit derselben Kennung ein wie das iPhone seine Schätzung. Nur die Quelle sagt, was gemessen ist.
+    @Test func gemessenIstNurWasEineUhrMisst() {
+        let id = UUID()
+        func entry(_ kcal: Double?, session: UUID?, fromPhone: Bool?) -> Workout {
+            Workout(kind: .strength, start: at(lastDay, 17), end: at(lastDay, 18), energyKcal: kcal, strengthSessionID: session, isFromThisPhone: fromPhone)
+        }
+        let watch = entry(412, session: id, fromPhone: false), phone = entry(320, session: id, fromPhone: true), unknown = entry(320, session: id, fromPhone: nil)
+        #expect(StrengthEnergy.measured(for: id, in: [phone, watch]) == 412)
+        #expect(StrengthEnergy.measured(for: id, in: [phone]) == nil && StrengthEnergy.measured(for: id, in: [unknown]) == nil && StrengthEnergy.measured(for: id, in: []) == nil)
+        // Eine andere App hat daneben aufgezeichnet. Ohne Kalorien an der Uhr bleibt es bei der Schätzung, nie bei 0.
+        #expect(StrengthEnergy.measured(for: id, in: [entry(390, session: nil, fromPhone: false)]) == 390)
+        #expect(StrengthEnergy.measured(for: id, in: [entry(nil, session: id, fromPhone: false), entry(0, session: id, fromPhone: false)]) == nil)
+    }
+
     /// Dieselbe Zahl wie im Belastungswert eines Tages, an dem sonst nichts war.
     @Test func belastungWieAmTag() {
         let library: (String) -> Exercise? = { id in ExerciseLibrary.all.first { $0.id == id } }

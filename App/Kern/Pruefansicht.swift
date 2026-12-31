@@ -139,6 +139,8 @@ enum Pruefansicht: String, CaseIterable {
     static let holdsPicture = arguments.contains("-bild-haelt")
     /// `-laden-haelt`: Der Start wartet zweimal auf `Halt.laden`, vor den eigenen Daten und vor Apple Health.
     static let holdsLoading = arguments.contains("-laden-haelt")
+    /// `-loeschen-haelt`: Das Löschen eines Trainings wartet auf `Halt.loeschen`, bevor es Apple Health, Uhr und Fotos anfasst.
+    static let holdsDeletion = arguments.contains("-loeschen-haelt")
 
     /// `-plan-wartet`: ein Vorschlag zu einem Plan, dessen Haken nur aus Apple Health kommt, siehe `Ladeprobe`.
     static let hasWaitingPlan = arguments.contains("-plan-wartet")

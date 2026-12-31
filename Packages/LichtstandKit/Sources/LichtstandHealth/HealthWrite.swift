@@ -198,7 +198,7 @@ extension HealthGateway {
             // Den alten Eintrag der Uhr zu einem verschobenen Training nimmt sie gleich zurück. Er ersetzt den neuen nicht.
             if Self.sessionID(of: workout) == session.id { return !session.keepsOwnEntry || Self.isFromThisPhone(workout) }
             return strength.contains(workout.workoutActivityType)
-                && Self.overlapShare((workout.startDate, workout.endDate), (session.start, end)) > 0.5
+                && WorkoutMerge.overlapShare((workout.startDate, workout.endDate), (session.start, end)) > 0.5
         }
     }
 

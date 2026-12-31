@@ -77,6 +77,9 @@ final class AppModel {
     @ObservationIgnored private var observer: Task<Void, Never>?
     @ObservationIgnored private var refreshAgain = false
     @ObservationIgnored private var hasAskedForNewTypes = false
+    /// Trainings, deren Löschen gerade läuft. `finishDeletions` lässt sie in Ruhe.
+    @ObservationIgnored private var deleting: Set<UUID> = []
+    @ObservationIgnored private var toldAboutDeletion = false
     /// Verweigerte Schreibrechte einmal je App-Start melden, nicht bei jedem Glas Wasser.
     /// Worüber schon ein Hinweis kam. Körperwerte melden sich je Art, sonst bliebe nach einem abgelehnten Getränk auch der Blutdruck stumm.
     @ObservationIgnored private var toldAboutDenial: Set<String> = []
@@ -321,6 +324,7 @@ final class AppModel {
             await handOverLocalValues()
             await body.handOver()
             await handOverCycle(reports: false)
+            await finishDeletions()
             guard cache.isCurrent(ticket) else { return }
             ticket = cache.ticket
             let cycleValues = await loadCycle()
@@ -335,7 +339,7 @@ final class AppModel {
                 #endif
                 // Ohne Zugriff kommt ein leeres Ergebnis: Dann zählen nur die eigenen Einträge.
                 let days = data.settings.historyDays
-                let read = try await health.loadRecords(days: days, profile: data.profile, nightRound: health.nightRound)
+                let read = try await health.loadRecords(days: days, profile: data.profile, nightRound: health.nightRound, hidden: hiddenEntries)
                 #if DEBUG
                 let loaded = Ladeprobe.completed(read)
                 #else
@@ -423,9 +427,12 @@ final class AppModel {
         }
     }
 
+    /// Einträge in Apple Health, die nicht mehr gelten. Gilt beim Lesen, bevor Doppelte wegfallen, und danach in jeder Rechnung.
+    var hiddenEntries: HiddenEntries { HiddenEntries(closed: PhoneLink.shared.closed, deletions: Loeschvermerk.open, sessions: data.sessions) }
+
     private var calculation: Calculation {
         var records = cache.records
-        if !showsSamples { records.hideWatchEntries(closed: PhoneLink.shared.closed, sessions: data.sessions) }
+        if !showsSamples { records.hide(hiddenEntries) }
         #if DEBUG
         Pruefansicht.markBlood(&records); Pruefansicht.dropVariability(&records)
         #endif
@@ -738,11 +745,9 @@ final class AppModel {
         guard !session.keepsOwnEntry else { KraftUhr.shared.deleted(id); Task { await refresh() }; return }
         var isDouble = false
         update(\.sessions) { list in if let i = list.firstIndex(where: { $0.id == id }) { isDouble = list[i].watchDidRecord() } }
-        let removes = isDouble
-        Task {
-            if removes { _ = try? await strengthBook.delete(id) }
-            await refresh()
-        }
+        // Gelöscht wird er beim Laden gleich danach. Klappt es nicht, bleibt der Vermerk, und jedes weitere Laden versucht es wieder.
+        if isDouble { Loeschvermerk.change { $0.add(id, .entry, hasWatchEntry: true) } }
+        Task { await refresh() }
     }
     func watchDidNotRecord(_ id: UUID) {
         guard let session = data.sessions.first(where: { $0.id == id && $0.end != nil }), !showsSamples else { return }
@@ -817,35 +822,97 @@ final class AppModel {
         guard let session = data.sessions.first(where: { $0.id == id }) else { return }
         guard removal == .training else {
             let keepsPhotos = Trainingsfotos.shared.mayHave(of: id, self)
+            // Dann verschwindet das Training hier. Ohne den Merker legte ein spätes „beendet“ der Uhr es neu an. Der Eintrag in Apple Health bleibt zu Recht.
+            if !keepsPhotos, !showsSamples { PhoneLink.shared.remember(id, as: .empty) }
             update(\.sessions) { $0.removeSets(of: id, keepsPhotos: keepsPhotos) }
             return
         }
-        untick(session)
-        update(\.sessions) { $0.removeAll { $0.id == id } }
-        dropEntry(of: session, isDeleted: true)
         guard !showsSamples else {
+            removeHere(session)
             Trainingsfotos.shared.removeAll(of: id, self)
             return
         }
+        // Vor allem anderen: Endet die App ab hier, bringt `finishDeletions` es beim nächsten Laden zu Ende.
+        Loeschvermerk.change { $0.add(id, .training, hasWatchEntry: session.watchEntry != nil) }
         // Immer gemerkt und vor dem Löschen: Auch ohne Eintrag dort brächte ein später Stand der Uhr es sonst zurück.
         PhoneLink.shared.remember(id, as: .removed)
+        removeHere(session)
         let generation = dataGeneration
+        deleting.insert(id)
         Task {
+            defer { deleting.remove(id) }
+            #if DEBUG
+            if Pruefansicht.holdsDeletion { await Halt.loeschen.wait() }
+            #endif
             do {
                 let wasThere = try await strengthBook.delete(id)
-                // Erst jetzt: Scheitert das Löschen, kommt das Training mit seinen Fotos zurück. Den Eintrag der Uhr kann nur sie selbst löschen.
-                if session.watchEntry != nil { KraftUhr.shared.deleted(id) }
-                Trainingsfotos.shared.removeAll(of: id, self)
+                // Erst jetzt: Scheitert das Löschen, kommt das Training mit seinen Fotos zurück.
+                await completeDeletion(of: id, hasWatchEntry: session.watchEntry != nil, generation: generation, tells: true)
                 if wasThere { await refresh() }
             } catch {
-                guard generation == dataGeneration, !data.sessions.contains(where: { $0.id == id }) else { return }
+                guard generation == dataGeneration else { return }
                 PhoneLink.shared.forget(id)
-                var back = session
-                if let tick = session.planTick { back.planTick = tickUnit(tick.unitID, in: tick.planID, on: DayKey(session.start)) }
-                let restored = back
-                update(\.sessions) { $0.append(restored) }
+                if !data.sessions.contains(where: { $0.id == id }) {
+                    var back = session
+                    if let tick = session.planTick { back.planTick = tickUnit(tick.unitID, in: tick.planID, on: DayKey(session.start)) }
+                    let restored = back
+                    update(\.sessions) { $0.append(restored) }
+                }
                 notice = "Das Training ließ sich nicht löschen. \(error.localizedDescription)"
+                // Erst wenn es wieder auf der Platte steht: Endete die App dazwischen, wären sonst nur seine Sätze weg.
+                try? await saveNow()
+                Loeschvermerk.change { $0.finish(id, .training) }
                 await refresh()
+            }
+        }
+    }
+    /// Nimmt das Training hier weg, samt Haken im Plan. Apple Health, Uhr und Fotos kommen danach.
+    private func removeHere(_ session: StrengthSession) {
+        let id = session.id
+        untick(session)
+        update(\.sessions) { $0.removeAll { $0.id == id } }
+        dropEntry(of: session, isDeleted: true)
+    }
+    /// Uhr und Fotos, sobald sicher ist, dass das Training nicht zurückkommt. Den Eintrag der Uhr kann nur sie selbst löschen.
+    /// Der Vermerk geht zuletzt: erst wenn alles erledigt ist und auch die Trainingsdatei es nicht mehr kennt.
+    private func completeDeletion(of id: UUID, hasWatchEntry: Bool, generation: Int, tells: Bool) async {
+        let isTold = !hasWatchEntry || KraftUhr.shared.deleted(id)
+        guard generation == dataGeneration else { return }
+        forgetEntry(of: id)
+        let areGone = Trainingsfotos.shared.removeAll(of: id, self, tells: tells)
+        guard isTold, areGone, (try? await saveNow()) != nil else { return }
+        Loeschvermerk.change { $0.finish(id, .training) }
+    }
+    /// Der Eintrag des iPhones ist in Apple Health weg. Bliebe er im gelesenen Stand, käme er ohne den Vermerk bis zum nächsten gelungenen Lesen zurück.
+    private func forgetEntry(of id: UUID) {
+        func isEntry(_ workout: Workout) -> Bool { workout.strengthSessionID == id && workout.isFromThisPhone == true }
+        let days = cache.records.values.filter { $0.workouts.contains(where: isEntry) }.map(\.day)
+        guard !days.isEmpty else { return }
+        let ticket = cache.beginWrite()
+        cache.endWrite(ticket) { records in for day in days { records[day]?.workouts.removeAll(where: isEntry) } }
+    }
+    /// Vor jedem Lesen: bringt Löschungen zu Ende, bei denen die App mittendrin endete oder Apple Health ablehnte. Angefasst wird nur, was vermerkt ist.
+    /// Ein Training kommt dabei nicht mehr zurück, seine Sätze gibt es nach dem Neustart nicht mehr. Bis der Eintrag weg ist, blendet `hiddenEntries` ihn aus.
+    private func finishDeletions() async {
+        let generation = dataGeneration
+        for id in Loeschvermerk.open.orders.map(\.id) {
+            // Nach jedem Warten neu gefragt: Inzwischen kann die Person dasselbe Training gelöscht oder alles gelöscht haben.
+            guard isLoaded, !isErasing, generation == dataGeneration else { return }
+            guard !deleting.contains(id), let order = Loeschvermerk.open.order(for: id) else { continue }
+            guard order.applies(to: data.sessions) else { Loeschvermerk.change { $0.finish(id, order.scope) }; continue }
+            if order.scope == .training {
+                PhoneLink.shared.remember(id, as: .removed)
+                if let session = data.sessions.first(where: { $0.id == id }) { removeHere(session) }
+            }
+            do {
+                _ = try await strengthBook.delete(id)
+                if order.scope == .training { await completeDeletion(of: id, hasWatchEntry: order.hasWatchEntry, generation: generation, tells: false) }
+                else if generation == dataGeneration { forgetEntry(of: id); Loeschvermerk.change { $0.finish(id, .entry) } }
+            } catch {
+                // Einmal je Start, und nicht im Hintergrund: Bei gesperrtem iPhone ist Apple Health zu, das nächste Öffnen erledigt es.
+                guard !toldAboutDeletion, UIApplication.shared.applicationState != .background else { continue }
+                toldAboutDeletion = true
+                notice = "Ein alter Eintrag steht noch in Apple Health. Lichtstand löscht ihn beim nächsten Öffnen, sobald es geht. \(error.localizedDescription)"
             }
         }
     }
@@ -874,7 +941,7 @@ final class AppModel {
         observeHealth()      // ohne die Zyklusdaten weiter beobachten
         await health.forgetNights()
         saveNumber += 1
-        do { try await store.erase(number: saveNumber); WeatherService.shared.stop(); return true }
+        do { try await store.erase(number: saveNumber); Loeschvermerk.clear(); WeatherService.shared.stop(); return true }
         catch {
             userData = before; save(); recalculation.discard()
             TrainingAblauf.shared.follow(self)

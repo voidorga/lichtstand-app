@@ -206,14 +206,3 @@ public extension StrengthSession {
     static var longestWaitForWatch: TimeInterval { 2 * 3600 }
     func waitsTooLongForWatch(at now: Date) -> Bool { watchEntry == false && end.map { now.timeIntervalSince($0) > Self.longestWaitForWatch } ?? false }
 }
-
-public extension [DayKey: DayRecord] {
-    /// Nimmt Einträge der Uhr heraus, die für die Person nicht mehr gelten: Das Training ist gelöscht, oder es steht nach dem Verschieben woanders.
-    /// Löschen kann sie nur die Uhr selbst. Bis sie es tut, oder wenn sie es nicht mehr kann, zählt der Eintrag hier trotzdem nicht.
-    mutating func hideWatchEntries(closed: ClosedTrainings, sessions: [StrengthSession]) {
-        let gone = closed.removed.union(sessions.filter(\.keepsOwnEntry).map(\.id))
-        guard !gone.isEmpty else { return }
-        func isGone(_ workout: Workout) -> Bool { workout.isFromThisPhone == false && workout.strengthSessionID.map(gone.contains) ?? false }
-        for (day, record) in self where record.workouts.contains(where: isGone) { self[day]?.workouts.removeAll(where: isGone) }
-    }
-}

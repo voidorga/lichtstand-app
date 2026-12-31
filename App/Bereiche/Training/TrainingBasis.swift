@@ -302,9 +302,8 @@ extension AppModel {
     /// Der Ruheumsatz ist immer eine Schätzung, `total` also auch.
     func energy(of session: StrengthSession) -> (active: Double, isMeasured: Bool, total: Double?)? {
         let estimate = StrengthEnergy(session, bodyWeightKg: latestWeightKg)
-        // Ein Eintrag mit der Kennung stammt von Lichtstand selbst und enthält nur dieselbe Schätzung.
-        let measured = trainingActivities(on: DayKey(session.start)).first { $0.strengthSessionID != session.id && strengthSession(for: $0)?.id == session.id }?.energyKcal
-        if let measured, measured > 0 { return (active: measured, isMeasured: true, total: estimate.map { measured + $0.total - $0.active }) }
+        let entries = trainingActivities(on: DayKey(session.start)).filter { strengthSession(for: $0)?.id == session.id }
+        if let measured = StrengthEnergy.measured(for: session.id, in: entries) { return (active: measured, isMeasured: true, total: estimate.map { measured + $0.total - $0.active }) }
         return estimate.map { (active: $0.active, isMeasured: false, total: $0.total) }
     }
 

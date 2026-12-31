@@ -114,12 +114,16 @@ import UIKit
         lists[training]?.removeAll { $0.id == photo.id }; usage = nil
     }
 
-    /// Das Training ist verworfen oder gelöscht.
-    func removeAll(of training: UUID, _ model: AppModel) {
+    /// Das Training ist verworfen oder gelöscht. `false`: Es blieb etwas liegen. `tells`: Dann sagt die App es.
+    @discardableResult func removeAll(of training: UUID, _ model: AppModel, tells: Bool = true) -> Bool {
         do {
             try store(model).removeAll(of: training, .training)
             lists[training] = nil; usage = nil
-        } catch { model.notice = "Das Training ist gelöscht, seine Fotos noch nicht. In den Einstellungen des Trainings kannst du unter „Trainingsfotos“ alle löschen." }
+            return true
+        } catch {
+            if tells { model.notice = "Das Training ist gelöscht, seine Fotos noch nicht. In den Einstellungen des Trainings kannst du unter „Trainingsfotos“ alle löschen." }
+            return false
+        }
     }
 
     /// Alle Fotos aller Trainings.

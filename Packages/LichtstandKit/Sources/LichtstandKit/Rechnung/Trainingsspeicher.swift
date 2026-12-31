@@ -39,7 +39,7 @@ public enum TrainingRights: Sendable, Equatable {
             guard let session else { return nil }
             // Nur aus der Krafteinheit gebaut: In Apple Health hat die App keinen Eintrag dazu gelesen, also bleibt auch keiner.
             if workout.id == session.id { return .training }
-            // Den Eintrag der eigenen Uhr nimmt sie selbst zurück, und bis dahin blendet `hideWatchEntries` ihn aus.
+            // Den Eintrag der eigenen Uhr nimmt sie selbst zurück, und bis dahin blendet `HiddenEntries` ihn aus.
             if session.watchEntry != nil, workout.strengthSessionID == session.id { return .training }
             return session.blocks.isEmpty ? nil : .sets
         }
@@ -113,6 +113,38 @@ public struct EntryRemovals: Codable, Sendable, Equatable {
         if !isFound, expected.contains(id), now.timeIntervalSince(order.since) < Self.patience { return }
         orders.removeAll { $0.id == id }; expected.removeAll { $0 == id }
     }
+}
+
+/// Löschungen, die ausdrücklich gewollt sind und noch nicht überall fertig. Bleibt über einen Neustart: Endet die App mittendrin oder lehnt Apple Health ab,
+/// macht das nächste Laden hier weiter. Gelöscht wird dabei nur, was hier steht, nie etwas, dem bloß sein Training fehlt.
+public struct OpenDeletions: Codable, Sendable, Equatable {
+    public enum Scope: String, Codable, Sendable {
+        /// Die Person hat das ganze Training gelöscht: Es verschwindet mit seinen Fotos, dem Eintrag des iPhones und dem der Uhr.
+        case training
+        /// Nur der Eintrag des iPhones, weil die Uhr das Training auch eingetragen hat. Das Training und seine Fotos bleiben.
+        case entry
+    }
+    public struct Order: Codable, Sendable, Equatable {
+        public let id: UUID, scope: Scope
+        /// Dann muss auch die Uhr davon erfahren.
+        public let hasWatchEntry: Bool
+
+        /// Ob der Vermerk noch stimmt. Der Eintrag des iPhones ist nur zu viel, solange es das Training gibt und der Eintrag der Uhr dafür gilt.
+        public func applies(to sessions: [StrengthSession]) -> Bool { scope == .training || sessions.contains { $0.id == id && $0.watchEntry == true } }
+    }
+    public private(set) var orders: [Order] = []
+
+    public init() {}
+
+    public func order(for id: UUID) -> Order? { orders.first { $0.id == id } }
+    /// Wer das ganze Training löscht, löscht auch den Eintrag. Umgekehrt nicht.
+    public mutating func add(_ id: UUID, _ scope: Scope, hasWatchEntry: Bool) {
+        if scope == .entry, order(for: id) != nil { return }
+        orders.removeAll { $0.id == id }
+        orders.append(Order(id: id, scope: scope, hasWatchEntry: hasWatchEntry))
+    }
+    /// Erledigt oder hinfällig. `scope`: Wurde aus dem Eintrag inzwischen das ganze Training, bleibt das offen.
+    public mutating func finish(_ id: UUID, _ scope: Scope) { orders.removeAll { $0.id == id && $0.scope == scope } }
 }
 
 /// Merkt sich, was gerade eingetragen wird: Wer sofort danach löscht, löschte sonst ins Leere, und das Training käme aus Apple Health zurück.

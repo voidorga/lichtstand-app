@@ -504,6 +504,10 @@ import Testing
         // Ohne einen Satz auf der Uhr beendet: Sein Eintrag bleibt, nur zurück kommt es nicht. Später gelöscht zählt mehr, umgekehrt nicht.
         closed.remember(empty, as: .empty)
         #expect(closed.answer(to: .recorded(sessionID: empty)) == .ignore)
+        // So auch nach „Sätze löschen“ ohne Fotos: Ein spätes „beendet“ der Uhr legt das Training nicht neu an, und ihr Eintrag bleibt.
+        var late = session
+        late.id = empty
+        #expect(closed.answer(to: .finished(late, last: nil)) == .ignore && !closed.removed.contains(empty))
         closed.remember(empty, as: .removed); closed.remember(id, as: .empty)
         #expect(closed.fate(of: empty) == .removed && closed.fate(of: id) == .removed)
         // Übersteht den Neustart und wächst nicht endlos.
@@ -549,10 +553,10 @@ import Testing
         #expect(!gives && session.watchEntry == nil && takesBack && content.watchEntry == true)
         // Bis die Uhr ihren Eintrag gelöscht hat, steht er an der alten Stelle. Er zählt nicht, der des iPhones schon.
         var records = entries(of: session.id)
-        records.hideWatchEntries(closed: ClosedTrainings(), sessions: [session])
+        records.hide(HiddenEntries(closed: ClosedTrainings(), deletions: OpenDeletions(), sessions: [session]))
         #expect(records[lastDay]?.workouts.map(\.isFromThisPhone) == [true, nil])
         records = entries(of: content.id)
-        records.hideWatchEntries(closed: ClosedTrainings(), sessions: [content])
+        records.hide(HiddenEntries(closed: ClosedTrainings(), deletions: OpenDeletions(), sessions: [content]))
         #expect(records.mapValues(\.workouts) == entries(of: content.id).mapValues(\.workouts))
     }
 
@@ -562,11 +566,11 @@ import Testing
         var closed = ClosedTrainings()
         closed.remember(session.id, as: .removed); closed.remember(kept, as: .empty)
         var records = entries(of: session.id)
-        records.hideWatchEntries(closed: closed, sessions: [])
+        records.hide(HiddenEntries(closed: closed, deletions: OpenDeletions(), sessions: []))
         #expect(closed.removed == [session.id] && records[lastDay]?.workouts.map(\.isFromThisPhone) == [true, nil])
         // Ohne Satz auf der Uhr beendet ist nicht gelöscht.
         records = entries(of: kept)
-        records.hideWatchEntries(closed: closed, sessions: [])
+        records.hide(HiddenEntries(closed: closed, deletions: OpenDeletions(), sessions: []))
         #expect(records.mapValues(\.workouts) == entries(of: kept).mapValues(\.workouts))
         closed.forget(session.id)
         let finished = TrainingMessage.finished(session, last: nil), recorded = TrainingMessage.recorded(sessionID: session.id)
@@ -581,6 +585,68 @@ import Testing
         var record = DayRecord(day: lastDay)
         record.workouts = [watch, phone, run]
         return [lastDay: record]
+    }
+
+    /// Erst ausblenden, dann Doppelte aussortieren, dann noch einmal ausblenden, wie beim Lesen und Rechnen in der App. Es bleibt immer genau der gültige Eintrag.
+    @Test func ausblendenVorDemAussortieren() {
+        var session = StrengthSession(title: "Beine", start: start, end: after(3600), blocks: [block()])
+        let id = session.id, watchID = UUID(), phoneID = UUID(), foreignID = UUID()
+        let watch = RawWorkout(id: watchID, start: start, end: after(3600), source: "app.uhr", isWatch: true, sessionID: id, isFromThisPhone: false)
+        let phone = RawWorkout(id: phoneID, start: start, end: after(3600), source: "app", isWatch: false, sessionID: id, isFromThisPhone: true)
+        let foreign = RawWorkout(id: foreignID, start: start, end: after(3500), source: "andere", isWatch: false, sessionID: nil, isFromThisPhone: false)
+        /// Was nach beiden Schritten dasteht. `before`: was schon beim Aussortieren galt.
+        func shown(_ raw: [RawWorkout], _ hidden: HiddenEntries, before: HiddenEntries? = nil) -> Set<UUID> {
+            let kept = WorkoutMerge.kept(raw, hidden: before ?? hidden)
+            var record = DayRecord(day: lastDay)
+            record.workouts = raw.filter { kept.contains($0.id) }.map { Workout(id: $0.id, kind: .strength, start: $0.start, end: $0.end, strengthSessionID: $0.sessionID, isFromThisPhone: $0.isFromThisPhone) }
+            var records = [lastDay: record]
+            records.hide(hidden)
+            return Set(records[lastDay]?.workouts.map(\.id) ?? [])
+        }
+        func hidden(_ closed: ClosedTrainings = ClosedTrainings(), _ deletions: OpenDeletions = OpenDeletions(), sessions: [StrengthSession]) -> HiddenEntries {
+            HiddenEntries(closed: closed, deletions: deletions, sessions: sessions)
+        }
+        let all = [phone, watch, foreign]
+        // Nichts Besonderes: Die Uhr gewinnt, einmal steht es da.
+        session.watchEntry = true
+        let normal = hidden(sessions: [session])
+        #expect(shown(all, normal) == [watchID] && shown([phone, foreign], normal) == [phoneID] && shown([foreign], normal) == [foreignID])
+        // Umbenannt, und danach meldet sich die Uhr doch: Es gilt der Eintrag des iPhones. In der alten Reihenfolge waren beide weg.
+        var renamed = session
+        renamed.watchEntry = nil; renamed.markEdited(.moved)
+        let moved = hidden(sessions: [renamed])
+        #expect(shown(all, moved) == [phoneID] && shown(all, moved, before: normal).isEmpty)
+        // Der Eintrag des iPhones ist zu viel und ließ sich noch nicht löschen, auch wenn Apple Health beide Apps als eine Quelle führt.
+        var double = OpenDeletions()
+        double.add(id, .entry, hasWatchEntry: true)
+        let same = RawWorkout(id: watchID, start: start, end: after(3600), source: "app", isWatch: true, sessionID: id, isFromThisPhone: false)
+        #expect(shown([phone, same], normal) == [phoneID, watchID] && shown([phone, same], hidden(ClosedTrainings(), double, sessions: [session])) == [watchID])
+        // Gelöscht: Beide eigenen sind weg, auch solange sie dort noch stehen. Der einer anderen App bleibt.
+        var whole = OpenDeletions(), closed = ClosedTrainings()
+        whole.add(id, .training, hasWatchEntry: true); closed.remember(id, as: .removed)
+        #expect(shown(all, hidden(closed, whole, sessions: [])) == [foreignID] && shown(all, hidden(ClosedTrainings(), whole, sessions: [])) == [foreignID])
+    }
+
+    /// Endet die App mitten im Löschen, steht auf der Platte, was noch fehlt, und nur das. Ein fehlendes Training allein ist kein Auftrag.
+    @Test func offeneLoeschungenUeberstehenDenNeustart() throws {
+        var session = StrengthSession(title: "Beine", start: start, end: after(3600), blocks: [block()])
+        let id = session.id, other = UUID()
+        var list = OpenDeletions()
+        list.add(id, .entry, hasWatchEntry: true)
+        list.add(other, .training, hasWatchEntry: false)
+        list = try JSONDecoder().decode(OpenDeletions.self, from: JSONEncoder().encode(list))
+        #expect(list.orders.map(\.id) == [id, other] && list.order(for: other)?.hasWatchEntry == false && list.order(for: UUID()) == nil)
+        // Der Eintrag des iPhones ist nur zu viel, solange der Eintrag der Uhr gilt und es das Training gibt.
+        let entry = list.order(for: id), all = list.order(for: other)
+        #expect(entry?.applies(to: [session]) == false && entry?.applies(to: []) == false)
+        session.watchEntry = true
+        #expect(entry?.applies(to: [session]) == true && all?.applies(to: []) == true && all?.applies(to: [session]) == true)
+        // Das ganze Training gelöscht zählt mehr, und ein fertiger Eintrag erledigt es nicht mit.
+        list.add(id, .training, hasWatchEntry: true); list.add(id, .entry, hasWatchEntry: true)
+        list.finish(id, .entry)
+        #expect(list.order(for: id)?.scope == .training && list.orders.count == 2)
+        list.finish(id, .training); list.finish(other, .training)
+        #expect(list == OpenDeletions())
     }
 
     /// Eine ältere Uhr trägt immer selbst ein und sagt es nicht. Ohne den Vermerk hielte sich das iPhone für zuständig.
