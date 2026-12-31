@@ -626,7 +626,7 @@ final class AblaufTests: XCTestCase {
         }
     }
 
-    /// Die Zielwerte öffnen die vorhandenen Blätter und zeigen danach den neuen Stand. Das Profil sichert beim Verlassen und nimmt sie nicht zurück.
+    /// Jede Zeile der Zielwerte öffnet ihre eigene Seite und zeigt danach den neuen Stand. Das Profil sichert beim Verlassen und nimmt sie nicht zurück.
     func testProfilZielwerte() {
         let user = Bediener("einstellungen", options: ["-eigene", "-frisch", "-zugriffgefragt"]), sleep = user.element("Schlaf, ", in: .button)
         user.tap("Profil"); user.expect("Nach Empfehlung"); user.expectBelow("2,5 l"); user.expectBelow("Kein Ziel"); user.settle(); user.photograph("zielwerte", in: self)
@@ -645,17 +645,112 @@ final class AblaufTests: XCTestCase {
         user.tap(sleep); user.tap("Der Empfehlung folgen"); user.expect("Es gilt wieder die Empfehlung"); user.settle(); user.photograph("zielwerte-empfehlung", in: self); user.tap("Übernehmen")
         user.expect("Nach Empfehlung"); user.settle()
 
-        user.tap("Kalorien und Protein"); user.toggle("Automatisch aus dem Verbrauch"); user.settle()
-        user.tap(user.app.navigationBars["Ziele"].buttons["Sichern"]) { user.app.navigationBars["Ziele"].waitForNonExistence(timeout: 10) }
-        // Nur diese Zeile: „Maximalpuls automatisch“ steht weiter unten auf derselben Seite.
-        user.settle(); let food = user.element("Kalorien und Protein", in: .button)
-        XCTAssertFalse(food.label.contains("Automatisch"), "Das feste Kalorienziel steht nicht im Profil: \(food.label)"); user.photograph("zielwerte-kalorien", in: self)
-        for row in ["Wasser", "Gewicht"] {
-            user.tap(row); let bar = user.app.navigationBars["Ziele"]
-            XCTAssertTrue(bar.waitForExistence(timeout: 10), "„\(row)“ öffnet die Ziele nicht")
-            user.tap(bar.buttons["Abbrechen"]) { bar.waitForNonExistence(timeout: 10) }
+        for (row, detail) in [("Kalorien und Protein", "Richtwert"), ("Wasser", "2,5 l"), ("Gewicht", "Kein Ziel")] {
+            user.expectBelow(detail); user.tap(row); let bar = user.app.navigationBars[row]
+            XCTAssertTrue(bar.waitForExistence(timeout: 10), "„\(row)“ öffnet nicht die eigene Seite")
+            XCTAssertFalse(user.app.buttons["Sichern"].firstMatch.isEnabled, "Ohne Änderung lässt sich „\(row)“ sichern")
+            user.settle(); closeGoal(row, user)
         }
     }
+
+    /// Eigenes Kalorienziel: Es beginnt beim automatischen, das X fragt nach, und es bleibt, wenn danach ein Gewichtsziel dazukommt.
+    func testZielKalorien() {
+        let user = Bediener("einstellungen", options: ["-eigene", "-frisch", "-zugriffgefragt", "-umbruch"]), page = "Kalorien und Protein"
+        user.tap("Profil"); user.tap(page); user.expect("Richtwert, bis Lichtstand deinen Verbrauch kennt"); user.expect("Das sind 115 g am Tag"); user.settle(); user.photograph("ziel-kalorien-richtwert", in: self)
+        flip("Automatisch", user) { user.element("Automatisch wären es 2.250 kcal").waitForExistence(timeout: 10) }
+        for _ in 0..<3 { user.tap(user.app.buttons["Weniger Kalorien"].firstMatch) }
+        user.expect("2.100"); user.tap(user.app.buttons["Mehr Protein"].firstMatch); user.expect("1,7"); user.settle(); user.photograph("ziel-kalorien-eigenes", in: self)
+
+        // Abbrechen lässt alles stehen, Verwerfen nimmt alles zurück.
+        close(page, user) { user.element("Dein neues Ziel ist noch nicht gesichert").waitForExistence(timeout: 10) }
+        user.settle(); user.photograph("ziel-kalorien-verwerfen", in: self); user.tap(user.app.buttons["Abbrechen"].firstMatch); user.settle(); user.expect("2.100")
+        close(page, user) { user.app.buttons["Verwerfen"].firstMatch.waitForExistence(timeout: 10) }
+        user.tap(user.app.buttons["Verwerfen"].firstMatch) { user.app.navigationBars[page].waitForNonExistence(timeout: 10) }
+        user.settle(); XCTAssertTrue(user.element(page, in: .button).label.contains("Richtwert"), "Verworfenes ist gesichert")
+
+        user.tap(page); flip("Automatisch", user) { user.element("Automatisch wären es 2.250 kcal").waitForExistence(timeout: 10) }
+        for _ in 0..<3 { user.tap(user.app.buttons["Weniger Kalorien"].firstMatch) }
+        user.expect("2.100"); saveGoal(page, user)
+        let row = user.element(page, in: .button)
+        XCTAssertTrue(row.label.contains("Eigenes Ziel") && row.label.contains("2.100"), "Das eigene Ziel steht nicht im Profil: \(row.label)"); user.photograph("ziel-kalorien-profil", in: self)
+
+        user.tap("Gewicht"); flip("Gewichtsziel", user) { user.app.textFields["Zielgewicht in kg"].firstMatch.waitForExistence(timeout: 10) }
+        user.type("62", into: user.app.textFields["Zielgewicht in kg"].firstMatch); saveGoal("Gewicht", user)
+        XCTAssertTrue(row.label.contains("Eigenes Ziel") && row.label.contains("2.100"), "Das Gewichtsziel hat das eigene Kalorienziel verändert: \(row.label)")
+    }
+
+    /// Wasser in Schritten von 0,25 l zwischen 1 und 6 l.
+    func testZielWasser() {
+        let user = Bediener("einstellungen", options: ["-eigene", "-frisch", "-zugriffgefragt", "-umbruch"])
+        let more = user.app.buttons["Mehr Wasser"].firstMatch, less = user.app.buttons["Weniger Wasser"].firstMatch
+        user.tap("Profil"); user.tap("Wasser"); user.expect("Ziel am Tag"); user.tap(more); user.expect("2,75"); user.settle(); user.photograph("ziel-wasser", in: self)
+        for _ in 0..<7 { user.tap(less) }
+        XCTAssertFalse(less.isEnabled, "Unter 1 l geht es weiter")
+        user.tap(more); user.expect("1,25"); saveGoal("Wasser", user)
+        XCTAssertTrue(user.element("Wasser, ", in: .button).label.contains("1,25 l"), "Das neue Ziel steht nicht im Profil")
+    }
+
+    /// Gewichtsziel: noch nie gewogen, falsche Eingabe, Wirkung auf die Kalorien und wieder entfernen.
+    func testZielGewicht() {
+        let user = Bediener("einstellungen", options: ["-eigene", "-frisch", "-zugriffgefragt", "-umbruch"]), field = user.app.textFields["Zielgewicht in kg"].firstMatch
+        user.tap("Profil"); user.tap("Gewicht"); user.expect("Mit einem Ziel passt Lichtstand deine Kalorien an"); user.settle(); user.photograph("ziel-gewicht-ohne", in: self)
+        flip("Gewichtsziel", user) { field.waitForExistence(timeout: 10) }
+        user.expect("Noch kein Gewicht bekannt"); user.type("620", into: field); user.expect("Gib ein Ziel zwischen 20 und 350 kg ein"); user.settle(); user.photograph("ziel-gewicht-fehler", in: self)
+        XCTAssertFalse(user.app.buttons["Sichern"].firstMatch.isEnabled, "620 kg lassen sich sichern")
+        field.typeText(XCUIKeyboardKey.delete.rawValue); user.tap(user.app.buttons["Fertig"].firstMatch); user.settle()
+        user.expect("erst, wenn dein Gewicht bekannt ist"); user.photograph("ziel-gewicht-unbekannt", in: self)
+
+        user.tap("Gewicht eintragen"); user.type("64,5", into: user.app.textFields["Gewicht in kg"].firstMatch); user.tap(user.app.buttons["Eintragen"].firstMatch)
+        user.expect("Zuletzt gewogen: 64,5 kg", timeout: 20); user.expectBelow("300 kcal weniger"); user.expectBelow("1.950 kcal"); user.settle(); user.photograph("ziel-gewicht-wirkung", in: self)
+        saveGoal("Gewicht", user)
+        XCTAssertTrue(user.element("Kalorien und Protein", in: .button).label.contains("1.950"), "Das Gewichtsziel wirkt nicht auf die Kalorien")
+        user.tap("Kalorien und Protein"); user.expect("minus 300 für dein Gewichtsziel"); user.settle(); user.photograph("ziel-kalorien-gewicht", in: self); closeGoal("Kalorien und Protein", user)
+
+        user.tap("Gewicht"); flip("Gewichtsziel", user) { user.element("wird dein Ziel von 62 kg gelöscht. Deine Messwerte bleiben").waitForExistence(timeout: 10) }
+        user.settle(); user.photograph("ziel-gewicht-entfernen", in: self); saveGoal("Gewicht", user)
+        XCTAssertTrue(user.element("Gewicht, ", in: .button).label.contains("Kein Ziel"), "Das Gewichtsziel ist noch da")
+    }
+
+    /// „Ziele anpassen“ in der Ernährung: erst die Auswahl, dann die eigene Seite, danach wieder die Ernährung.
+    func testZieleInErnaehrung() {
+        let user = Bediener("ernaehrung", options: ["-eigene", "-frisch", "-zugriffgefragt", "-meldung-steht", "-umbruch"])
+        let target = user.app.buttons["Ziele anpassen"].firstMatch
+        user.tap(target) { user.element("Kein Ziel").waitForExistence(timeout: 10) }
+        user.settle(); let small = user.smallTargets(); XCTAssertTrue(small.isEmpty, "Zu kleine Knöpfe: \(small.joined(separator: ", "))"); user.photograph("ziele-auswahl", in: self)
+        // Mit dem Stand dahinter: Getränke und Gewicht stehen auch auf der Seite Ernährung.
+        for (page, state) in [("Kalorien und Protein", "2.250 kcal"), ("Gewicht", "Kein Ziel"), ("Wasser", "2,5 l")] {
+            if page != "Kalorien und Protein" { user.tap(target) { user.element("Kein Ziel").waitForExistence(timeout: 10) }; user.settle() }
+            let row = user.app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS %@", page, state)).firstMatch
+            user.tap(row) { user.app.navigationBars[page].waitForExistence(timeout: 15) }
+            user.settle(); XCTAssertFalse(user.element("Kein Ziel").exists, "Die Auswahl liegt noch unter „\(page)“")
+            if page != "Wasser" { closeGoal(page, user) }
+        }
+        user.tap(user.app.buttons["Mehr Wasser"].firstMatch); user.expect("2,75"); saveGoal("Wasser", user)
+        user.expect("Ziel gesichert"); user.photograph("ziele-gesichert", in: self); Bediener.release(.meldung)
+    }
+
+    /// In größter Schrift stehen Minus und Plus unter der Zahl, und kein Knopf wird zu klein.
+    func testZieleGross() {
+        let user = Bediener("einstellungen", options: ["-eigene", "-frisch", "-zugriffgefragt", "-umbruch", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        user.tap("Profil")
+        for (page, name) in [("Kalorien und Protein", "kalorien"), ("Wasser", "wasser"), ("Gewicht", "gewicht")] {
+            user.tap("\(page), "); XCTAssertTrue(user.app.navigationBars.buttons["Schließen"].firstMatch.waitForExistence(timeout: 10), "„\(page)“ öffnet keine Seite"); user.settle()
+            if page == "Gewicht" { user.toggle("Gewichtsziel", isLarge: true, turnsOn: true); user.settle() }
+            let small = user.smallTargets(); XCTAssertTrue(small.isEmpty, "Zu kleine Knöpfe auf „\(page)“: \(small.joined(separator: ", "))")
+            user.photograph("ziel-gross-\(name)", pages: 3, in: self)
+            if page != "Gewicht" { user.tap(user.app.navigationBars.buttons["Schließen"].firstMatch); user.settle() }
+        }
+    }
+
+    /// Genau dieser Schalter: „Maximalpuls automatisch“ steht im Profil darunter.
+    private func flip(_ name: String, _ user: Bediener, until hasWorked: () -> Bool) {
+        let target = user.app.switches[name].firstMatch
+        XCTAssertTrue(target.isThere(within: 10), "Der Schalter „\(name)“ fehlt"); user.settle()
+        user.tap(target, at: target.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)), until: hasWorked)
+    }
+    private func close(_ page: String, _ user: Bediener, until hasWorked: () -> Bool) { user.tap(user.app.navigationBars[page].buttons["Schließen"].firstMatch, until: hasWorked) }
+    private func closeGoal(_ page: String, _ user: Bediener) { close(page, user) { user.app.navigationBars[page].waitForNonExistence(timeout: 10) }; user.settle() }
+    private func saveGoal(_ page: String, _ user: Bediener) { user.tap(user.app.buttons["Sichern"].firstMatch) { user.app.navigationBars[page].waitForNonExistence(timeout: 10) }; user.settle() }
 
     /// „Mein Ziel“ eintragen, ändern und löschen, direkt da, wo es steht. Es steht im Profil und auf der Karte in den Einstellungen, auch wenn jemand die Seite ohne „Sichern“ verlässt.
     func testMeinZiel() {

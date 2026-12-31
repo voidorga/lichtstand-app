@@ -90,6 +90,11 @@ App/Bereiche/Einstellungen/ProfilKopf.swift|kanarie|Ablauf/testProfilbild Ablauf
 App/Bereiche/Einstellungen/MeinZiel.swift|kanarie|Ablauf/testMeinZiel Ablauf/testMeinZielGross Ablauf/testZielAlteZustimmung
 App/Kern/Fotomappe.swift|kanarie|Ablauf/testProfilbild Ablauf/testFotomappe Ablauf/testProfilbildLoeschen
 */Sources/LichtstandKit/*/Foto*|kanarie|Ablauf/testProfilbild Ablauf/testFotomappe
+App/Bereiche/Einstellungen/KalorienSeite.swift||Ablauf/testZielKalorien Ablauf/testZieleInErnaehrung Ablauf/testZieleGross
+App/Bereiche/Einstellungen/WasserSeite.swift||Ablauf/testZielWasser Ablauf/testZieleInErnaehrung Ablauf/testZieleGross
+App/Bereiche/Einstellungen/GewichtSeite.swift||Ablauf/testZielGewicht Ablauf/testZielKalorien Ablauf/testZieleGross
+App/Bereiche/Einstellungen/ZielBausteine.swift||Ablauf/testZielKalorien Ablauf/testZielWasser Ablauf/testZielGewicht Ablauf/testZieleInErnaehrung Ablauf/testZieleGross
+App/Bereiche/Einstellungen/ProfilZielwerte.swift||Ablauf/testProfilZielwerte Ablauf/testZielKalorien Ablauf/testZielWasser Ablauf/testZielGewicht Ablauf/testZieleInErnaehrung Ablauf/testZieleGross
 App/Bereiche/Einstellungen/GeburtsdatumBlatt.swift||Ablauf/testGeburtsdatum
 App/Bereiche/Einstellungen/Profil*||Ablauf/testEinstellungenUnterseiten Ablauf/testProfilZielwerte Ablauf/testMaximalpuls
 App/Bereiche/Einstellungen/*||Ablauf/testEinstellungenUnterseiten

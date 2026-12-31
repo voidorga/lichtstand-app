@@ -2,16 +2,18 @@ import LichtstandKit
 import LichtstandUI
 import SwiftUI
 
-/// Welches Blatt eine Zeile unter „Zielwerte“ öffnet. Die Blätter der Zielwerte gibt es auch auf ihrer eigenen Seite.
+/// Welche Seite eine Zeile unter „Zielwerte“ öffnet. Kalorien, Wasser und Gewicht gibt es auch in der Ernährung hinter „Ziele anpassen“.
 enum ProfilZiel: String, Identifiable {
-    case sleep, nutrition, water
+    case sleep, energy, water, weight
     var id: String { rawValue }
 
-    @MainActor @ViewBuilder var sheet: some View {
+    /// `done`: gesichert. Der Schlaf meldet es nicht, ihn gibt es nur im Profil.
+    @MainActor @ViewBuilder func sheet(done: @escaping () -> Void = {}) -> some View {
         switch self {
         case .sleep: SchlafzielBlatt()
-        case .nutrition: ErnaehrungZieleSheet()
-        case .water: WasserSeite()
+        case .energy: KalorienSeite(done: done)
+        case .water: WasserSeite(done: done)
+        case .weight: GewichtSeite(done: done)
         }
     }
 }
@@ -25,22 +27,55 @@ struct ProfilZielwerte: View {
 
     private var profile: UserProfile { model.data.profile }
     private var sleep: Double { profile.ownSleepGoal ?? SleepGoal(age: age).recommended }
-    /// Vor den ersten Werten ist der Verbrauch nicht bekannt, eine Zahl spränge gleich danach.
-    private var kcal: String? { profile.kcalGoal == nil && model.awaitsFirstValues ? nil : "\(Format.number(model.foodGoal(on: model.day).kcal)) kcal" }
-    private var water: String { "\(ZielText.liters(profile.waterGoalMl)) l" }
-    private var weight: String { profile.weightGoalKg.map { "\(Format.number($0, digits: $0.rounded() == $0 ? 0 : 1)) kg" } ?? "Kein Ziel" }
-
     var body: some View {
         Section {
-            ZielwertZeile(title: "Schlaf", symbol: "moon.fill", color: Theme.sleep, value: Format.duration(sleep), detail: profile.ownSleepGoal == nil ? "Nach Empfehlung" : nil) { open(.sleep) }
-            ZielwertZeile(title: "Kalorien und Protein", symbol: "fork.knife", color: Theme.nutrition, value: kcal, detail: profile.kcalGoal == nil ? "Automatisch" : nil) { open(.nutrition) }
-            ZielwertZeile(title: "Wasser", symbol: "drop.fill", color: Theme.water, value: water) { open(.water) }
-            ZielwertZeile(title: "Gewicht", symbol: "scalemass.fill", color: Theme.load, value: weight) { open(.nutrition) }
+            ZielwertZeile(title: "Schlaf", symbol: "moon.fill", color: Theme.sleep, value: Format.duration(sleep), detail: profile.ownSleepGoal == nil ? "Nach Empfehlung" : nil) { open(.sleep) }.formularZeile()
+            ForEach(NaehrZiel.all) { target in ZielwertZeile(target, model) { open(target.id) }.formularZeile() }
         } header: {
             FormTitel("Zielwerte", info: ["An deinem Schlafziel misst Lichtstand deinen Schlaf. Ein eigenes Ziel ändert sich nicht von selbst, sonst gilt die Empfehlung für dein Alter. Zuschläge für Belastung und Schlafdefizit kommen immer dazu.",
-                                          "Kalorien, Protein, Wasser und Gewicht sind dieselben Ziele wie auf der Seite Ernährung."])
+                                          "Kalorien, Protein, Wasser und Gewicht sind dieselben Ziele wie auf der Seite Ernährung. Jedes hat seine eigene Seite."])
         }
         .listRowBackground(Theme.card)
+    }
+}
+
+/// Zeile für ein Ziel, das auch zur Ernährung gehört.
+private struct NaehrZiel: Identifiable {
+    let id: ProfilZiel, title: String, symbol: String, color: Color
+    static let all = [NaehrZiel(id: .energy, title: "Kalorien und Protein", symbol: "fork.knife", color: Theme.nutrition), NaehrZiel(id: .water, title: "Wasser", symbol: "drop.fill", color: Theme.water),
+                      NaehrZiel(id: .weight, title: "Gewicht", symbol: "scalemass.fill", color: Theme.load)]
+
+    @MainActor func state(_ model: AppModel) -> (value: String?, detail: String?) {
+        let profile = model.data.profile
+        switch id {
+        case .energy:
+            let isOwn = profile.ownKcalGoal != nil
+            // Vor den ersten Werten ist der Verbrauch nicht bekannt, eine Zahl spränge gleich danach.
+            guard isOwn || !model.awaitsFirstValues else { return (nil, "Automatisch") }
+            let energy = GoalSuggestion(profile: profile, records: model.records).energy
+            return ("\(Format.number(energy.kcal)) kcal", isOwn ? "Eigenes Ziel" : energy.source == .reference ? "Richtwert" : "Automatisch")
+        case .water: return ("\(ZielText.liters(profile.waterGoalMl)) l", nil)
+        case .weight: return (profile.weightGoalKg.map(ZielText.kg) ?? "Kein Ziel", nil)
+        case .sleep: return (nil, nil)
+        }
+    }
+}
+
+/// „Ziele anpassen“ in der Ernährung. Die Wahl schließt dieses Blatt, erst danach öffnet sich die Seite: Über einem zweiten Blatt ginge dort kein Menü auf.
+struct ZielAuswahl: View {
+    @Environment(AppModel.self) private var model
+    let choose: (ProfilZiel) -> Void
+
+    var body: some View {
+        CompactSheet("Ziele anpassen") {
+            VStack(spacing: 0) {
+                ForEach(NaehrZiel.all) { target in
+                    if target.id != NaehrZiel.all.first?.id { Divider().overlay(Theme.line) }
+                    ZielwertZeile(target, model) { choose(target.id) }.padding(.vertical, Theme.Space.s)
+                }
+            }
+            .glassCard()
+        }
     }
 }
 
@@ -60,10 +95,18 @@ private struct ZielwertZeile: View {
                     HStack(spacing: Theme.Space.s) { label; Spacer(minLength: 0); amount.multilineTextAlignment(.trailing).layoutPriority(1) }
                 }
             }
+            .tapArea(alignment: .leading)
         }
-        .formularZeile()
+        .foregroundStyle(Theme.text)
     }
 
     private var label: FarbLabel { FarbLabel(title, symbol, color, detail: detail) }
     @ViewBuilder private var amount: some View { if let value { Text.ganz(value).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true) } }
+}
+
+private extension ZielwertZeile {
+    init(_ target: NaehrZiel, _ model: AppModel, open: @escaping () -> Void) {
+        let state = target.state(model)
+        self.init(title: target.title, symbol: target.symbol, color: target.color, value: state.value, detail: state.detail, open: open)
+    }
 }
