@@ -29,6 +29,7 @@ struct StartView: View {
     @State private var height: CGFloat = 874
     /// Oberkante der Knöpfe auf dem Bildschirm.
     @State private var buttons = CGFloat.infinity
+    @State private var isKeyboardOpen = false
 
     init(step: StartStep = .welcome) { _step = State(initialValue: step) }
 
@@ -57,7 +58,7 @@ struct StartView: View {
     var body: some View {
         ZStack {
             StartHimmel(step: step).opacity(isLeaving ? 0 : 1).animation(.easeInOut(duration: 1.1).delay(0.3), value: flight.phase)
-                .onGeometryChange(for: CGFloat.self, of: { $0.size.height + $0.safeAreaInsets.top + $0.safeAreaInsets.bottom }) { height = $0 }
+                .onGeometryChange(for: CGFloat.self, of: { $0.size.height + $0.safeAreaInsets.top + $0.safeAreaInsets.bottom }) { if !isKeyboardOpen { height = $0 } }
             if step == .calculate || step == .goals && run.phase == .done && run.isVisible, let steps {
                 StartBerechnen(run: run, steps: steps, goal: suggestion.plan.goal, title: suggestion.usesHealth ? "Deine Daten sind da" : "Deine Angaben sind da", isCalm: reducesMotion, isList: isList,
                               buttons: buttons) { showGoals() }
@@ -74,6 +75,8 @@ struct StartView: View {
         }
         // Weiß wäre die Uhrzeit auf der goldenen Seite kaum zu lesen.
         .statusBarHidden(run.coversHeader)
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in isKeyboardOpen = true }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in isKeyboardOpen = false }
         .umbruchwache()
     }
 
@@ -83,7 +86,7 @@ struct StartView: View {
             HStack {
                 if let previous = step.previous(canCalculate: steps != nil) {
                     Button { go(previous) } label: { Image(systemName: "chevron.left").font(.body.weight(.semibold)).dynamicTypeSize(...DynamicTypeSize.xxLarge).frame(width: 44, height: 44).contentShape(.circle) }
-                        .buttonStyle(.plain).glassEffect(.regular.interactive(), in: .circle).accessibilityLabel("Zurück").disabled(isBusy)
+                        .buttonStyle(.tap).glassEffect(.regular.interactive(), in: .circle).accessibilityLabel("Zurück").disabled(isBusy)
                 }
                 Spacer()
             }
@@ -135,12 +138,15 @@ struct StartView: View {
             case .finish: finishButtons
             case .name, .birthday, .sex, .body, .activity, .focus, .goals, .reminders:
                 primary("Weiter") { confirm() }.disabled(lacksChoice)
-                secondary("Überspringen") { answers.skip(step); advance() }
+                if !isCrowded { secondary("Überspringen") { answers.skip(step); advance() } }
             }
         }
         // Auf der Seite „Ziele“ kommen die Knöpfe zuletzt, wenn sie aus dem Berechnen entsteht.
         .auftritt(showsFooter && run.phase == .done ? 0.65 : 0, isIn: showsFooter)
     }
+
+    /// Wo über der Tastatur wenig Platz ist, macht „Überspringen“ beim Tippen Platz. Sonst läge „Gewicht“ auf dem kleinen iPhone unter „Weiter“.
+    private var isCrowded: Bool { isKeyboardOpen && (typeSize.isAccessibilitySize || height < 740) }
 
     private var showsFooter: Bool { isPlain || !run.coversHeader && (run.phase != .done || run.isHandedOver) }
 
