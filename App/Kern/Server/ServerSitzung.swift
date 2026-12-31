@@ -274,21 +274,24 @@ final class ServerZugang {
     /// Wie „Alle eigenen Daten löschen“ und „Verbindung löschen“ enden. `onlyHere`: Nur dieses iPhone hat den Zugang vergessen, der Satz sagt, was bleibt.
     enum Removal { case ended(AccountDeletion), onlyHere(String) }
 
-    /// Löscht das Konto. Ohne Netz bleibt die Verbindung bestehen. `hadAccess`: War beim Tippen ein Zugang da? Fehlt er danach, hat der Abgleich ihn
+    /// „Verbindung löschen“ läuft und sagt am Ende selbst, wie es ausging. So lange schweigt der Abgleich dazu, sonst kämen zwei Hinweise.
+    var isDisconnecting = false
+
+    /// Löscht das Konto. Ohne Netz bleibt die Verbindung bestehen. `before`: So stand der Zugang beim Tippen. Fehlt er danach, hat der Abgleich ihn
     /// inzwischen aufgeräumt, und wie das Konto endete, weiß nur er.
-    func deleteAccount(_ confirmation: AppleConfirmation? = nil, hadAccess: Bool) async throws -> Removal {
+    func deleteAccount(_ confirmation: AppleConfirmation? = nil, before: ServerSession.Access) async throws -> Removal {
         guard let session else { return .ended(.complete) }
         await readAccess()
         let engine = Abgleich.shared.engine
         // Gesperrter Schlüsselbund heißt nicht „kein Konto“.
         guard access != .unreadable else { throw ServerProblem(.notSaved) }
-        guard access != .none else { return await isAlreadyGone(hadAccess: hadAccess) }
+        guard access != .none else { return await isAlreadyGone(before) }
         var result: AccountDeletion?
         if access != .expired {
             do { result = try await session.deleteAccount(confirmation) } catch {
                 // Dass die Anmeldung abgelaufen ist, zeigt sich manchmal erst jetzt.
                 await readAccess()
-                guard access != .none else { return await isAlreadyGone(hadAccess: true) }
+                guard access != .none else { return await isAlreadyGone(.ready) }
                 guard access == .expired else { throw error }
             }
         }
@@ -304,10 +307,10 @@ final class ServerZugang {
         return result.map { .ended($0) } ?? .onlyHere(remains)
     }
 
-    private func isAlreadyGone(hadAccess: Bool) async -> Removal {
+    private func isAlreadyGone(_ before: ServerSession.Access) async -> Removal {
         let engine = Abgleich.shared.engine
         await engine?.forget(isDeleted: false); Abgleich.shared.pairing?.reset()
         await accountIsGone()
-        return .ended(engine?.ending(hadAccess: hadAccess) ?? .complete)
+        return .ended(engine?.ending(after: before) ?? .complete)
     }
 }

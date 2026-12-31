@@ -237,14 +237,14 @@ private struct DatenAbschnitt: View {
         guard !isErasing else { return }
         isErasing = true; problem = nil; defer { isErasing = false }
         await Rueckfragen.closed()
-        let app = model, server = ServerZugang.shared, hadCopy = hasCopy, hadAccess = server.access == .ready || server.access == .expired
+        let app = model, server = ServerZugang.shared, hadCopy = hasCopy, before = server.access
         let access = server.isApple ? "dein Konto" : "dein Zugang"
         var rest: String?, remains = "", isLikely = false, isPromised = false, ended: AccountDeletion?
         if onlyHere {
             // Vor allem anderen: Bricht iOS die App hier ab, ist der Auftrag schon gesichert.
             do { isPromised = try await Abgleich.shared.engine?.stopEverything(deletesAccount: true) ?? false } catch { Haptic.warning.play(); problem = "Es ist nichts gelöscht. Entsperre dein iPhone und versuche es noch einmal."; return }
             // Hat der Abgleich die Anmeldung inzwischen aufgeräumt, gibt es nichts mehr, was später noch gelöscht wird.
-            if !isPromised { ended = Abgleich.shared.engine?.ending(hadAccess: hadAccess) }
+            if !isPromised { ended = Abgleich.shared.engine?.ending(after: before) }
             else { rest = hadCopy ? "Die Kopie und \(access) auf dem Server werden gelöscht, sobald er erreichbar ist. \(SyncText.expiryOtherwise)" : "\(access.prefix(1).uppercased())\(access.dropFirst()) auf dem Server wird gelöscht, sobald er erreichbar ist." }
         } else {
             // Nur mit einem frischen Beleg widerruft Apple die Erlaubnis. Wer dort abbricht, löscht nichts, außer die Person will es ausdrücklich ohne.
@@ -254,7 +254,7 @@ private struct DatenAbschnitt: View {
                 guard confirmation != nil else { Haptic.warning.play(); isUnconfirmed = true; return }
             }
             do {
-                switch try await server.deleteAccount(confirmation, hadAccess: hadAccess) {
+                switch try await server.deleteAccount(confirmation, before: before) {
                 case .ended(let result): ended = result
                 case .onlyHere(let text): rest = text
                 }
@@ -281,7 +281,7 @@ private struct DatenAbschnitt: View {
         guard isErased else { return }
         if let rest {
             app.tell("Deine Daten auf diesem iPhone sind gelöscht. \(rest)\(remains)", title: isLikely ? "Daten gelöscht" : "Nur hier gelöscht", haptic: .warning)
-        } else if hadCopy || hadAccess {
+        } else if hadCopy || before != .none {
             app.tell("Deine Daten auf diesem iPhone und \(hadCopy ? "die Kopie" : access) auf dem Server sind gelöscht.\(remains)", title: "Alles gelöscht", haptic: remains.isEmpty ? .success : .warning)
         } else { Haptic.success.play() }
     }

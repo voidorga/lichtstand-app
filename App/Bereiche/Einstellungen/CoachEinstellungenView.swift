@@ -183,13 +183,13 @@ struct CoachEinstellungenView: View {
     }
 
     private func disconnect() {
-        isDeleting = true
-        let hadCopy = Abgleich.shared.engine?.hasSomething == true, hadAccess = server.access == .ready || server.access == .expired
+        isDeleting = true; server.isDisconnecting = true
+        let hadCopy = Abgleich.shared.engine?.hasSomething == true, before = server.access
         Task {
-            defer { isDeleting = false }
+            defer { isDeleting = false; server.isDisconnecting = false }
             await Rueckfragen.closed()
             do {
-                let result = try await server.deleteAccount(hadAccess: hadAccess)
+                let result = try await server.deleteAccount(before: before)
                 server.setConsent(false)
                 model.answerWithoutClaude()
                 switch result {

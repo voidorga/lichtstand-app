@@ -283,9 +283,10 @@ public final class SyncEngine {
         host.accountDeleted(result, wasPromised)
     }
 
-    /// Beim Löschen ist keine Anmeldung mehr da: Was die App dann über das Konto sagen darf. `hadAccess`: Zu Beginn war noch eine da. Räumte sie
+    /// Beim Löschen ist keine Anmeldung mehr da: Was die App dann über das Konto sagen darf. `access`: So stand es beim Tippen. Nur bei
+    /// `none` war sicher keine da, ein gesperrter Schlüsselbund sagt das nicht. Räumte sie
     /// inzwischen jemand weg und sagt nicht wie, gilt das Konto nie als sicher gelöscht.
-    public func ending(hadAccess: Bool) -> AccountDeletion { ended ?? (hadAccess ? .likely(isApple: false) : .complete) }
+    public func ending(after access: ServerSession.Access) -> AccountDeletion { ended ?? (access == .none ? .complete : .likely(isApple: false)) }
 
     /// Ging ein Löschen des Kontos hinaus und fehlt die Antwort, fragt es den Server, ob es das Konto noch gibt. Ist es wahrscheinlich weg, meldet es
     /// das über `SyncHost.accountDeleted`. `false`: noch offen, etwa ohne Netz oder weil die Anmeldung abgelaufen ist. Dann sagt die App weder „gelöscht“ noch „abgemeldet“.

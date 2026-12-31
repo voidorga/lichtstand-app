@@ -726,7 +726,9 @@ private func code(_ text: String = "ABCDE-FGH23") throws -> InviteCode { try #re
         for isApple in [true, false] {
             let phone = Phone()
             await phone.share([.sleep]); if isApple { try await signedIn(phone) }
-            #expect(phone.engine.ending(hadAccess: true) == .likely(isApple: false) && phone.engine.ending(hadAccess: false) == .complete)
+            // Nur wer sicher keinen Zugang hatte, bekommt „gelöscht“ ohne Bestätigung. Ein gesperrter Schlüsselbund weiß es nicht.
+            for access in [ServerSession.Access.ready, .expired, .unreadable] { #expect(phone.engine.ending(after: access) == .likely(isApple: false), "\(access)") }
+            #expect(phone.engine.ending(after: .none) == .complete)
             phone.server.lostReplies[.deleteAccount] = 1
             await #expect(throws: ServerProblem(.interrupted)) { try await phone.session.deleteAccount() }
             phone.server.isRefreshRefused = true; phone.server.refreshReason = "refresh_token_not_found"
@@ -734,17 +736,17 @@ private func code(_ text: String = "ABCDE-FGH23") throws -> InviteCode { try #re
             await phone.engine.loadConnections()
             #expect(try await phone.session.signIn() == nil)
             #expect(try await phone.engine.stopEverything(deletesAccount: true) == false && !phone.engine.isStopping, "Ohne Anmeldung gibt es keinen Auftrag")
-            #expect(phone.engine.ending(hadAccess: true) == .likely(isApple: isApple) && phone.engine.leftover?.isLikelyGone == true)
+            #expect(phone.engine.ending(after: .ready) == .likely(isApple: isApple) && phone.engine.leftover?.isLikelyGone == true)
             // Eine neue Anmeldung hat mit dem alten Ende nichts zu tun.
             phone.server.isRefreshRefused = false
             try await signedIn(phone)
-            #expect(phone.engine.ending(hadAccess: false) == .complete)
+            #expect(phone.engine.ending(after: .none) == .complete)
         }
         // Hat der Server ein Löschen im Hintergrund bestätigt, gilt das.
         let phone = Phone()
         try await signedIn(phone)
         #expect(try await phone.engine.stopEverything(deletesAccount: true)); await phone.engine.run()
-        #expect(phone.engine.ending(hadAccess: true) == phone.deletions.first && phone.deletions.first?.isConfirmed == true)
+        #expect(phone.engine.ending(after: .ready) == phone.deletions.first && phone.deletions.first?.isConfirmed == true)
     }
 
     /// Mit offenem Löschversuch weiß niemand, ob der Zugang noch besteht.

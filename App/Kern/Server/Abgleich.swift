@@ -88,6 +88,7 @@ final class Abgleich {
         // Nach „Nur hier löschen“ ist hier schon alles beendet, und inzwischen Geschriebenes bleibt.
         if !wasPromised { ServerZugang.shared.setConsent(false); model?.answerWithoutClaude(); pairing?.reset() }
         Task { await ServerZugang.shared.accountIsGone() }
+        guard !ServerZugang.shared.isDisconnecting else { return }
         if case .likely(let isApple) = result {
             let hint = engine?.leftover == nil ? "" : " Ein Hinweis dazu steht in den Einstellungen unter „Lichtstand MCP“."
             model?.tell("\(AccountDeletion.likelyText(isApple: isApple))\(hint)\(isApple ? " \(ServerProblem.appleMayRemain)" : "")", title: AccountDeletion.likelyTitle(isApple: isApple), button: "OK", haptic: .warning)
