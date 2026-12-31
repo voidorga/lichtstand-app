@@ -175,10 +175,10 @@ struct DayLoad {
         bins[last] += left
     }
 
-    /// Ein Training ohne Puls und Anstrengung ergibt allein keine 0, sondern keinen Wert.
+    /// Geschätzt wird nur aus einem gezählten Training. Ohne Puls und Anstrengung ergibt es keine 0, sondern keinen Wert, und Puls rund um den Schlaf ist keins.
     func rated(_ report: LoadReport) -> Rated<LoadReport> {
         if knowsEveryday { return .sure(report) }
-        guard raw > 0 else { return .missing(unrated.isEmpty ? .movement : .effort) }
+        guard training > 0 else { return .missing(unrated.isEmpty ? .movement : .effort) }
         return .estimated(Estimated(report, .trainingOnly))
     }
 
