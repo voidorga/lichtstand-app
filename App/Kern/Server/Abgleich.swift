@@ -25,7 +25,7 @@ final class Abgleich {
         #endif
         let engine = SyncEngine(session: session, state: state, host: SyncHost(
             isBlocked: { Abgleich.shared.isBlocked }, values: { try await Abgleich.shared.values() }, save: { Abgleich.save($0) },
-            readRemovals: { try Abgleich.readRemovals() }, saveRemovals: { try Abgleich.saveRemovals($0) }, accountDeleted: { Abgleich.shared.accountIsGone($0) },
+            readRemovals: { try Abgleich.readRemovals() }, saveRemovals: { try Abgleich.saveRemovals($0) }, accountDeleted: { Abgleich.shared.accountIsGone($0, wasPromised: $1) },
             signInLost: { Task { await ServerZugang.shared.refreshAccess() } },
             takeChanges: { await Abgleich.shared.inbox?.run() }, rightsShrank: { Task { await Abgleich.shared.inbox?.sweep() } }))
         self.engine = engine
@@ -82,10 +82,13 @@ final class Abgleich {
         try JSONEncoder().encode(removals).write(to: removalsFile, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
 
-    /// Nach „Nur hier löschen“ ist das Konto jetzt auch auf dem Server weg. Ohne frischen Beleg konnte er bei Apple nichts widerrufen.
-    private func accountIsGone(_ result: AccountDeletion) {
+    /// Das Konto ist jetzt auch auf dem Server weg: nach „Nur hier löschen“ (`wasPromised`), oder weil sich ein Löschen ohne Antwort geklärt hat.
+    private func accountIsGone(_ result: AccountDeletion, wasPromised: Bool) {
+        // Nach „Nur hier löschen“ ist hier schon alles beendet, und inzwischen Geschriebenes bleibt.
+        if !wasPromised { ServerZugang.shared.setConsent(false); model?.answerWithoutClaude(); pairing?.reset() }
         Task { await ServerZugang.shared.accountIsGone() }
         if result == .appleRemains { model?.tell(ServerProblem.appleRemains, title: "Konto gelöscht", button: "OK") }
+        else if !wasPromised { model?.tell("Dein Zugang auf dem Server ist weg. Deine Werte auf dem iPhone sind noch da.", title: "Zugang gelöscht", button: "OK") }
     }
 
     /// Löscht die Kopie und trennt jede Verbindung. Kehrt erst zurück, wenn der Server das bestätigt hat, sonst wirft es.
@@ -98,6 +101,8 @@ final class Abgleich {
 
     // MARK: Anlässe
 
+    /// Erst dann kann die App etwas sagen.
+    var isConnected: Bool { model != nil }
     func connect(_ model: AppModel) {
         self.model = model
         if inbox == nil, let engine { inbox = ChangeInbox(engine: engine, runner: model.actions, host: model) { Abgleich.shared.tell($0) } }

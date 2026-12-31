@@ -23,7 +23,7 @@ struct AppleKnopf: View {
         .rueckfrage("Dieses Apple-Konto wird schon benutzt", isPresented: Binding(get: { flow.taken != nil }, set: { if !$0 { flow.dropTaken() } }), presenting: flow.taken) { answer in
             Button("Dort anmelden") { signIn(answer, replaces: true) }
             Button("Abbrechen", role: .cancel) { flow.dropTaken() }
-        } message: { _ in Text("Es gehört zu einem anderen Lichtstand-Konto. Hier wurde nichts geändert.") }
+        } message: { _ in Text("Es gehört zu einem anderen Lichtstand-Konto. Hier wurde nichts geändert. Meldest du dich dort an, geht dein bisheriger Zugang mit Code verloren.") }
     }
 
     @ViewBuilder private var note: some View {

@@ -48,7 +48,7 @@ enum AppleAnmeldung {
     /// Kennt iOS die Kennung nicht, etwa weil am iPhone gerade niemand bei Apple angemeldet ist, bleibt die Anmeldung bestehen.
     static func isRevoked(_ user: String) async -> Bool {
         #if DEBUG
-        if NachgestellterServer.isOn { return NachgestelltesApple.fall == .entzogen }
+        if NachgestellterServer.isOn { return [.entzogen, .geloescht].contains(NachgestelltesApple.fall) }
         #endif
         return (try? await ASAuthorizationAppleIDProvider().credentialState(forUserID: user)) == .revoked
     }

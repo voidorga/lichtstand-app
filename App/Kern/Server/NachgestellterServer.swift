@@ -135,7 +135,7 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
         case _ where path.hasPrefix("/functions/v1/sync") || path.hasPrefix("/functions/v1/connect") || path.hasPrefix("/auth/v1/oauth") || path.hasPrefix("/auth/v1/user"):
             await copy(path, method, body)
         case "/functions/v1/account":
-            await reply(200, Self.account)
+            if Self.lock.withLock({ NachgestelltesKonto.hasNoAccount }) { await reply(401, ["type": "error", "code": "unauthorized"]) } else { await reply(200, Self.account) }
         case "/functions/v1/ai": await ask(body)
         default: await reply(404, ["type": "error", "code": "not_found"])
         }
@@ -254,6 +254,7 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
 
     /// Was das iPhone beim Start schon weiß.
     static var copy: SyncState {
+        if NachgestelltesApple.fall == .zweites { return SyncState() }
         guard isPrepared else { return fall == .kiFund ? SyncState() : state(#""connections":[]"#) }
         let sent = Date(timeIntervalSinceNow: fall == .kiAlt ? -50 * 3600 : -600).timeIntervalSinceReferenceDate
         let areas = (fall == .kiLeer ? areaNames : fall == .kiOhneBereich ? [] : ["sleep", "recovery", "training"] + (isChanging ? ["nutrition", "journal"] : [])).map { name in
@@ -275,12 +276,14 @@ final class NachgestellterServer: URLProtocol, @unchecked Sendable {
     private static func state(_ fields: String) -> SyncState { (try? JSONDecoder().decode(SyncState.self, from: Data(#"{"signIn":"test",\#(fields)}"#.utf8))) ?? SyncState() }
 
     static var removals: Removals? {
+        if NachgestelltesApple.fall == .wirdGeloescht { return try? JSONDecoder().decode(Removals.self, from: Data(#"{"order":{"signIn":"test","hasAccount":true}}"#.utf8)) }
         guard fall == .kiRest else { return nil }
         let until = Date(timeIntervalSinceNow: 20 * 86_400).timeIntervalSinceReferenceDate
         return try? JSONDecoder().decode(Removals.self, from: Data(#"{"leftover":{"until":\#(until),"wasPromised":true}}"#.utf8))
     }
 
     private func copy(_ path: String, _ method: String, _ body: JSONValue) async {
+        if NachgestelltesApple.fall == .zweites, Self.lock.withLock({ if Halt.netz.take() { Self.isBack = true }; return !Self.isBack }) { fail(.notConnectedToInternet); return }
         // Einmal den Stand der Liste, danach ist das Netz weg.
         if [.kiOffline, .kiAlt].contains(Self.fall), !(method == "GET" && path.hasSuffix("/connections")) { fail(.notConnectedToInternet); return }
         if Self.fall == .kiAendernOffline, Self.lock.withLock({ !Self.answered.isEmpty }) { fail(.notConnectedToInternet); return }

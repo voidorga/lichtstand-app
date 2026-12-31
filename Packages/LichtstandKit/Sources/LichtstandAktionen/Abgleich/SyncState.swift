@@ -231,8 +231,11 @@ public enum SyncText {
             if leftover.isReachable { return "Dein Konto auf dem Server besteht noch. Melde dich wieder mit demselben Apple-Konto an, dann kannst du es löschen. Sonst verschwindet es, wenn es 180\u{A0}Tage nicht benutzt wurde." }
             return "Dein Zugang auf dem Server ließ sich nicht mehr löschen: Dieses iPhone ist dort nicht mehr angemeldet. Er verschwindet, wenn er 180\u{A0}Tage nicht benutzt wurde."
         }
+        if leftover.isReachable, leftover.isUnsure, !leftover.wasPromised {
+            return "Ob auf dem Server noch eine Kopie deiner Werte liegt oder eine KI verbunden ist, konnte Lichtstand nicht prüfen. Falls ja, kann diese KI sie weiter lesen. Melde dich wieder mit demselben Apple-Konto an, dann siehst du es."
+        }
         if leftover.isReachable {
-            let start = leftover.wasPromised ? "Das Löschen auf dem Server ist noch nicht erledigt" : leftover.isUnsure ? "Auf dem Server liegt vielleicht noch eine Kopie deiner Werte" : "Auf dem Server liegt noch eine Kopie deiner freigegebenen Werte"
+            let start = leftover.wasPromised ? "Das Löschen auf dem Server ist noch nicht erledigt" : "Auf dem Server liegt noch eine Kopie deiner freigegebenen Werte"
             return "\(start): Du bist abgemeldet. Melde dich wieder mit demselben Apple-Konto an, dann \(leftover.wasPromised ? "holt Lichtstand es nach" : "kannst du sie löschen"). Bis dahin kann eine verbundene KI sie lesen, höchstens bis zum \(date(until, calendar))."
         }
         if leftover.isUnsure {

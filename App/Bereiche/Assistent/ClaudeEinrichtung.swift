@@ -96,6 +96,7 @@ struct Zugangsschritt: View {
     /// Die eigene KI braucht nur ein Konto, keinen Code.
     var needsCode = true
     let done: () -> Void
+    @Environment(AppModel.self) private var model
     @State private var server = ServerZugang.shared
 
     var body: some View {
@@ -103,7 +104,7 @@ struct Zugangsschritt: View {
         if server.needsApple, flow.problem?.code != .appleOff || server.isApple {
             PageTitle(server.access == .expired ? "Anmeldung abgelaufen" : "Anmelden",
                       subtitle: server.access == .expired ? "Melde dich neu an, dann geht es weiter." : needsCode ? "Melde dich an, um Lichtstand Intelligence zu benutzen." : "Melde dich an, um deine eigene KI zu verbinden.", alignment: .center)
-            AppleKnopf(flow: flow, done: { if !needsCode || !server.needsInvite { done() } })
+            AppleKnopf(flow: flow, named: { name in if model.data.profile.name.isEmpty { model.update(\.profile, recompute: false) { $0.name = name } } }, done: { if !needsCode || !server.needsInvite { done() } })
         } else {
             EinladungsCode.heading
             EinladungsCode(reader: reader, isSending: $isSending, showsKeyboard: showsKeyboard, done: done)

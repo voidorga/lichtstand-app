@@ -11,8 +11,13 @@ struct StartKnoepfe: View {
     @State private var server = ServerZugang.shared
 
     var body: some View {
+        if server.isDeletingAccount {
+            // Nach „Nur hier löschen“ beginnt die App hier von vorn, das Konto wartet noch auf den Server.
+            Text.ganz("Dein \(server.isApple ? "Konto" : "Zugang") wird noch gelöscht, sobald der Server erreichbar ist.").font(.subheadline).foregroundStyle(Theme.text.opacity(0.78)).multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true).padding(.bottom, Theme.Space.s)
+            Button(ganz: "Weiter", action: begin).buttonStyle(.main)
         // Nach einer Neuinstallation ist die Anmeldung im Schlüsselbund noch da. Während sie gerade entsteht, geht es gleich weiter.
-        if server.isApple, server.access == .ready, !flow.isBusy {
+        } else if server.isApple, server.access == .ready, !flow.isBusy {
             Text.ganz("Du bist mit Apple angemeldet.").font(.subheadline).foregroundStyle(Theme.text.opacity(0.78)).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true).padding(.bottom, Theme.Space.s)
             Button(ganz: "Weiter", action: begin).buttonStyle(.main)

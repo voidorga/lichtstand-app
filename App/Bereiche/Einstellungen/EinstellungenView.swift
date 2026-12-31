@@ -183,6 +183,8 @@ private struct DatenAbschnitt: View {
     @State private var isErasing = false
     /// Der Server ließ sich nicht erreichen: später oder nur hier löschen?
     @State private var asksForPhoneOnly = false
+    /// Apple hat das Löschen des Kontos nicht bestätigt. `true`: Die Person hat dort abgebrochen.
+    @State private var isUnconfirmed: Bool?
     /// Warum nichts gelöscht wurde.
     @State private var problem: String?
 
@@ -201,8 +203,15 @@ private struct DatenAbschnitt: View {
                     Button("Nur hier löschen", role: .destructive) { Task { await erase(onlyHere: true) } }
                     Button("Später nochmal", role: .cancel) { asksForPhoneOnly = false }
                 } message: {
-                    Text(hasCopy ? "Bisher ist nichts gelöscht. Löschst du nur hier, löscht Lichtstand die Kopie und deinen Zugang auf dem Server, sobald er erreichbar ist. Bis dahin kann eine verbundene KI weiter lesen." : "Bisher ist nichts gelöscht. Löschst du nur hier, löscht Lichtstand deinen Zugang auf dem Server, sobald er erreichbar ist.")
+                    // Ging das Löschen schon hinaus und fehlt nur die Antwort, steht nur für das iPhone fest, dass nichts gelöscht ist.
+                    let start = ServerZugang.shared.isDeletionOpen ? "Auf dem iPhone ist noch nichts gelöscht." : "Bisher ist nichts gelöscht."
+                    Text(hasCopy ? "\(start) Löschst du nur hier, löscht Lichtstand die Kopie und deinen Zugang auf dem Server, sobald er erreichbar ist. Bis dahin kann eine verbundene KI weiter lesen." : "\(start) Löschst du nur hier, löscht Lichtstand deinen Zugang auf dem Server, sobald er erreichbar ist.")
                 }
+                .rueckfrage("Apple hat nicht bestätigt", isPresented: Binding(get: { isUnconfirmed != nil }, set: { if !$0 { isUnconfirmed = nil } }), presenting: isUnconfirmed) { _ in
+                    Button("Nochmal") { Task { await erase() } }
+                    Button("Ohne Apple löschen", role: .destructive) { Task { await erase(withoutApple: true) } }
+                    Button("Abbrechen", role: .cancel) { isUnconfirmed = nil }
+                } message: { Text(ServerProblem.withoutAppleText(wasCancelled: $0, isOpen: ServerZugang.shared.isDeletionOpen)) }
             if let problem { Text.ganz(problem).font(.footnote).foregroundStyle(Theme.attention) }
         } header: { FormTitel("Deine Daten") } footer: {
             Text.ganz("„Alle eigenen Daten löschen“ entfernt alles, was Lichtstand gespeichert hat\(ServerZugang.shared.access == .ready ? ", auch \(accessName)\(hasCopy ? " und die Kopie deiner Werte" : "") auf dem Server" : ""). Was in Apple Health steht, bleibt dort.\([.on, .left, .noPermission, .notAsked].contains(KalenderZugang.shared.state) ? " Der Kalender „Lichtstand“ bleibt auch stehen. Löschen kannst du ihn unter „Kalender“." : "")")
@@ -223,7 +232,8 @@ private struct DatenAbschnitt: View {
     private var accessName: String { ServerZugang.shared.isApple ? "dein Konto" : "deinen Zugang" }
 
     /// Zuerst der Server, dann das iPhone. Andersherum bliebe die Kopie dort liegen, ohne dass hier noch jemand davon weiß.
-    private func erase(onlyHere: Bool = false) async {
+    /// `withoutApple`: ohne Bestätigung von Apple. Dann bleibt Lichtstand dort in der Liste, und der Hinweis am Ende sagt es.
+    private func erase(onlyHere: Bool = false, withoutApple: Bool = false) async {
         guard !isErasing else { return }
         isErasing = true; problem = nil; defer { isErasing = false }
         let app = model, server = ServerZugang.shared, hadCopy = hasCopy, hadAccess = server.access == .ready || server.access == .expired
@@ -234,19 +244,22 @@ private struct DatenAbschnitt: View {
             do { try await Abgleich.shared.engine?.stopEverything(deletesAccount: true) } catch { problem = "Es ist nichts gelöscht. Entsperre dein iPhone und versuche es noch einmal."; return }
             rest = hadCopy ? "Die Kopie und \(access) auf dem Server werden gelöscht, sobald er erreichbar ist. \(SyncText.expiryOtherwise)" : "\(access.prefix(1).uppercased())\(access.dropFirst()) auf dem Server wird gelöscht, sobald er erreichbar ist."
         } else {
+            // Nur mit einem frischen Beleg widerruft Apple die Erlaubnis. Wer dort abbricht, löscht nichts, außer die Person will es ausdrücklich ohne.
+            var confirmation: AppleConfirmation?
+            if server.isApple, server.access == .ready, !withoutApple {
+                do { confirmation = try await AppleAnmeldung.confirmDeletion() } catch { isUnconfirmed = false; return }
+                guard confirmation != nil else { isUnconfirmed = true; return }
+            }
             do {
-                // Nur mit einem frischen Beleg widerruft Apple die Erlaubnis. Wer dort abbricht, löscht nichts.
-                var confirmation: AppleConfirmation?
-                if server.isApple, server.access == .ready {
-                    confirmation = try await AppleAnmeldung.confirmDeletion()
-                    if confirmation == nil { return }
-                }
                 switch try await server.deleteAccount(confirmation) {
                 case .complete?: break
                 case .appleRemains?: remains = " \(ServerProblem.appleRemains)"
                 case nil: rest = ServerZugang.accountRemains
                 }
-            } catch { asksForPhoneOnly = true; return }
+            } catch {
+                if confirmation != nil, (error as? ServerProblem)?.lacksApple == true { isUnconfirmed = false } else { asksForPhoneOnly = true }
+                return
+            }
             if let left = Abgleich.shared.engine?.leftover { rest = SyncText.leftover(left) }
         }
         Gespraeche.shared.forgetAll(keepsPlan: false); Abgleich.shared.pairing?.reset()

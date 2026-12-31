@@ -13,12 +13,15 @@ struct KontoAbschnitt: View {
     @State private var showsCode = false
     @State private var asksToLeave = false
     @State private var asksToLeaveOwnAI = false
+    @State private var asksToLeaveUnchecked = false
     @State private var asksToDelete = false
     @State private var failure: ServerProblem?
+    /// Apple hat das Löschen nicht bestätigt. `true`: Die Person hat dort abgebrochen.
+    @State private var isUnconfirmed: Bool?
 
     var body: some View {
         if server.showsAccount {
-            if server.access != .ready { signedOut } else if server.isApple { signedIn } else { onlyHere }
+            if server.isDeletingAccount { leaving } else if server.access != .ready { signedOut } else if server.isApple { signedIn } else { onlyHere }
         }
     }
 
@@ -38,6 +41,20 @@ struct KontoAbschnitt: View {
             AppleKnopf(flow: flow, named: named)
         }
         .listRowInsets(EdgeInsets(top: Theme.Space.l, leading: Theme.Space.l, bottom: Theme.Space.l, trailing: Theme.Space.l))
+    }
+
+    // MARK: Wird noch gelöscht
+
+    /// Nach „Nur hier löschen“: weder angemeldet noch frei für einen Code. Wer sich wieder anmeldet, behält das Konto.
+    private var leaving: some View {
+        Section {
+            if server.isApple, ServerZugang.offersApple {
+                apple("Dein Konto wird noch gelöscht, sobald der Server erreichbar ist. Willst du es behalten, melde dich wieder an.")
+            } else {
+                Text.ganz("Dein \(server.isApple ? "Konto" : "Zugang") wird noch gelöscht, sobald der Server erreichbar ist.").foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
+            }
+        } header: { header }
+        .listRowBackground(Theme.card)
     }
 
     // MARK: Zugang nur mit Code
@@ -63,17 +80,22 @@ struct KontoAbschnitt: View {
             }
             .accessibilityElement(children: .combine)
             access
-            Button { if hasOwnAI { asksToLeaveOwnAI = true } else { asksToLeave = true } } label: { KontoWartezeile(title: "Abmelden", isWaiting: flow.step == .signingOut) }
+            Button(action: askToLeave) { KontoWartezeile(title: flow.step == .checking ? "Wird geprüft" : flow.step == .signingOut ? "Wird abgemeldet" : "Abmelden", isWaiting: [.checking, .signingOut].contains(flow.step)) }
                 .formularZeile(isLocked: flow.isBusy)
                 .rueckfrage("Abmelden?", isPresented: $asksToLeave) {
                     Button("Abmelden", role: .destructive) { signOut(separates: false) }
                     Button("Abbrechen", role: .cancel) { asksToLeave = false }
-                } message: { Text("Deine Werte und Einträge bleiben auf dem iPhone. Lichtstand Intelligence und deine eigene KI ruhen, bis du dich wieder anmeldest.") }
+                } message: { Text("Deine Werte und Einträge bleiben auf dem iPhone. Meldest du dich wieder an, fragt Lichtstand Intelligence noch einmal nach deiner Zustimmung.") }
                 .rueckfrage("Abmelden?", isPresented: $asksToLeaveOwnAI) {
                     Button("Erst trennen und löschen") { signOut(separates: true) }
                     Button("Nur abmelden") { signOut(separates: false) }
                     Button("Abbrechen", role: .cancel) { asksToLeaveOwnAI = false }
-                } message: { Text("Deine eigene KI ist noch verbunden. Auf dem Server liegt eine Kopie der freigegebenen Werte.") }
+                } message: { Text("Deine eigene KI ist noch verbunden. Auf dem Server liegt eine Kopie der freigegebenen Werte. Nach dem Abmelden kommt nichts Neues dazu, bis du dich anmeldest und wieder etwas freigibst.") }
+                .rueckfrage("Trotzdem abmelden?", isPresented: $asksToLeaveUnchecked) {
+                    Button("Nochmal prüfen", action: askToLeave)
+                    Button("Nur abmelden") { signOut(separates: false) }
+                    Button("Abbrechen", role: .cancel) { asksToLeaveUnchecked = false }
+                } message: { Text("Lichtstand konnte nicht prüfen, ob deine eigene KI verbunden ist. Falls ja, kann sie die Kopie deiner Werte auf dem Server weiter lesen. Trennen kannst du sie nur angemeldet.") }
         } header: { header }
         .listRowBackground(Theme.card)
         Section {
@@ -82,13 +104,18 @@ struct KontoAbschnitt: View {
             }
             .formularZeile(isLocked: flow.isBusy)
             .rueckfrage("Konto löschen?", isPresented: $asksToDelete) {
-                Button("Löschen", role: .destructive, action: delete)
+                Button("Löschen", role: .destructive) { delete() }
                 Button("Abbrechen", role: .cancel) { asksToDelete = false }
             } message: { Text("Das Konto und alles auf dem Server wird gelöscht. Deine Werte und Einträge auf dem iPhone bleiben. Apple fragt gleich noch einmal nach.") }
             .rueckfrage("Löschen nicht bestätigt", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } }), presenting: failure) { _ in
-                Button("Nochmal", action: delete)
+                Button("Nochmal") { delete() }
                 Button("Abbrechen", role: .cancel) { failure = nil }
             } message: { Text($0.deletionText()) }
+            .rueckfrage("Apple hat nicht bestätigt", isPresented: Binding(get: { isUnconfirmed != nil }, set: { if !$0 { isUnconfirmed = nil } }), presenting: isUnconfirmed) { _ in
+                Button("Nochmal") { delete() }
+                Button("Ohne Apple löschen", role: .destructive) { delete(withoutApple: true) }
+                Button("Abbrechen", role: .cancel) { isUnconfirmed = nil }
+            } message: { Text(ServerProblem.withoutAppleText(wasCancelled: $0, isOpen: server.isDeletionOpen)) }
         }
         .listRowBackground(Theme.card)
     }
@@ -106,15 +133,25 @@ struct KontoAbschnitt: View {
         .sheet(isPresented: $showsCode) { KontoCode() }
     }
 
-    /// Dort liegt eine Kopie, oder eine KI ist verbunden.
-    private var hasOwnAI: Bool { Abgleich.shared.engine.map { $0.hasSomething && !$0.isUnchecked } ?? false }
+    /// Fragt zuerst den Server nach der eigenen KI, wenn dieses iPhone es noch nicht weiß. Ungeprüft heißt nie „keine“.
+    private func askToLeave() {
+        Task {
+            guard let found = await flow.checkOwnAI() else { return }
+            switch found {
+            case .absent: asksToLeave = true
+            case .connected: asksToLeaveOwnAI = true
+            case .unknown: asksToLeaveUnchecked = true
+            }
+        }
+    }
 
     private func signOut(separates: Bool) { Task { await flow.signOut(separates: separates, model) } }
 
-    private func delete() {
+    private func delete(withoutApple: Bool = false) {
         Task {
-            switch await flow.delete(model) {
-            case .cancelled: break
+            switch await flow.delete(model, withoutApple: withoutApple) {
+            case .ignored: break
+            case .unconfirmed(let wasCancelled): isUnconfirmed = wasCancelled
             case .done(.complete): model.tell("Dein Konto auf dem Server ist weg. Deine Werte auf dem iPhone sind noch da.", title: "Konto gelöscht", button: "OK")
             case .done(.appleRemains): model.tell(ServerProblem.appleRemains, title: "Konto gelöscht", button: "OK")
             // Dann steht hier wieder der Knopf von Apple, und die Rückfrage hätte keinen Platz mehr.
@@ -173,5 +210,7 @@ private struct KontoWartezeile: View {
             if isWaiting { ProgressView().accessibilityHidden(true) }
         }
         .contentShape(.rect)
+        // Die Rückfrage davor ist zu, und VoiceOver steht vielleicht woanders.
+        .onChange(of: isWaiting) { if isWaiting { AccessibilityNotification.Announcement(title).post() } }
     }
 }

@@ -168,7 +168,7 @@ extension CopyServer {
     /// Gesetzt gehen die eigenen Daten aus `app` hinaus, und Apple Health wurde zuletzt dann gelesen.
     var lastRefresh: Date?
     /// Beide Ablagen als Datei, wie sie ein Neustart fände. `nil`: nicht da.
-    var saved: Data?, order: Data?, failsToSaveOrder = false, deletions: [AccountDeletion] = [], hasAssistant = false
+    var saved: Data?, order: Data?, failsToSaveOrder = false, deletions: [AccountDeletion] = [], wasPromised: [Bool] = [], hasAssistant = false
     var accountDeletions: Int { deletions.count }
     private(set) var engine: SyncEngine!
     private(set) var session: ServerSession!
@@ -187,7 +187,7 @@ extension CopyServer {
         engine = SyncEngine(session: session, state: state, host: SyncHost(
             isBlocked: { [weak self] in self?.isDemo ?? true }, values: { [weak self] in self.flatMap { $0.canRead ? $0.values : nil } },
             save: { [weak self] in self?.saved = try? JSONEncoder().encode($0) }, readRemovals: { [weak self] in try self?.order.map { try JSONDecoder().decode(Removals.self, from: $0) } },
-            saveRemovals: { [weak self] in try self?.write($0) }, accountDeleted: { [weak self] in self?.deletions.append($0) }, takeChanges: { [weak self] in await self?.inbox.run() }, rightsShrank: { [weak self] in Task { await self?.inbox.sweep() } }, now: { clock.now }, sleep: { [weak self] time in
+            saveRemovals: { [weak self] in try self?.write($0) }, accountDeleted: { [weak self] in self?.deletions.append($0); self?.wasPromised.append($1) }, takeChanges: { [weak self] in await self?.inbox.run() }, rightsShrank: { [weak self] in Task { await self?.inbox.sweep() } }, now: { clock.now }, sleep: { [weak self] time in
                 await self?.note(time)
                 // Die Pause vor einem neuen Durchgang läuft im Test nie ab, die kurzen zwischen drei Versuchen sofort.
                 if time > .seconds(9) { try await Task.sleep(for: .seconds(3600)) }

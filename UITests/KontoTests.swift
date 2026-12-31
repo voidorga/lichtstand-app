@@ -69,7 +69,7 @@ final class KontoTests: XCTestCase {
 
     /// Jeder Fehler steht über dem Knopf, und ohne Konto geht es immer weiter.
     func testStartFehler() {
-        for (fall, sentence) in [("fehler", "Die Anmeldung hat nicht geklappt."), ("ohneNetz", "Die Anmeldung hat nicht geklappt."), ("voll", "Heute entstehen keine neuen Konten mehr."), ("alterServer", "geht hier noch nicht.")] {
+        for (fall, sentence) in [("fehler", "Die Anmeldung hat nicht geklappt."), ("ohneNetz", "Du bist offline."), ("voll", "Heute entstehen keine neuen Konten mehr."), ("alterServer", "geht hier noch nicht.")] {
             let user = start(fall)
             signIn(user); user.expect(sentence, timeout: 20); show("konto-start-\(fall)", user)
             if ["fehler", "ohneNetz"].contains(fall) { signIn(user) } else { user.tap(skip) }
@@ -79,9 +79,16 @@ final class KontoTests: XCTestCase {
 
     /// Nach einer Neuinstallation ist die Anmeldung noch im Schlüsselbund.
     func testStartNachNeuinstallation() {
-        let user = start("frei")
+        var user = start("frei")
         user.expect("Du bist mit Apple angemeldet."); show("konto-start-neuinstallation", user)
         user.tap("Weiter"); user.expect("Schritt 2 von 12")
+        // Nach „Nur hier löschen“ gilt dort niemand als angemeldet, und einen Code nimmt die App nicht an.
+        user = start("wirdGeloescht")
+        user.expect("Dein Konto wird noch gelöscht"); show("konto-start-wird-geloescht", user)
+        XCTAssertFalse(user.element("Du bist mit Apple angemeldet.").exists, "Ein Konto, das gelöscht wird, gilt als angemeldet")
+        user = profile("wirdGeloescht")
+        user.expectBelow("Dein Konto wird noch gelöscht"); show("konto-wird-noch-geloescht", user)
+        for text in ["Mit Apple angemeldet", "Code eingeben", "Freigeschaltet"] { XCTAssertFalse(user.element(text).exists, "„\(text)“ steht noch da") }
     }
 
     // MARK: Profil
@@ -94,7 +101,7 @@ final class KontoTests: XCTestCase {
         XCTAssertFalse(user.element("nicht geklappt").exists, "Abbrechen gilt als Fehler")
         signIn(user); user.expect("Mit Apple angemeldet", timeout: 20); user.expect("Code eingeben"); show("konto-angemeldet", user)
         user.tap("Code eingeben"); user.expect("Er gilt für dein Konto"); show("konto-code", user)
-        for (code, sentence, name) in [("FBCDEFGH23", "Dieser Code gilt nicht", "falsch"), ("VBCDEFGH23", "Zu viele Versuche", "zu-oft"), ("NBCDEFGH23", "Du bist offline", "ohne-netz")] {
+        for (code, sentence, name) in [("FBCDEFGH23", "Dieser Code gilt nicht", "falsch"), ("VBCDEFGH23", "zu viele falsche Codes", "zu-oft"), ("NBCDEFGH23", "Du bist offline", "ohne-netz")] {
             type(code, user); user.tap("Verbinden"); user.expect(sentence, timeout: 20); show("konto-code-\(name)", user)
         }
         type("ABCDEFGH23", user); user.tap("Verbinden")
@@ -147,14 +154,23 @@ final class KontoTests: XCTestCase {
         user.tap("Abmelden"); answer("Abmelden?", with: "Erst trennen und löschen", user)
         answer("Nicht abgemeldet", with: "Verstanden", picture: "konto-nicht-abgemeldet", user)
         user.expect("Mit Apple angemeldet")
+
+        // Zweites iPhone: Ungeprüft heißt nicht „keine eigene KI“.
+        user = profile("zweites", server: "kiVerbunden")
+        user.expectBelow("Konto löschen")
+        user.tap("Abmelden"); answer("Trotzdem abmelden?", with: "Abbrechen", picture: "konto-abmelden-ungeprueft", user)
+        Bediener.release(.netz)
+        user.tap("Abmelden"); answer("Abmelden?", with: "Nur abmelden", user)
+        user.expect("Melde dich an, um Lichtstand Intelligence zu benutzen.", timeout: 20)
     }
 
-    /// Wer bei Apple abbricht, behält das Konto. Widerruft Apple nicht oder fehlt die Antwort, sagt die App es.
+    /// Wer bei Apple abbricht, behält das Konto und kann es ohne Apple löschen. Widerruft Apple nicht oder fehlt die Antwort, sagt die App es.
     func testLoeschen() {
         var user = profile("frei", more: ["-apple-haelt"])
         user.expectBelow("Konto löschen"); show("konto-ende", user)
         user.tap("Konto löschen"); answer("Konto löschen?", with: "Abbrechen", picture: "konto-loeschen", user)
-        user.tap("Konto löschen"); answer("Konto löschen?", with: "Löschen", user); apple("Abbrechen", user); user.settle()
+        user.tap("Konto löschen"); answer("Konto löschen?", with: "Löschen", user); apple("Abbrechen", user)
+        answer("Apple hat nicht bestätigt", with: "Abbrechen", picture: "konto-loeschen-ohne-apple", user)
         user.expect("Mit Apple angemeldet")
         user.tap("Konto löschen"); answer("Konto löschen?", with: "Löschen", user); apple("Fortfahren", user)
         user.expect("Konto wird gelöscht"); show("konto-wird-geloescht", user)
@@ -168,6 +184,12 @@ final class KontoTests: XCTestCase {
         user.expect("Bei Apple steht Lichtstand noch in deiner Liste", timeout: 20)
         answer("Konto gelöscht", with: "OK", picture: "konto-geloescht-apple-bleibt", user)
 
+        user = profile("frei")
+        user.expectBelow("Konto löschen")
+        user.tap("Konto löschen"); answer("Konto löschen?", with: "Löschen", user); apple("Abbrechen", user)
+        answer("Apple hat nicht bestätigt", with: "Ohne Apple löschen", user)
+        user.expect("Bei Apple steht Lichtstand noch in deiner Liste", timeout: 20); answer("Konto gelöscht", with: "OK", user)
+
         user = profile("loeschenVerloren")
         user.expectBelow("Konto löschen")
         user.tap("Konto löschen"); answer("Konto löschen?", with: "Löschen", user); apple("Fortfahren", user)
@@ -175,10 +197,14 @@ final class KontoTests: XCTestCase {
         answer("Konto gelöscht", with: "OK", user)
     }
 
-    /// In den iPhone-Einstellungen getrennt: Die App meldet sich ab und sagt es.
+    /// In den iPhone-Einstellungen getrennt: Die App meldet sich ab und sagt es. Hat sie das Konto selbst gelöscht und fehlte nur die Antwort, sagt sie das.
     func testEntzogen() {
-        let user = Bediener("einstellungen", options: ["-umbruch", "-server-nachgestellt", "text", "-apple", "entzogen"])
+        var user = Bediener("einstellungen", options: ["-umbruch", "-server-nachgestellt", "text", "-apple", "entzogen"])
         user.confirmNotice("Abgemeldet", picture: ("konto-entzogen", self))
+        user.tap("Profil, "); user.expectBelow("Melde dich an, um Lichtstand Intelligence zu benutzen.")
+
+        user = Bediener("einstellungen", options: ["-umbruch", "-server-nachgestellt", "text", "-apple", "geloescht"])
+        answer("Konto gelöscht", with: "OK", picture: "konto-geloescht-nachtraeglich", user)
         user.tap("Profil, "); user.expectBelow("Melde dich an, um Lichtstand Intelligence zu benutzen.")
     }
 

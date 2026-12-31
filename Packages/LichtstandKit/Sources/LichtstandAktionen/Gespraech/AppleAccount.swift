@@ -45,10 +45,12 @@ extension ServerProblem {
 
     /// Unter dem Apple-Knopf. `canSkip`: Auf der Startseite geht es auch ohne Konto weiter.
     public func appleText(canSkip: Bool = false) -> String {
-        let skip = canSkip ? " oder starte ohne Konto." : "."
+        let skip = canSkip ? " oder starte ohne Konto." : ".", again = canSkip ? skip : " und versuche es noch einmal."
         return switch code {
         case .signupsFull: "Heute entstehen keine neuen Konten mehr. Versuche es morgen wieder\(skip)"
         case .appleOff: "Die Anmeldung mit Apple geht hier noch nicht. Versuche es später wieder\(skip)"
+        case .tooManyTries: "Das waren zu viele Versuche. Warte ein paar Minuten\(skip)"
+        case .offline: "Du bist offline. Verbinde dich mit dem Internet\(again)"
         case .notSaved: text()
         default: "Die Anmeldung hat nicht geklappt. Versuche es noch einmal\(skip)"
         }
@@ -57,10 +59,16 @@ extension ServerProblem {
     /// Das Konto ließ sich nicht löschen, oder die Antwort fehlt.
     public func deletionText() -> String {
         switch code {
-        case .appleFailed, .invalidRequest: "Apple hat das Löschen nicht bestätigt. Nimm das Apple-Konto, mit dem du angemeldet bist, und versuche es noch einmal."
         case .notSaved: text()
         default: "Der Server hat nicht geantwortet. Prüfe dein Internet und versuche es noch einmal."
         }
+    }
+    /// Fehlt nur der Beleg von Apple: nicht angemeldet, das falsche Apple-Konto, oder Apple hat gerade eine Störung.
+    public var lacksApple: Bool { [.appleFailed, .invalidRequest].contains(code) }
+    /// Frage, wenn Apple das Löschen nicht bestätigt hat. Löschen lässt sich das Konto trotzdem, nur widerrufen kann der Server dann nicht.
+    /// `wasCancelled`: Die Person hat bei Apple abgebrochen. `isOpen`: Ein früherer Versuch hat vielleicht schon gewirkt, dann behauptet der Text nichts.
+    public static func withoutAppleText(wasCancelled: Bool, isOpen: Bool) -> String {
+        "\(isOpen ? "" : "Es ist nichts gelöscht. ")\(wasCancelled ? "" : "Nimm das Apple-Konto, mit dem du angemeldet bist. ")Ohne Apple geht es auch, dann entfernst du Lichtstand danach selbst aus deiner Liste bei Apple."
     }
     /// Hinweis nach dem Löschen, wenn Apple nicht widerrufen hat. Dann kann es nur die Person selbst.
     public static let appleRemains = "Bei Apple steht Lichtstand noch in deiner Liste. Entferne es in den iPhone-Einstellungen: dein Name, „Mit Apple anmelden“, Lichtstand, „Nicht mehr mit Apple anmelden“."

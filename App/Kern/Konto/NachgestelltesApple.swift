@@ -14,6 +14,9 @@ enum NachgestelltesApple {
         case neu, bekannt, fehler, ohneNetz, voll, alterServer
         /// Angemeldet mit Apple, ohne und mit Code. `bleibt`: Beim Löschen widerruft Apple nicht. `loeschenVerloren`: Beim ersten Löschen fehlt die Antwort.
         case angemeldet, frei, bleibt, loeschenVerloren, entzogen
+        /// Freigeschaltet. `zweites`: zweites iPhone, das die Verbindungen erst nach dem Ruf `Halt.netz` erfährt. `geloescht`: Das Löschen vor dem Start hat gewirkt,
+        /// nur die Antwort fehlte. `wirdGeloescht`: „Nur hier löschen“, und der Server ist nicht zu erreichen.
+        case zweites, geloescht, wirdGeloescht
         /// Zugang nur mit Code. `vergeben`: Das Apple-Konto gehört zu einem anderen Konto.
         case nurCode, vergeben
     }
@@ -23,13 +26,13 @@ enum NachgestelltesApple {
         guard let i = args.firstIndex(of: "-apple"), args.indices.contains(i + 1) else { return nil }
         return Fall(rawValue: args[i + 1])
     }()
-    nonisolated static var hasAppleAccount: Bool { fall.map { [.angemeldet, .frei, .bleibt, .loeschenVerloren, .entzogen].contains($0) } ?? false }
+    nonisolated static var hasAppleAccount: Bool { fall.map { [.angemeldet, .frei, .bleibt, .loeschenVerloren, .entzogen, .zweites, .geloescht, .wirdGeloescht].contains($0) } ?? false }
     /// Ein Zugang ist beim Start schon da.
     nonisolated static var isSignedIn: Bool { hasAppleAccount || fall == .nurCode || fall == .vergeben }
     nonisolated static var needsInvite: Bool { [.angemeldet, .bleibt, .loeschenVerloren, .entzogen].contains(fall) }
 
     /// Was der Schlüsselbund dazu weiß.
-    nonisolated static var savedFields: String { hasAppleAccount ? #","user":"konto","appleUser":"apple-test","needsInvite":\#(needsInvite)"# : fall == nil ? "" : #","user":"konto""# }
+    nonisolated static var savedFields: String { hasAppleAccount ? #","user":"konto","appleUser":"apple-test","needsInvite":\#(needsInvite)\#(fall == .geloescht ? ",\"deletingSince\":0" : "")"# : fall == nil ? "" : #","user":"konto""# }
 
     static let answer = AppleProof(token: "test", nonce: "test", user: "apple-test").map { AppleAntwort(proof: $0, firstName: "Kim") }
 
@@ -64,7 +67,9 @@ enum NachgestelltesKonto {
     /// Mit `-apple-haelt` wartet jede Antwort auf den Ruf `Halt.antwort`.
     static var isHeld: Bool { Pruefansicht.arguments.contains("-apple-haelt") }
     nonisolated(unsafe) private static var isLinked = NachgestelltesApple.hasAppleAccount, needsInvite = NachgestelltesApple.needsInvite
-    nonisolated(unsafe) private static var hasFailed = false, isGone = false
+    nonisolated(unsafe) private static var hasFailed = false, isGone = NachgestelltesApple.fall == .geloescht
+    /// Das Konto gibt es nicht mehr. Dann kennt der Server auch die Anmeldung nicht.
+    static var hasNoAccount: Bool { isGone }
 
     static var fields: [String: JSONValue] { ["needs_invite": .bool(needsInvite), "apple": .bool(isLinked)] }
 
@@ -103,9 +108,10 @@ enum NachgestelltesKonto {
             }
         case .delete:
             if isGone { return .json(401, ["type": "error", "code": "unauthorized"]) }
+            if fall == .wirdGeloescht { return .fail(.notConnectedToInternet) }
             isGone = true
             if fall == .loeschenVerloren { return .fail(.networkConnectionLost) }
-            return .json(200, ["apple_revoked": .bool(fall != .bleibt)])
+            return .json(200, ["apple_revoked": .bool(fall != .bleibt && body["authorization_code"] != nil)])
         }
     }
     private static let token: JSONValue = ["access_token": "neu", "refresh_token": "neu", "expires_in": 3600, "user": ["id": "konto"]]

@@ -12,8 +12,8 @@ public struct SyncHost: Sendable {
     /// Der Löschauftrag hat eine eigene Datei. Beides wirft, wenn sie gerade nicht zugänglich ist.
     var readRemovals: @MainActor @Sendable () throws -> Removals?
     var saveRemovals: @MainActor @Sendable (Removals) throws -> Void
-    /// Das Konto ist nach „Nur hier löschen“ jetzt auch auf dem Server weg.
-    var accountDeleted: @MainActor @Sendable (AccountDeletion) -> Void
+    /// Das Konto ist auf dem Server weg, und das hat sich erst nachträglich gezeigt. `wasPromised`: nach „Nur hier löschen“, sonst fehlte nur die Antwort.
+    var accountDeleted: @MainActor @Sendable (AccountDeletion, _ wasPromised: Bool) -> Void
     /// Der Server nimmt die Anmeldung nicht mehr an. Das zeigt sich oft im Hintergrund, während eine ganz andere Seite offen ist.
     var signInLost: @MainActor @Sendable () -> Void
     /// Holt vor dem Übertragen, was eine verbundene KI ändern möchte. So enthält die neue Kopie es schon.
@@ -24,7 +24,7 @@ public struct SyncHost: Sendable {
 
     public init(isBlocked: @escaping @MainActor @Sendable () -> Bool, values: @escaping @MainActor @Sendable () async throws -> ReadContext?, save: @escaping @MainActor @Sendable (SyncState) -> Void,
                 readRemovals: @escaping @MainActor @Sendable () throws -> Removals?, saveRemovals: @escaping @MainActor @Sendable (Removals) throws -> Void,
-                accountDeleted: @escaping @MainActor @Sendable (AccountDeletion) -> Void = { _ in }, signInLost: @escaping @MainActor @Sendable () -> Void = {},
+                accountDeleted: @escaping @MainActor @Sendable (AccountDeletion, _ wasPromised: Bool) -> Void = { _, _ in }, signInLost: @escaping @MainActor @Sendable () -> Void = {},
                 takeChanges: @escaping @MainActor @Sendable () async -> Void = {}, rightsShrank: @escaping @MainActor @Sendable () -> Void = {},
                 now: @escaping @Sendable () -> Date = { Date() }, sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }) {
         self.isBlocked = isBlocked; self.values = values; self.save = save; self.readRemovals = readRemovals; self.saveRemovals = saveRemovals
@@ -114,6 +114,14 @@ public final class SyncEngine {
     /// Dort besteht etwas, oder es könnte dort etwas bestehen.
     public var hasSomething: Bool { state.hasConsent || state.hasCopy || isStopping || isUnchecked }
     private var hasDeletions: Bool { removals.order != nil }
+
+    /// Was vor dem Abmelden über die eigene KI feststeht. `unknown`: Der Server ließ sich nicht fragen. Das ist nie dasselbe wie „keine“.
+    public enum OwnAI: Sendable, Equatable { case absent, connected, unknown }
+    public func checkOwnAI() async -> OwnAI {
+        // Ohne zugeordnete Anmeldung oder Liste weiß dieses iPhone nichts, etwa gleich nach dem Anmelden auf einem zweiten.
+        if state.signIn == nil || isUnchecked { await loadConnections() }
+        return state.signIn == nil || isUnchecked ? .unknown : hasSomething ? .connected : .absent
+    }
     private var hasWithdrawnRights: Bool { (state.connections ?? []).contains(where: \.isWaitingForServer) }
     /// Von früher liegt dort vielleicht eine Kopie, die niemand liest und zu der es hier keine Freigabe gibt. Sie geht von selbst weg.
     /// In einem Konto mit Apple kann sie von einem anderen iPhone stammen. Dort räumt nur auf, wer sie selbst angelegt hat.
@@ -166,10 +174,15 @@ public final class SyncEngine {
     /// aus der Sicherung eines anderen iPhones oder ist die Anmeldung weg, geht damit nichts mehr hinaus.
     private func attach() async throws {
         try readRemovals()
-        let found = try await session.signIn()
+        var found = try await session.signIn()
+        if found?.isGone == true, let result = try await session.finishDeletion() {
+            // Mit dem Konto sind Kopie und Verbindungen weg. Davor warnt die App nicht mehr, und einen Auftrag gibt es auch nicht mehr.
+            accountIsDeleted(result, wasPromised: isDeletingAccount)
+            found = try await session.signIn()
+        }
         if hasExpired != (found?.isExpired == true) { hasExpired.toggle(); if hasExpired { host.rightsShrank() } }
-        // Nie eine eigene KI eingerichtet: Dann gibt es nach dem Ablaufen auch nichts mehr zu prüfen.
-        if let found, found.isExpired, !found.hadCopy, state.signIn == found.id, isUnchecked, removals.order == nil { change { $0 = SyncState(signIn: found.id, connections: []) } }
+        // Nie eine eigene KI eingerichtet: Dann gibt es nach dem Ablaufen auch nichts mehr zu prüfen. In einem Konto mit Apple kann es ein anderes iPhone gewesen sein.
+        if let found, found.isExpired, !found.hadCopy, found.account == nil, state.signIn == found.id, isUnchecked, removals.order == nil { change { $0 = SyncState(signIn: found.id, connections: []) } }
         // Mit abgelaufener Anmeldung lässt sich der Rest nicht mehr löschen.
         let isLost = found?.isExpired == true && isStopping
         let losesOrder = removals.order.map { $0.signIn != found?.id || isLost } ?? false, losesState = state.signIn.map { $0 != found?.id || isLost } ?? false
@@ -177,10 +190,10 @@ public final class SyncEngine {
         // Die Anmeldung gab es schon, der Stand fehlt: Was dort besteht, sagt nur der Server.
         if state.signIn == nil, let found, !found.isExpired {
             change { $0 = SyncState(signIn: found.id, account: found.account, mayHoldOldCopy: true); $0.wasSetUp = found.hadCopy }
-            if let account = found.account, removals.leftover?.account == account {
+            if let account = found.account, let left = removals.leftover, left.account == account {
                 // Zurück im selben Konto: Was damals blieb, ist wieder erreichbar, und verlangtes Löschen läuft weiter.
                 note { $0.resume(found.id, account) }
-                change { $0.wasSetUp = true }
+                if left.isFromHere { change { $0.wasSetUp = true } }
             }
         }
         // Gerade mit Apple verknüpft: dieselbe Anmeldung, jetzt mit einem Konto dahinter.
@@ -199,10 +212,12 @@ public final class SyncEngine {
     /// Kopie und Verbindungen bestehen weiter, sind von hier aber nicht mehr zu erreichen. Das sagt die App, bis der Nutzer es gelesen hat.
     /// `found`: was jetzt im Schlüsselbund liegt. Ist es abgelaufen, gilt der Hinweis dafür schon als gegeben.
     private func leaveBehind(_ found: ServerSession.SignIn?) {
-        let isKnown = state.hasCopy || removals.order?.hasCopy == true, isThere = isKnown || (state.mayHoldOldCopy && !state.hasConsent && state.wasSetUp)
+        // Auf einem weiteren iPhone mit demselben Apple-Konto, und die Liste kam nie an: Dort kann die eigene KI eines anderen iPhones verbunden sein.
+        let isElsewhere = state.account != nil && !state.wasSetUp && state.connections == nil
+        let isKnown = state.hasCopy || removals.order?.hasCopy == true, isThere = isKnown || (state.mayHoldOldCopy && !state.hasConsent && (state.wasSetUp || isElsewhere))
         let until = ([state.lastSent, removals.order?.lastSent].compactMap { $0 }.max() ?? host.now()).addingTimeInterval(SyncText.keepingTime)
         let account = state.account
-        note { $0.giveUp(until: isThere && until > host.now() ? until : nil, isUnsure: !isKnown, account: account) }
+        note { $0.giveUp(until: isThere && until > host.now() ? until : nil, isUnsure: !isKnown, isFromHere: isKnown || !isElsewhere, account: account) }
         restart()
         change { $0 = found.map { $0.isExpired ? SyncState(signIn: $0.id, account: $0.account, connections: []) : SyncState() } ?? SyncState() }
     }
@@ -212,6 +227,9 @@ public final class SyncEngine {
         upload?.cancel(); pause?.cancel()
         problem = nil; connectionProblem = nil; account = nil; failures = 0
     }
+
+    /// Gleich nach dem Anmelden mit Apple: ordnet Stand, Hinweis und Auftrag der neuen Anmeldung zu, ohne auf den nächsten Durchgang zu warten.
+    public func takeSignIn() async { try? await attach() }
 
     /// Nach einem neuen Einladungscode: ein neues, leeres Konto. Auswahl und Zustimmung von vorher gelten dafür nicht.
     public func startOver() async throws {
@@ -224,6 +242,27 @@ public final class SyncEngine {
     public func forget(isDeleted: Bool) async {
         if isDeleted { restart(); note { $0.confirmAccount() }; change { $0 = SyncState() } }
         try? await attach()
+    }
+
+    private func accountIsDeleted(_ result: AccountDeletion, wasPromised: Bool) {
+        restart()
+        if isWithdrawing { hasWithdrawn = true }
+        note { $0.confirmAccount() }
+        change { $0 = SyncState() }
+        hasConfirmedStop = true
+        host.accountDeleted(result, wasPromised)
+    }
+
+    /// Ging ein Löschen des Kontos hinaus und fehlt die Antwort, fragt es den Server, ob es das Konto noch gibt. Ist es weg, meldet es das über
+    /// `SyncHost.accountDeleted`. `false`: noch offen, etwa ohne Netz. Dann sagt die App weder „gelöscht“ noch „abgemeldet“.
+    public func settleDeletion() async -> Bool {
+        do {
+            guard let found = try await session.signIn(), found.isDeleting else { return true }
+            // Antwortet das Konto, gibt es das noch, und das Kennzeichen ist wieder weg.
+            if !found.isGone { _ = try? await session.account() }
+            try await attach()
+            return try await session.signIn()?.isDeleting != true
+        } catch { return false }
     }
 
     // MARK: Freigeben
@@ -591,12 +630,7 @@ public final class SyncEngine {
         if removals.order?.hasAccount == true {
             let signIn = removals.order?.signIn, result = try await trying { try await session.deleteAccount(only: signIn) }
             guard started == round else { return }
-            restart()
-            if isWithdrawing { hasWithdrawn = true }
-            note { $0.confirmAccount() }
-            change { $0 = SyncState() }
-            hasConfirmedStop = true
-            host.accountDeleted(result)
+            accountIsDeleted(result, wasPromised: true)
             return
         }
         if removals.order?.hasEverything == true {

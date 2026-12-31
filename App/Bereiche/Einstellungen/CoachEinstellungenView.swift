@@ -194,7 +194,10 @@ struct CoachEinstellungenView: View {
                 if isDeleted { model.tell("Dein Zugang auf dem Server ist gelöscht\(hadCopy ? ", auch die Kopie für deine eigene KI und jede Verbindung zu ihr" : "").", title: "Verbindung gelöscht") }
                 else { model.tell(ServerZugang.accountRemains, title: "Nur hier gelöscht") }
             } catch {
-                model.tell("Die Verbindung besteht noch. \((error as? ServerProblem ?? ServerProblem(.unavailable)).text())", title: "Nicht gelöscht")
+                let problem = error as? ServerProblem ?? ServerProblem(.unavailable)
+                // Fehlt nur die Antwort, weiß niemand, ob die Verbindung noch besteht.
+                if server.isDeletionOpen, problem.code != .offline { model.tell(problem.deletionText(), title: "Löschen nicht bestätigt") }
+                else { model.tell("Die Verbindung besteht noch. \(problem.text())", title: "Nicht gelöscht") }
             }
         }
     }

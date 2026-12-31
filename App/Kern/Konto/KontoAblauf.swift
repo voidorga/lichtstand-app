@@ -4,8 +4,10 @@ import Observation
 /// Anmelden, Abmelden und Löschen mit Apple. Startseite, Profil und die Einrichtungen benutzen dieselben Schritte.
 @MainActor @Observable
 final class KontoAblauf {
-    enum Step { case signingIn, signingOut, deleting }
-    enum Deletion { case cancelled, done(AccountDeletion), failed(ServerProblem) }
+    /// `checking`: vor der Frage zum Abmelden. `confirming`: Apples Blatt ist offen, gelöscht wird noch nichts.
+    enum Step { case signingIn, checking, signingOut, confirming, deleting }
+    /// `unconfirmed`: Apple hat nicht bestätigt. `wasCancelled`: Die Person hat dort abgebrochen. Gelöscht wird dann nur nach einer eigenen Frage.
+    enum Deletion { case ignored, unconfirmed(wasCancelled: Bool), done(AccountDeletion), failed(ServerProblem) }
 
     private(set) var step: Step?
     /// Warum die letzte Anmeldung nicht ging. Steht am Knopf von Apple.
@@ -29,6 +31,15 @@ final class KontoAblauf {
         }
     }
 
+    /// Ob eine eigene KI verbunden ist. Auf einem zweiten iPhone weiß das nur der Server. `nil`: Es läuft schon etwas.
+    func checkOwnAI() async -> SyncEngine.OwnAI? {
+        guard step == nil else { return nil }
+        guard let engine = Abgleich.shared.engine else { return .absent }
+        step = .checking
+        defer { step = nil }
+        return await engine.checkOwnAI()
+    }
+
     /// `separates`: vorher die Kopie auf dem Server löschen und jede eigene KI trennen. Klappt das nicht, bleibt die Anmeldung bestehen.
     func signOut(separates: Bool, _ model: AppModel) async {
         guard step == nil else { return }
@@ -44,16 +55,26 @@ final class KontoAblauf {
         }
     }
 
-    /// Fragt zuerst Apple. Wer dort abbricht, bleibt angemeldet, und es ist nichts gelöscht.
-    func delete(_ model: AppModel) async -> Deletion {
-        guard step == nil else { return .cancelled }
+    /// Fragt zuerst Apple. Wer dort abbricht, bleibt angemeldet, und es ist nichts gelöscht. `withoutApple`: Die Person will es ohne diese Bestätigung,
+    /// dann kann der Server bei Apple nichts widerrufen.
+    func delete(_ model: AppModel, withoutApple: Bool = false) async -> Deletion {
+        guard step == nil else { return .ignored }
+        // Gesperrt ist schon vor Apples Blatt, sonst öffnete ein zweiter Tipp noch eins.
+        step = withoutApple ? .deleting : .confirming
         defer { step = nil }
-        do {
-            guard let confirmation = try await AppleAnmeldung.confirmDeletion() else { return .cancelled }
+        var confirmation: AppleConfirmation?
+        if !withoutApple {
+            do { confirmation = try await AppleAnmeldung.confirmDeletion() } catch { return .unconfirmed(wasCancelled: false) }
+            guard confirmation != nil else { return .unconfirmed(wasCancelled: true) }
             step = .deleting
+        }
+        do {
             let result = try await ServerZugang.shared.deleteAppleAccount(confirmation)
             model.answerWithoutClaude()
             return .done(result)
-        } catch { return .failed(error as? ServerProblem ?? ServerProblem(.unavailable)) }
+        } catch {
+            let problem = error as? ServerProblem ?? ServerProblem(.unavailable)
+            return problem.lacksApple && !withoutApple ? .unconfirmed(wasCancelled: false) : .failed(problem)
+        }
     }
 }

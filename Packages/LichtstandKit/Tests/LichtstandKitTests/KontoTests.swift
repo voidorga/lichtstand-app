@@ -33,7 +33,8 @@ private final class AccountServer: ServerTransport, TokenStore, @unchecked Senda
     /// Wie nach dem Update aus einer Fassung, die das Konto nicht kannte.
     func forgetUser() { lock.withLock { token?.user = nil } }
 
-    func session(isAllowed: Bool = true) -> ServerSession { ServerSession(transport: self, store: self, isAllowed: { isAllowed }) }
+    /// `later`: So viele Sekunden nach jetzt.
+    func session(isAllowed: Bool = true, later: TimeInterval = 0) -> ServerSession { ServerSession(transport: self, store: self, isAllowed: { isAllowed }, now: { Date().addingTimeInterval(later) }) }
 
     func send(_ request: ServerRequest) async throws -> ServerResponse {
         let kind = request.call.kind
@@ -111,6 +112,7 @@ private final class AccountServer: ServerTransport, TokenStore, @unchecked Senda
     }
 }
 
+private actor Flag { private(set) var isOn = false; func set(_ new: Bool) { isOn = new } }
 private func proof(_ user: String = "eva", nonce: String = "roh") throws -> AppleProof { try #require(AppleProof(token: user, nonce: nonce, user: user)) }
 private func code(_ text: String = "ABCDE-FGH23") throws -> InviteCode { try #require(InviteCode(text)) }
 
@@ -201,7 +203,10 @@ private func code(_ text: String = "ABCDE-FGH23") throws -> InviteCode { try #re
                 #expect(text.hasSuffix(canSkip ? " oder starte ohne Konto." : ".") && !text.contains("ID token"), "\(text)")
             }
         }
-        #expect(ServerProblem(.offline).appleText() == "Die Anmeldung hat nicht geklappt. Versuche es noch einmal.")
+        #expect(ServerProblem(.unavailable).appleText() == "Die Anmeldung hat nicht geklappt. Versuche es noch einmal.")
+        #expect(ServerProblem(.offline).appleText() == "Du bist offline. Verbinde dich mit dem Internet und versuche es noch einmal.")
+        #expect(ServerProblem(.offline).appleText(canSkip: true) == "Du bist offline. Verbinde dich mit dem Internet oder starte ohne Konto.")
+        #expect(ServerProblem(.tooManyTries).appleText() == "Das waren zu viele Versuche. Warte ein paar Minuten.")
         #expect(ServerProblem(.signupsFull).appleText(canSkip: true) == "Heute entstehen keine neuen Konten mehr. Versuche es morgen wieder oder starte ohne Konto.")
     }
 
@@ -341,15 +346,77 @@ private func code(_ text: String = "ABCDE-FGH23") throws -> InviteCode { try #re
         server.revoke()
         await #expect(throws: ServerProblem(.unauthorized)) { try await session.deleteAccount() }
         #expect(await session.access() == .expired && server.accounts.count == 1)
-        // Antwortet das Konto nach einem Löschen ohne Antwort noch, war es nicht gelöscht.
+        // Antwortet das Konto lange nach einem Löschen ohne Antwort noch, war es nicht gelöscht. Gleich danach heißt das nichts: Der Server kann noch dabei sein.
         try await session.continueWithApple(proof())
         server.refusals[.deleteAccount] = [(-1, "")]
         await #expect(throws: ServerProblem(.interrupted)) { try await session.deleteAccount() }
-        #expect(server.stored?.isDeleting == true)
         _ = try await session.account()
-        #expect(server.stored?.isDeleting == nil)
+        #expect(try await session.signIn()?.isDeleting == true)
+        let later = server.session(later: 600)
+        _ = try await later.account()
+        #expect(try await later.signIn()?.isDeleting == false && server.stored?.deletingSince == nil)
         server.revoke()
-        await #expect(throws: ServerProblem(.unauthorized)) { try await session.deleteAccount() }
+        await #expect(throws: ServerProblem(.unauthorized)) { try await later.deleteAccount() }
+        #expect(server.accounts.count == 1)
+    }
+
+    /// Endet die App mitten im Löschen oder antwortet der Server mit einer Störung, weiß es der nächste Start trotzdem.
+    @Test func loeschenIstVorherGesichert() async throws {
+        let server = AccountServer(), session = server.session()
+        try await session.continueWithApple(proof())
+        let known = Flag()
+        server.before[.deleteAccount] = { await known.set((try? await server.session().signIn()?.isDeleting) == true) }
+        #expect(try await session.deleteAccount(AppleConfirmation("beleg")) == .complete)
+        #expect(await known.isOn, "Gesichert, bevor es hinausging")
+        // Eine Störung bestätigt nichts und schließt nichts aus.
+        server.before = [:]
+        for status in [500, 502, 503] {
+            try await session.continueWithApple(proof())
+            server.refusals[.deleteAccount] = [(status, "")]
+            await #expect(throws: ServerProblem(.unavailable)) { try await session.deleteAccount(AppleConfirmation("beleg")) }
+            #expect(try await server.session().signIn()?.isDeleting == true && server.accounts.count == 1, "\(status)")
+            // Der Server hatte doch gelöscht. Nach einem Neustart zeigt es sich bei der ersten Anfrage.
+            server.accounts = [:]; server.revoke()
+            let next = server.session()
+            await #expect(throws: ServerProblem(.unauthorized)) { try await next.account() }
+            #expect(try await next.signIn()?.isGone == true, "\(status)")
+            #expect(try await next.finishDeletion() == .appleRemains, "\(status)")
+            #expect(server.stored == nil)
+        }
+        // Lässt es sich nicht sichern, geht nichts hinaus.
+        try await session.continueWithApple(proof())
+        _ = try await session.signIn()
+        let before = server.kinds.filter { $0 == .deleteAccount }.count
+        server.isLocked = true
+        await #expect(throws: ServerProblem(.notSaved)) { try await session.deleteAccount() }
+        server.isLocked = false
+        #expect(server.kinds.filter { $0 == .deleteAccount }.count == before && server.accounts.count == 1)
+    }
+
+    /// Nur eine Bestätigung löscht hier etwas. Was der Server ablehnt, hinterlässt auch keinen offenen Versuch.
+    @Test func nichtGefundenIstKeineBestaetigung() async throws {
+        let server = AccountServer(), session = server.session()
+        try await session.continueWithApple(proof())
+        for (status, body, expected) in [(404, #"{"type":"error","code":"not_found"}"#, ServerProblem.Code.unavailable), (404, "", .unavailable), (400, #"{"type":"error","code":"invalid_request"}"#, .invalidRequest), (429, "", .unavailable)] {
+            server.refusals[.deleteAccount] = [(status, body)]
+            await #expect(throws: ServerProblem(expected), "\(status)") { try await session.deleteAccount(AppleConfirmation("beleg")) }
+            let left = try #require(try await session.signIn())
+            #expect(!left.isExpired && !left.isDeleting && server.accounts.count == 1, "\(status)")
+        }
+    }
+
+    /// Wer sich bei Apple nicht bestätigen kann, löscht ohne Beleg. Danach sagt die App, was bei Apple noch steht.
+    @Test func loeschenOhneBestaetigungVonApple() async throws {
+        let server = AccountServer(), session = server.session()
+        try await session.continueWithApple(proof())
+        server.refusals[.deleteAccount] = [(400, #"{"type":"error","code":"invalid_request"}"#)]
+        await #expect(throws: ServerProblem(.invalidRequest)) { try await session.deleteAccount(AppleConfirmation("falsch")) }
+        #expect(ServerProblem(.invalidRequest).lacksApple && ServerProblem(.appleFailed).lacksApple && !ServerProblem(.offline).lacksApple)
+        #expect(try await session.deleteAccount() == .appleRemains && server.accounts.isEmpty && server.requests.last?.call.content == nil)
+        for wasCancelled in [true, false] {
+            #expect(ServerProblem.withoutAppleText(wasCancelled: wasCancelled, isOpen: false).hasPrefix("Es ist nichts gelöscht. "))
+            #expect(!ServerProblem.withoutAppleText(wasCancelled: wasCancelled, isOpen: true).contains("nichts gelöscht"), "Offen heißt nicht „nichts gelöscht“")
+        }
     }
 
     /// Ein alter Auftrag löscht nie ein Konto, bei dem sich gerade jemand neu angemeldet hat.
@@ -390,7 +457,7 @@ private func code(_ text: String = "ABCDE-FGH23") throws -> InviteCode { try #re
     /// Ein Zugang aus der Fassung davor bleibt lesbar.
     @Test func alterZugangBleibtLesbar() throws {
         let token = try JSONDecoder().decode(ServerToken.self, from: Data(#"{"access":"a","refresh":"r","expires":0,"isExpired":false,"signIn":"x"}"#.utf8))
-        #expect(token.account == nil && token.needsInvite == nil && token.isDeleting == nil)
+        #expect(token.account == nil && token.needsInvite == nil && token.deletingSince == nil)
     }
 }
 
@@ -478,6 +545,93 @@ private func code(_ text: String = "ABCDE-FGH23") throws -> InviteCode { try #re
         phone.server.areas = ["sleep": [:]]
         try await signedIn(phone)
         #expect(phone.engine.state.connections == [] && phone.server.areas.count == 1 && phone.server.count(.deleteCopy) == 0)
+    }
+
+    /// Zweites iPhone: Ob eine eigene KI verbunden ist, weiß nur der Server. Ungeprüft gilt nie als „keine“, und der Hinweis bleibt nach dem Abmelden.
+    @Test func zweitesIPhoneFragtVorDemAbmelden() async throws {
+        let phone = Phone(SyncState())
+        try phone.server.delete()
+        phone.server.areas = ["sleep": [:]]; phone.server.connections = [CopyServer.writer()]
+        phone.server.refusals[.connections] = Array(repeating: (0, ""), count: 4)
+        try await signedIn(phone)
+        #expect(await phone.engine.checkOwnAI() == .unknown)
+        try await phone.session.signOut().value
+        await phone.engine.forget(isDeleted: false)
+        let left = try #require(phone.engine.leftover), text = SyncText.leftover(left, calendar: berlin)
+        #expect(left.isUnsure && left.isReachable && text.contains("konnte Lichtstand nicht prüfen") && text.contains("demselben Apple-Konto"), "\(text)")
+        try phone.restart()
+        #expect(phone.engine.leftover == left)
+
+        // Mit Netz sagt es der Server. Von selbst geht auch jetzt nichts weg, es gehört vielleicht einem anderen iPhone.
+        phone.server.refusals = [:]
+        try await phone.session.continueWithApple(proof())
+        #expect(await phone.engine.checkOwnAI() == .connected && phone.engine.leftover == nil)
+        phone.server.connections = []
+        await phone.engine.loadConnections(); await phone.engine.run()
+        #expect(await phone.engine.checkOwnAI() == .absent && phone.server.areas.count == 1 && phone.server.count(.deleteCopy) == 0)
+    }
+
+    /// Läuft die Anmeldung auf dem zweiten iPhone ab, bevor es geprüft hat, heißt das dort nicht „keine eigene KI“.
+    @Test func zweitesIPhoneAbgelaufen() async throws {
+        let phone = Phone(SyncState())
+        try phone.server.delete()
+        phone.server.refusals[.connections] = [(0, "")]
+        try await signedIn(phone)
+        phone.server.expire(hadCopy: nil); try phone.restart()
+        #expect(await phone.engine.checkOwnAI() == .unknown)
+    }
+
+    /// Die Antwort auf das Löschen ging verloren: Beim nächsten Öffnen sagt die App, dass das Konto weg ist, und warnt nicht mehr vor der Kopie.
+    @Test func geloeschtOhneAntwort() async throws {
+        for (name, isStoerung) in [("Antwort verloren", false), ("5xx", true)] {
+            let phone = Phone()
+            phone.server.connections = [CopyServer.writer()]
+            await phone.share([.sleep]); try await signedIn(phone)
+            if isStoerung { phone.server.refusals[.deleteAccount] = [(500, "internal")] } else { phone.server.lostReplies[.deleteAccount] = 1 }
+            await #expect(throws: ServerProblem.self) { try await phone.session.deleteAccount(AppleConfirmation("beleg")) }
+            try phone.restart()
+            // Ohne Netz bleibt es offen, und die App behauptet nichts.
+            phone.offline(.account, 1)
+            #expect(await phone.engine.settleDeletion() == false && phone.deletions.isEmpty, "\(name)")
+            phone.server.refusals[.account] = [(401, "unauthorized")]; phone.server.isRefreshRefused = true
+            #expect(await phone.engine.settleDeletion(), "\(name)")
+            #expect(phone.deletions == [.appleRemains] && phone.engine.leftover == nil && !phone.engine.hasSomething, "\(name)")
+            #expect(try await phone.session.signIn() == nil)
+            try phone.restart(); await phone.engine.run()
+            #expect(phone.deletions.count == 1 && phone.engine.leftover == nil, "\(name): Einmal reicht")
+        }
+    }
+
+    /// Dasselbe, wenn es zuerst eine ganz andere Anfrage merkt, und mit offenem Auftrag nach „Nur hier löschen“.
+    @Test func geloeschtZeigtSichNebenbei() async throws {
+        for promised in [false, true] {
+            let phone = Phone()
+            await phone.share([.sleep]); try await signedIn(phone)
+            phone.server.lostReplies[.deleteAccount] = 1
+            await #expect(throws: ServerProblem(.interrupted)) { try await phone.session.deleteAccount() }
+            try phone.restart()
+            phone.server.isRefreshRefused = true
+            if promised {
+                phone.server.refusals[.deleteAccount] = [(401, "unauthorized")]
+                try await phone.engine.stopEverything(deletesAccount: true); await phone.engine.run()
+            } else {
+                phone.server.refusals[.connections] = [(401, "unauthorized")]
+                await phone.engine.loadConnections()
+            }
+            #expect(phone.deletions == [.appleRemains] && phone.wasPromised == [promised] && phone.engine.leftover == nil && !phone.engine.isStopping && !phone.engine.state.hasConsent)
+        }
+    }
+
+    /// „Nicht gefunden“ ist auch für den Auftrag nach „Nur hier löschen“ keine Bestätigung.
+    @Test func auftragBleibtBeiNichtGefunden() async throws {
+        let phone = Phone()
+        await phone.share([.sleep]); try await signedIn(phone)
+        phone.server.refusals[.deleteAccount] = Array(repeating: (404, "not_found"), count: 3)
+        try await phone.engine.stopEverything(deletesAccount: true); await phone.engine.run()
+        #expect(phone.engine.isDeletingAccount && phone.deletions.isEmpty && phone.server.areas.count == 1)
+        #expect(try await phone.session.signIn() != nil)
+        await phone.engine.run()
+        #expect(!phone.engine.isDeletingAccount && phone.deletions.count == 1 && phone.server.areas.isEmpty)
     }
 
     /// Läuft die Anmeldung mit Apple ab, verspricht die App nicht zu wenig: Danach geht das Löschen wieder.
