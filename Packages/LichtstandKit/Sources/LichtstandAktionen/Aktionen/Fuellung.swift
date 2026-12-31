@@ -136,9 +136,9 @@ public extension CoachValues {
 }
 
 public extension PlanSource {
-    /// Alter in ganzen Jahren, Geschlecht und was trainiert wurde. Eine eigene Übung mit geschütztem Namen fehlt ganz.
+    /// Alter in ganzen Jahren, Geschlecht und was trainiert wurde, nie das Ziel aus dem Profil. Eine eigene Übung mit geschütztem Namen fehlt ganz.
     init(_ own: UserCollections) {
-        let facts = ChatFacts(own, page: nil, valuesFrom: nil, usesMemory: false)
+        let facts = ChatFacts(own, page: nil, valuesFrom: nil, consent: ClaudeConsent(), usesMemory: false)
         self.init(ageYears: facts.ageYears, sex: facts.sex, sessions: own.sessions.filter { $0.end != nil }.map(\.shareable),
                   customExercises: own.customExercises.map(\.shareable).filter { !$0.name.isEmpty }, routines: own.routines.map(\.shareable))
     }
