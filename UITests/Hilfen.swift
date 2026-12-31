@@ -165,11 +165,11 @@ struct Bediener {
         guard let end = workingTime(), end.clock > start.clock else { return nil }
         return (end.work - start.work) / (end.clock - start.clock)
     }
-    /// Was seit dem Start beim Rollen neu entstand: nachgestellte Neigungen, dabei gemalte Glaskanten, Blöcke des Motivs und wie oft derselbe Block höchstens entstand.
-    func drawings() -> (tilts: Int, rims: Int, blocks: Int, most: Int, charts: Int)? {
+    /// Was seit dem Start beim Rollen neu entstand: nachgestellte Neigungen, dabei gemalte Glaskanten, Blöcke des Motivs wie oft derselbe Block höchstens entstand, wie oft ein lebendiges Diagramm rechnete, und alle fertigen Bilder von Diagrammen.
+    func drawings() -> (tilts: Int, rims: Int, blocks: Int, most: Int, charts: Int, pictures: Int)? {
         guard let part = report()?.components(separatedBy: "Gerollt ").last else { return nil }
         let numbers = part.components(separatedBy: CharacterSet.decimalDigits.inverted).compactMap { Int($0) }
-        return numbers.count >= 5 ? (numbers[0], numbers[1], numbers[2], numbers[3], numbers[4]) : nil
+        return numbers.count >= 6 ? (numbers[0], numbers[1], numbers[2], numbers[3], numbers[4], numbers[5]) : nil
     }
 
     private func workingTime() -> (work: Double, clock: Double)? {

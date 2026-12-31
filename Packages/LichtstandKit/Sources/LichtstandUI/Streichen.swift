@@ -28,40 +28,30 @@ public extension View {
     /// `selection` ist die Stelle unter dem Finger und nach dem Loslassen wieder `nil`. `point` rechnet der Aufrufer daraus, meist der nächste Messwert.
     /// Senkrechtes Rollen und ein kurzer Tipp gehen durch: Das Diagramm darf auf einer Karte liegen, die beim Antippen etwas öffnet.
     /// Über dem Diagramm `ScrubPoint.labelRoom` Punkte frei lassen. Eine feste Höhe direkt an `Chart` vor `scrub` setzen, sonst geht der zusätzliche Platz in großer Schrift vom Diagramm ab.
-    /// `asPicture`: Ohne Finger zeigt das Diagramm ein fertiges Bild von sich. Swift Charts baute es sonst in den ersten Sekunden nach dem Öffnen beim Rollen
-    /// oft bei jedem Bild neu auf, und die Seite ruckelte. Nur für Diagramme, deren Beschreibung für VoiceOver außen steht (`chartSummary`), das Bild hat keine eigene.
+    /// `asPicture`: Solange die Seite rollt (`reportsRolling`), zeigt das Diagramm ein fertiges Bild von sich. Swift Charts baute es sonst in den ersten Sekunden
+    /// nach dem Öffnen oft bei jedem Schritt neu auf, und die Seite ruckelte. Nur für Diagramme, deren Beschreibung für VoiceOver außen steht (`chartSummary`).
     func scrub(_ selection: Binding<Date?>, at point: ScrubPoint?, asPicture: Bool = false) -> some View {
         Scrub(chart: self, selection: selection, point: point, turn: asPicture ? UUID() : nil)
     }
 }
 
 private struct Scrub<Plot: View>: View {
-    /// Wo die Zeichenfläche liegt und welche Zeit sie zeigt. Damit gilt die Geste auch, solange nur das Bild da ist.
-    struct Place: Equatable {
-        let plot: CGRect, start: Date, end: Date
-
-        init?(_ proxy: ChartProxy, _ geo: GeometryProxy) {
-            guard let anchor = proxy.plotFrame else { return nil }
-            // Ohne die winzigen Rechenfehler, die mit der Lage auf dem Bildschirm schwanken.
-            func even(_ value: CGFloat) -> CGFloat { (value * 100).rounded() / 100 }
-            let raw = geo[anchor], plot = CGRect(x: even(raw.minX), y: even(raw.minY), width: even(raw.width), height: even(raw.height))
-            guard plot.width > 0, let start = proxy.value(atX: 0, as: Date.self), let end = proxy.value(atX: plot.width, as: Date.self) else { return nil }
-            self.plot = plot; self.start = start; self.end = end
-        }
-
-        func date(at x: CGFloat) -> Date { start.addingTimeInterval(end.timeIntervalSince(start) * Double(min(max(x / plot.width, 0), 1))) }
-    }
-    /// Ändert sich etwas davon, entsteht ein neues Bild.
-    struct Look: Equatable { let turn: UUID?, isPlaced: Bool, isTouched: Bool, size: CGSize, typeSize: DynamicTypeSize, scale: CGFloat }
+    /// Rechnet die Stelle unter dem Finger in die Zeit um, immer mit der Achse des Diagramms, das zuletzt da war.
+    @MainActor final class Axis { var date: (CGFloat) -> Date? = { _ in nil } }
+    /// Ändert sich etwas davon, passt das Bild nicht mehr.
+    struct Look: Equatable { let turn: UUID?, size: CGSize, typeSize: DynamicTypeSize, scale: CGFloat }
+    struct Step: Equatable { let look: Look, isRolling: Bool, isTouched: Bool }
 
     let chart: Plot
     @Binding var selection: Date?
     let point: ScrubPoint?
     /// Neu, sobald der Aufrufer das Diagramm neu baut, also bei jedem neuen Wert. Ohne Angabe bleibt das Diagramm immer lebendig.
     let turn: UUID?
-    @State private var place: Place?
+    @State private var axis = Axis()
+    @State private var plot = CGRect.zero
     @State private var size = CGSize.zero
-    @State private var picture: UIImage?
+    @State private var picture: (image: UIImage, look: Look)?
+    @Environment(\.pageRoll) private var roll
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.displayScale) private var scale
     @Environment(\.locale) private var locale
@@ -75,16 +65,18 @@ private struct Scrub<Plot: View>: View {
     private var extraRoom: CGFloat {
         switch typeSize { case ...DynamicTypeSize.large: 0; case .xLarge: 6; case .xxLarge: 11; case .xxxLarge: 18; default: 26 }
     }
+    private var isRolling: Bool { turn != nil && roll?.isRolling == true }
+    private var look: Look { Look(turn: turn, size: size, typeSize: typeSize, scale: scale) }
 
     var body: some View {
         ZStack {
-            if let picture, turn != nil, selection == nil {
-                Color.clear.frame(height: size.height).overlay { Image(uiImage: picture) }.transition(.identity)
+            if let picture, isRolling, selection == nil {
+                Color.clear.frame(height: picture.look.size.height).overlay { Image(uiImage: picture.image) }.transition(.identity)
             } else { live.transition(.identity) }
         }
         .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
         .overlay(alignment: .topLeading) { touchArea }
-        .task(id: Look(turn: turn, isPlaced: place != nil, isTouched: selection != nil, size: size, typeSize: typeSize, scale: scale)) { await takePicture() }
+        .task(id: Step(look: look, isRolling: isRolling, isTouched: selection != nil)) { await takePicture() }
         .padding(.top, extraRoom)
         .haptic(.scrub, trigger: selection == nil ? nil : point?.step) { _, new in new != nil }
     }
@@ -95,19 +87,29 @@ private struct Scrub<Plot: View>: View {
                 #if DEBUG
                 let _ = Zeichenzaehler.charts += Zeichenzaehler.isRolling ? 1 : 0
                 #endif
-                if let anchor = proxy.plotFrame { mark(proxy, plot: geo[anchor], width: geo.size.width) }
+                if let anchor = proxy.plotFrame {
+                    let frame = geo[anchor]
+                    let _ = axis.date = { x in proxy.value(atX: min(max(x, 0), frame.width), as: Date.self) }
+                    mark(proxy, plot: frame, width: geo.size.width)
+                }
             }
-            .onGeometryChange(for: Place?.self) { Place(proxy, $0) } action: { place = $0 }
+            .onGeometryChange(for: CGRect.self) { (geo: GeometryProxy) in
+                guard let anchor = proxy.plotFrame else { return .zero }
+                // Ohne die winzigen Rechenfehler, die mit der Lage auf dem Bildschirm schwanken.
+                func even(_ value: CGFloat) -> CGFloat { (value * 100).rounded() / 100 }
+                let raw = geo[anchor]
+                return CGRect(x: even(raw.minX), y: even(raw.minY), width: even(raw.width), height: even(raw.height))
+            } action: { plot = $0 }
             .allowsHitTesting(false)
         }
     }
 
     /// Bleibt beim Wechsel zwischen Bild und Diagramm dieselbe, sonst bräche das Streichen beim ersten Punkt ab.
     @ViewBuilder private var touchArea: some View {
-        if let place {
+        if plot.width > 0 {
             Color.clear.contentShape(.rect)
-                .gesture(ScrubGesture { x in selection = x.map { place.date(at: $0) } })
-                .frame(width: place.plot.width, height: place.plot.height).offset(x: place.plot.minX, y: place.plot.minY)
+                .gesture(ScrubGesture { x in selection = x.flatMap { axis.date($0) } })
+                .frame(width: plot.width, height: plot.height).offset(x: plot.minX, y: plot.minY)
         }
     }
 
@@ -120,16 +122,23 @@ private struct Scrub<Plot: View>: View {
         }
     }
 
-    /// Das alte Bild bleibt stehen, bis das neue fertig ist.
+    /// Das Bild entsteht im Stand auf Vorrat. Beim Rollen bleibt es, wie es ist, auch wenn ein neuer Wert kommt: Danach ist ohnehin wieder das Diagramm da.
     private func takePicture() async {
-        guard turn != nil, selection == nil, place != nil || picture != nil, size.width > 0, size.height > 0 else { return }
-        // Beim Öffnen misst das Diagramm noch nach, etwa den Platz für den Durchschnitt. Ein neuer Stand bricht das hier ab.
-        if picture == nil { try? await Task.sleep(for: .milliseconds(50)) }
-        guard !Task.isCancelled else { return }
+        guard turn != nil, selection == nil, size.width > 0, size.height > 0 else { return }
+        if isRolling { if picture != nil { return } } else {
+            if picture?.look == look { return }
+            picture = nil
+            // Erst nach dem Öffnen und dem Übergang zu einem anderen Tag, sonst stockten diese.
+            try? await Task.sleep(for: .milliseconds(500))
+            guard !Task.isCancelled else { return }
+        }
         let renderer = ImageRenderer(content: chart.frame(width: size.width, height: size.height).padding(Self.bleed)
             .environment(\.dynamicTypeSize, typeSize).environment(\.locale, locale).environment(\.legibilityWeight, weight).environment(\.colorScheme, scheme))
         renderer.scale = scale
-        if let image = renderer.uiImage { picture = image }
+        #if DEBUG
+        Zeichenzaehler.pictures += 1
+        #endif
+        if let image = renderer.uiImage { picture = (image, look); roll?.hasPicture() }
     }
 }
 

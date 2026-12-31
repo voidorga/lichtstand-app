@@ -109,7 +109,7 @@ hits=$(grep -nE 'Canvas *(\(|\{)|GraphicsContext' App/Kern/Seitenmuster.swift Ap
 
 # Ein lebendiges Diagramm baut SwiftUI beim Rollen manchmal bei jedem Bild neu auf, auf diesen Seiten stehen mehrere untereinander.
 hits=$(grep -rnE '(\.|[^A-Za-z.])scrub\(' App/Bereiche/Heute --include='*.swift' | grep -vE 'asPicture: true|///')
-[ -n "$hits" ] && report "Lebendiges Diagramm auf einer Tagesseite, das ruckelt beim Rollen. Lösung: .scrub(…, asPicture: true) und die Beschreibung mit chartSummary dahinter." "$hits"
+[ -n "$hits" ] && report "Lebendiges Diagramm auf einer Tagesseite, das ruckelt beim Rollen. Lösung in einer Zeile: .scrub(…, asPicture: true) und die Beschreibung mit chartSummary dahinter." "$hits"
 
 # Nach einem schließenden Anführungszeichen bricht iOS vor einer Klammer nicht um. Beides zusammen gilt als ein Wort und wird mitten darin getrennt.
 hits=$(grep -rnF '“ (' App/Bereiche/Verbinden App/Bereiche/Assistent/{Hinausliste,ClaudeEinrichtung}.swift --include='*.swift')
