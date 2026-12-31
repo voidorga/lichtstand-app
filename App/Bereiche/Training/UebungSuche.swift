@@ -20,7 +20,7 @@ private struct UebungsListe: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Binding var query: String
     @Binding var filter: ExerciseFilter
-    let plus: UebungsPlus, create: () -> Void
+    let plus: UebungsPlus, create: (EigeneUebungView.Beginn) -> Void
 
     /// Eigene Kennung: Stünde dieselbe Übung zweimal mit derselben Kennung im Stapel, bliebe ihre Zeile unten leer.
     private struct Recent: Identifiable { let exercise: Exercise; var id: String { "zuletzt-\(exercise.id)" } }
@@ -151,7 +151,7 @@ private struct UebungsListe: View {
         FitnessLeer("Nichts gefunden", cleanQuery.isEmpty ? "Zu diesem Filter gibt es keine Übung." : "„\(cleanQuery)“ gibt es noch nicht. \(filter.isEmpty ? "Leg" : "Nimm den Filter weg oder leg") die Übung selbst an.") {
             Image(systemName: "magnifyingglass").font(.system(size: 26, weight: .medium))
         } actions: {
-            FitnessKnopf("Eigene Übung anlegen", action: create).frame(maxWidth: 280)
+            FitnessKnopf("Eigene Übung anlegen") { create(EigeneUebungView.Beginn(name: query, filter: filter)) }.frame(maxWidth: 280)
             if !filter.isEmpty { FitnessLink("Filter entfernen") { filter = ExerciseFilter() } }
         }
     }
@@ -202,9 +202,10 @@ private struct UebungsFilterBlatt: View {
     }
 
     var body: some View {
-        CompactSheet("Filter", look: .fitness, pinsActions: true, discards: true) {
+        CompactSheet("Filter", look: .fitness, pinsActions: true, discards: true, link: typeSize.isAccessibilitySize || draft.isEmpty ? nil : SheetLink("Leeren", action: empty)) {
             VStack(alignment: .leading, spacing: 0) {
-                if typeSize.isAccessibilitySize { clear }
+                // Neben dem Titel ist in sehr großer Schrift kein Platz.
+                if typeSize.isAccessibilitySize, !draft.isEmpty { FitnessLink("Leeren", action: empty) }
                 title("Muskel")
                 KapselFluss(spacing: Theme.Space.s) {
                     FitnessWahl("Alle", isOn: draft.muscles.isEmpty) { draft.muscles = [] }
@@ -220,10 +221,9 @@ private struct UebungsFilterBlatt: View {
         } actions: {
             FitnessKnopf("\(TrainingText.count(count(draft), "Übung", "Übungen")) zeigen") { apply(draft); dismiss() }
         }
-        .overlay(alignment: .topTrailing) { if !typeSize.isAccessibilitySize { clear.padding(.top, 15).padding(.trailing, 18) } }
     }
 
-    @ViewBuilder private var clear: some View { if !draft.isEmpty { FitnessLink("Leeren") { draft = ExerciseFilter() } } }
+    private func empty() { draft = ExerciseFilter() }
     private func title(_ text: String) -> some View {
         Text.ganz(text).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Theme.text).padding(.leading, 2).padding(.bottom, Theme.Space.xs).accessibilityAddTraits(.isHeader)
     }
@@ -233,16 +233,16 @@ private struct UebungsFilterBlatt: View {
 struct UebungenView: View {
     @State private var query = ""
     @State private var filter = ExerciseFilter()
-    @State private var createsOwn = false
+    @State private var own: EigeneUebungView.Beginn?
 
     var body: some View {
-        UebungsListe(query: $query, filter: $filter, plus: .routines) { createsOwn = true }
+        UebungsListe(query: $query, filter: $filter, plus: .routines) { own = $0 }
             .pageBackground()
             .navigationTitle("Übungen").navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .primaryAction) { Button { createsOwn = true } label: { Image(systemName: "plus") }.accessibilityLabel("Eigene Übung anlegen") }
+                ToolbarItem(placement: .primaryAction) { Button { own = EigeneUebungView.Beginn(name: query, filter: filter) } label: { Image(systemName: "plus") }.accessibilityLabel("Eigene Übung anlegen") }
             }
-            .sheet(isPresented: $createsOwn) { EigeneUebungView(name: query, filter: filter) }
+            .sheet(item: $own) { EigeneUebungView($0) }
     }
 }
 
@@ -257,13 +257,13 @@ struct UebungsAuswahl: View {
     @State private var query = ""
     @State private var filter = ExerciseFilter()
     @State private var chosen: [String] = []
-    @State private var createsOwn = false
+    @State private var own: EigeneUebungView.Beginn?
 
     private var plus: UebungsPlus { allowsMany ? .pick($chosen, goal: goal) : .choose { take([$0]) } }
 
     var body: some View {
         NavigationStack {
-            UebungsListe(query: $query, filter: $filter, plus: plus) { createsOwn = true }
+            UebungsListe(query: $query, filter: $filter, plus: plus) { own = $0 }
                 // Bleibt auch über der Tastatur erreichbar.
                 .fitnessUnten {
                     if !chosen.isEmpty { FitnessKnopf("\(TrainingText.count(chosen.count, "Übung", "Übungen")) hinzufügen") { take(chosen.compactMap { model.exercise($0) }) } }
@@ -272,12 +272,12 @@ struct UebungsAuswahl: View {
                 .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("Abbrechen", systemImage: "xmark") { dismiss() } }
-                    ToolbarItem(placement: .primaryAction) { Button { createsOwn = true } label: { Image(systemName: "plus") }.accessibilityLabel("Eigene Übung anlegen") }
+                    ToolbarItem(placement: .primaryAction) { Button { own = EigeneUebungView.Beginn(name: query, filter: filter) } label: { Image(systemName: "plus") }.accessibilityLabel("Eigene Übung anlegen") }
                 }
         }
         .haptic(.select, trigger: chosen)
-        .sheet(isPresented: $createsOwn) {
-            EigeneUebungView(name: query, filter: filter, isAdded: true) { exercise in
+        .sheet(item: $own) { beginning in
+            EigeneUebungView(beginning, isAdded: true) { exercise in
                 if allowsMany { chosen.append(exercise.id); query = "" } else { take([exercise]) }
             }
         }

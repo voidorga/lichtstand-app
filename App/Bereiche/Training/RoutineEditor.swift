@@ -54,7 +54,7 @@ struct RoutineEditor: View {
         VStack(alignment: .leading, spacing: 0) {
             if isNew { nameField } else { head }
             // In einer neuen, leeren Routine steht nur, was als Nächstes zu tun ist.
-            if !isNew || !draft.blocks.isEmpty || !draft.note.isEmpty { RoutineNotizKnopf(note: draft.note) { open(.note(nil)) }.padding(.vertical, Theme.Space.xs) }
+            if !isNew || !draft.blocks.isEmpty || !draft.note.isEmpty { RoutineNotizKnopf(note: draft.note) { open(.note(nil)) }.padding(.top, 2).padding(.bottom, 6) }
             if draft.blocks.isEmpty { empty } else {
                 ForEach(Array(draft.blocks.enumerated()), id: \.element.id) { index, block in card(block, at: index) }
             }
@@ -267,7 +267,9 @@ private struct RoutineNotizKnopf: View {
     var body: some View {
         Button(action: action) {
             Label(ganz: note.isEmpty ? "Notiz hinzufügen" : note, systemImage: "doc.text").labelStyle(ZeichenUeberText()).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Theme.Fitness.bright)
-                .multilineTextAlignment(.leading).lineLimit(6).padding(.horizontal, Theme.Space.xs).tapArea()
+                .multilineTextAlignment(.leading).lineLimit(6).padding(.horizontal, Theme.Space.xs)
+                // Eine Zeile ergibt genau die Tippfläche, mehrere behalten denselben Abstand nach oben und unten.
+                .padding(.vertical, Theme.Space.m).tapArea()
         }
         .buttonStyle(.tap).accessibilityLabel(note.isEmpty ? "Notiz hinzufügen" : "Notiz zur Routine").accessibilityValue(note).accessibilityHint(note.isEmpty ? "" : "Zum Ändern tippen")
     }
@@ -314,7 +316,7 @@ private struct RoutineUebungKarte: View {
                 head
                 if !block.note.isEmpty {
                     Button { perform(.note) } label: {
-                        Text.ganz(block.note).font(.footnote).foregroundStyle(Theme.Fitness.mid).multilineTextAlignment(.leading).lineLimit(6).tapArea(maxWidth: .infinity, alignment: .leading)
+                        Text.ganz(block.note).font(.footnote).foregroundStyle(Theme.Fitness.mid).multilineTextAlignment(.leading).lineLimit(6).padding(.vertical, Theme.Space.s).tapArea(maxWidth: .infinity, alignment: .leading)
                     }
                     .buttonStyle(.tap).accessibilityLabel("Notiz zu \(name)").accessibilityValue(block.note)
                 }

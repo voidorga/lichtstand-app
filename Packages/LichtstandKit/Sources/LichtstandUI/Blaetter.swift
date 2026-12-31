@@ -7,16 +7,16 @@ import SwiftUI
 /// `discards`: Das X verwirft Eingetragenes, weil erst eine Handlung speichert. VoiceOver liest dann „Abbrechen“ statt „Schließen“.
 /// `subtitle`: ruhige Zeile unter dem Titel, etwa die Übung. `look`: im Bereich Fitness `.fitness`, dort sind X und Flächen größer und grauer.
 public struct CompactSheet<Content: View, Actions: View>: View {
-    private let title: String, subtitle: String?, look: SheetLook, pinsActions: Bool, discards: Bool, content: Content, actions: Actions
+    private let title: String, subtitle: String?, look: SheetLook, pinsActions: Bool, discards: Bool, link: SheetLink?, content: Content, actions: Actions
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var headHeight: CGFloat = 0
     @State private var contentHeight: CGFloat = 0
     /// Nur fest stehende Handlungen, sonst zählen sie zum Inhalt.
     @State private var actionHeight: CGFloat = 0
 
-    public init(_ title: String, subtitle: String? = nil, look: SheetLook = .standard, pinsActions: Bool = false, discards: Bool = false,
+    public init(_ title: String, subtitle: String? = nil, look: SheetLook = .standard, pinsActions: Bool = false, discards: Bool = false, link: SheetLink? = nil,
                 @ViewBuilder content: () -> Content, @ViewBuilder actions: () -> Actions = { EmptyView() }) {
-        self.title = title; self.subtitle = subtitle; self.look = look; self.pinsActions = pinsActions; self.discards = discards; self.content = content(); self.actions = actions()
+        self.title = title; self.subtitle = subtitle; self.look = look; self.pinsActions = pinsActions; self.discards = discards; self.link = link; self.content = content(); self.actions = actions()
     }
 
     private var isFull: Bool { typeSize.isAccessibilitySize }
@@ -24,7 +24,7 @@ public struct CompactSheet<Content: View, Actions: View>: View {
 
     public var body: some View {
         VStack(spacing: 0) {
-            SheetHead(title, subtitle: subtitle, look: look, discards: discards).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headHeight = $0 }
+            SheetHead(title, subtitle: subtitle, look: look, discards: discards, link: link).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headHeight = $0 }
             ScrollView {
                 VStack(spacing: look == .fitness ? 14 : Theme.Space.xl) {
                     content
@@ -56,12 +56,18 @@ public struct CompactSheet<Content: View, Actions: View>: View {
 /// Aussehen eines kleinen Blatts. `fitness` nur im Bereich Fitness, Maße aus dem freigegebenen Entwurf.
 public enum SheetLook: Sendable { case standard, fitness }
 
+/// Kurzer Textlink oben rechts im Kopf eines kleinen Blatts, etwa „Leeren“. Als `overlay` am Blatt läge er außerhalb von `blattHoehe` und bliebe unter 44 Punkt.
+public struct SheetLink {
+    let title: String, action: @MainActor () -> Void
+    public init(_ title: String, action: @escaping @MainActor () -> Void) { self.title = title; self.action = action }
+}
+
 /// Kopf eines kleinen Blatts. Der Titel steht mittig zwischen zwei gleich breiten Seiten und rollt nicht mit.
 public struct SheetHead: View {
-    private let title: String, subtitle: String?, look: SheetLook, discards: Bool
+    private let title: String, subtitle: String?, look: SheetLook, discards: Bool, link: SheetLink?
     @Environment(\.dismiss) private var dismiss
-    public init(_ title: String, subtitle: String? = nil, look: SheetLook = .standard, discards: Bool = false) {
-        self.title = title; self.subtitle = subtitle; self.look = look; self.discards = discards
+    public init(_ title: String, subtitle: String? = nil, look: SheetLook = .standard, discards: Bool = false, link: SheetLink? = nil) {
+        self.title = title; self.subtitle = subtitle; self.look = look; self.discards = discards; self.link = link
     }
 
     public var body: some View {
@@ -74,6 +80,11 @@ public struct SheetHead: View {
             }
             .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity)
             Color.clear.frame(height: 1).tapSquare().accessibilityHidden(true)
+                .overlay(alignment: .trailing) {
+                    if let link {
+                        Button(ganz: link.title, action: link.action).buttonStyle(TextButtonStyle()).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Theme.Fitness.link).fixedSize()
+                    }
+                }
         }
         .padding(.horizontal, look == .fitness ? 17 : Theme.Space.m).padding(.top, look == .fitness ? 15 : Theme.Space.m).padding(.bottom, Theme.Space.xs)
     }
