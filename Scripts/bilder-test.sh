@@ -2,6 +2,7 @@
 # Gegenproben für das, was Scripts/bilder.sh an den Uhr-Bildern prüft: uhrkopf.py, textwache.py und absturz.py. Läuft ohne Simulator, Scripts/pruefe.sh ruft es auf.
 set -uo pipefail
 cd "$(dirname "$0")/.."
+command -v python3 >/dev/null || { echo "python3 fehlt, ohne es gibt es keine Gegenproben. Lösung: apt-get install python3"; exit 1; }
 dir=$(mktemp -d); trap 'rm -r "$dir"' EXIT; fail=0
 
 # Aufruf: gleich <Name> <bekommen> <erwarteter Teil, leer = gar nichts>

@@ -41,6 +41,8 @@ jobs:
       # Für den Vergleich der Haptik-Ausnahmen mit dem Zielzweig des PR.
       - if: github.base_ref != '' && github.base_ref != 'main'
         run: git -c safe.directory='*' fetch --depth 1 origin "$GITHUB_BASE_REF:refs/remotes/origin/$GITHUB_BASE_REF"
+      # Im Container fehlt Python, die Gegenproben zu den Uhr-Bildern (Scripts/bilder-test.sh) brauchen es.
+      - run: apt-get update -qq && apt-get install -qq -y --no-install-recommends python3 >/dev/null
       - run: Scripts/pruefe.sh
       - run: Scripts/kern.sh
   app:
