@@ -461,7 +461,7 @@ private struct BefundZeile: View {
             Image(systemName: standing == .known ? "checkmark" : isSelected ? "checkmark.circle.fill" : "circle").font(.title3)
                 .foregroundStyle(isSelected ? Theme.accent : Theme.textFaint).tapSquare(alignment: .leading)
         }
-        .buttonStyle(.tap(.toggle)).disabled(standing == .known)
+        .buttonStyle(TapButtonStyle(haptic: .toggle, dims: false)).disabled(standing == .known)
         .accessibilityLabel("\(entry.title) eintragen").accessibilityAddTraits(isSelected ? .isSelected : []).accessibilityIdentifier("befund-\(entry.finding.target.key)")
     }
 

@@ -328,8 +328,10 @@ final class BilderTests: XCTestCase {
         user.feel("Eintrag im Menü") { user.tap(app.buttons["Pläne"]) }
         user.feel("Zurück aus den Plänen") { user.tap(bars.buttons.firstMatch) }
 
-        let late = Bediener("nachtragen"), field = late.app.textFields.firstMatch
+        let late = Bediener("nachtragen")
         late.settle()
+        // Ein Feld, das mitwächst, führt XCTest als Textansicht.
+        let long = late.app.textViews.firstMatch, field = long.exists ? long : late.app.textFields.firstMatch
         let day = late.app.datePickers.firstMatch.buttons.firstMatch, stepper = late.app.steppers.firstMatch
         XCTAssertTrue(late.reach(stepper), "Der Stepper ist nicht zu sehen")
         late.feel("Stepper") { late.tap(stepper.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.5))) }
@@ -346,8 +348,22 @@ final class BilderTests: XCTestCase {
 
         let plates = Bediener("scheiben"), weights = plates.app.segmentedControls.firstMatch.buttons
         plates.settle()
-        plates.feel("Segment") { plates.tap(weights.element(boundBy: 0)) }
-        plates.feel(0, "Segment, schon gewählt") { plates.tap(weights.element(boundBy: 0)) }
+        // Die App merkt sich die Stange, deshalb das Segment nehmen, das gerade nicht gewählt ist.
+        let other = weights.element(boundBy: weights.element(boundBy: 0).isSelected ? 1 : 0)
+        plates.feel("Segment") { plates.tap(other) }
+        plates.feel("Segment, schon gewählt") { plates.tap(other) }
+
+        let form = Bediener("coach"), choice = form.app.buttons["Antworten"].firstMatch
+        form.settle()
+        XCTAssertTrue(form.reach(choice), "Das Menü im Formular ist nicht zu sehen")
+        form.feel("Menü im Formular") { form.tap(choice) }
+        form.feel("Wahl im Menü") { form.tap(form.app.buttons["Gründlich"].firstMatch) }
+
+        // Das Blatt von iOS bleibt offen, danach startet die App neu.
+        let biology = Bediener("koerper"), share = biology.app.navigationBars.buttons["Teilen"].firstMatch
+        XCTAssertTrue(share.waitForExistence(timeout: 30), "„Teilen“ fehlt")
+        biology.settle()
+        biology.feel("Teilen") { biology.tap(share) }
 
         let settings = Bediener("zyklusEinstellungen"), toggle = settings.app.switches.firstMatch
         settings.settle()

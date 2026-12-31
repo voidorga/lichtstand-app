@@ -55,7 +55,7 @@ struct TrainingEintragenView: View {
                 Picker(selection: $kind.haptic(.select)) {
                     ForEach(WorkoutKind.allCases) { item in Label(ganz: item.name, systemImage: item.trainingSymbol).labelStyle(ZeichenUeberText()).tag(item) }
                 } label: { Text("Sportart").foregroundStyle(Theme.text) }
-                    .pickerStyle(.navigationLink).frame(minHeight: 44)
+                    .pickerStyle(.navigationLink).frame(minHeight: 44).openingHaptic()
             }
             Divider().overlay(Theme.line)
             TextField(leise: "Titel oder Notiz, z. B. Abendrunde", text: $title, axis: .vertical).foregroundStyle(Theme.text).frame(minHeight: 44).tippKasten()
@@ -68,9 +68,9 @@ struct TrainingEintragenView: View {
             DatePicker("Beginn", selection: Binding(get: { start }, set: { start = $0; startTouched = true }).dayHaptic(), in: ...Date(), displayedComponents: [.date, .hourAndMinute])
                 .foregroundStyle(Theme.text).tint(Theme.accent)
             Divider().overlay(Theme.line)
-            Stepper(value: Binding(get: { minutes }, set: { setMinutes($0) }), in: 5...600, step: 5) {
+            Stepper(value: Binding(get: { minutes }, set: { setMinutes($0) }).haptic(.select), in: 5...600, step: 5) {
                 HStack { Text("Dauer"); Spacer(); Text.ganz(Format.duration(Double(minutes))).scaledFigure(20, relativeTo: .headline) }.foregroundStyle(Theme.text)
-            } onEditingChanged: { if $0 { Haptic.select.play() } }
+            }
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: Theme.Space.s)], spacing: Theme.Space.s) {
                 ForEach(Self.durations, id: \.self) { value in durationButton(value) }
             }

@@ -10,8 +10,6 @@ struct KoerperwerteView: View {
     @State private var entries: [BodyEntry]?
     @State private var problem: String?
     @State private var enters = false
-    /// Nur der Knopf oben, die übrigen spüren sich schon beim Drücken.
-    @State private var taps = 0
     @State private var edited: BodyEntry?
 
     var body: some View {

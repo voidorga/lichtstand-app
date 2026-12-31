@@ -242,7 +242,7 @@ struct PlanEinheitEditor: View {
                 } else { MenueFeld(title: "Routine", selection: $unit.routineID, options: routines) }
             }
             Divider().overlay(Theme.line)
-            Stepper(value: $unit.targetMinutes, in: 10...300, step: 5) { Text.ganz("Dauer: \(Format.duration(Double(unit.targetMinutes)))").foregroundStyle(Theme.text) } onEditingChanged: { if $0 { Haptic.select.play() } }
+            Stepper(value: $unit.targetMinutes.haptic(.select), in: 10...300, step: 5) { Text.ganz("Dauer: \(Format.duration(Double(unit.targetMinutes)))").foregroundStyle(Theme.text) }
                 .frame(minHeight: 44)
         }
         .glassCard()

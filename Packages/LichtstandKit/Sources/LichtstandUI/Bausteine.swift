@@ -34,12 +34,12 @@ public extension ButtonStyle where Self == CardButtonStyle {
 
 /// Wie `.plain`, nur mit Haptik. Für Zeichen, Kapseln und alles, was sein Aussehen selbst mitbringt.
 public struct TapButtonStyle: ButtonStyle {
-    let haptic: Haptic?
+    let haptic: Haptic?, dims: Bool
     @Environment(\.isEnabled) private var isEnabled
-    public init(haptic: Haptic? = .tap) { self.haptic = haptic }
+    /// `dims`: gesperrt blass wie bei `.plain`.
+    public init(haptic: Haptic? = .tap, dims: Bool = true) { self.haptic = haptic; self.dims = dims }
     public func makeBody(configuration: Configuration) -> some View {
-        // Gesperrt blass wie bei `.plain`.
-        configuration.label.opacity(!isEnabled ? 0.5 : configuration.isPressed ? 0.6 : 1).pressHaptic(haptic, isPressed: configuration.isPressed)
+        configuration.label.opacity(dims && !isEnabled ? 0.5 : configuration.isPressed ? 0.6 : 1).pressHaptic(haptic, isPressed: configuration.isPressed)
     }
 }
 public extension ButtonStyle where Self == TapButtonStyle {

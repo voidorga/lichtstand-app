@@ -47,9 +47,9 @@ struct ProfilView: View {
             // Vor den ersten Werten ist der gemessene Puls nicht bekannt, übernommen würde nur die Formel.
             Toggle(isOn: automaticPulse) { Text.ganz("Maximalpuls automatisch").blassWennGesperrt() }.disabled(model.awaitsFirstValues)
             if let own = draft.maxHeartRateOverride {
-                Stepper(value: Binding(get: { own }, set: { draft.maxHeartRateOverride = $0 }), in: 120...230, step: 1) {
+                Stepper(value: Binding(get: { own }, set: { draft.maxHeartRateOverride = $0 }).haptic(.select), in: 120...230, step: 1) {
                     Text.ganz("\(Format.number(own)) S/min").monospacedDigit().blassWennGesperrt()
-                } onEditingChanged: { if $0 { Haptic.select.play() } }
+                }
             } else {
                 LabeledContent { Text.ganz("\(Format.number(automaticValue)) S/min") } label: { Text.ganz(isPulseMeasured ? "Im Training gemessen" : "Geschätzt").blassWennGesperrt() }
                 if isPulseMeasured, let peak = model.pulsePeaks.highest() {

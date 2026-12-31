@@ -96,7 +96,6 @@ struct ErnaehrungNaehrwerte: View {
             columns
         }
         .glassCard()
-        .haptic(.select, trigger: unit)
     }
 
     private var header: some View {

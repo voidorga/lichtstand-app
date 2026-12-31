@@ -119,6 +119,7 @@ struct DokumentView: View {
         Menu("Mehr", systemImage: "ellipsis") {
             if let pdf {
                 let file = DokumentDatei(name: [document].exportNames[id] ?? "Dokument.pdf", pdf: pdf)
+                // Haptik: fehlt, iOS nennt den Tipp in einem Menü nirgends
                 ShareLink(item: file, preview: SharePreview(document.title)) { Label("Teilen", systemImage: "square.and.arrow.up") }
             }
             Button("Löschen", systemImage: "trash", role: .destructive) { Haptic.tap.play(); asksToDelete = true }

@@ -216,6 +216,6 @@ struct DienstHilfe: View {
             Label { Text.ganz(help.title).underline() } icon: { Image(systemName: "arrow.up.right.square").accessibilityHidden(true) }
                 .labelStyle(ZeichenUeberText()).multilineTextAlignment(.leading).foregroundStyle(Theme.text).tapArea()
         }
-        .buttonStyle(.tap)
+        .linkHaptic()
     }
 }

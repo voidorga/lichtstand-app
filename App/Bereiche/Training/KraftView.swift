@@ -25,7 +25,7 @@ struct KraftView: View {
                 .safeAreaInset(edge: .bottom) { if focus == nil { KraftPausenleiste(control: control).padding(.horizontal, Theme.Space.l).padding(.bottom, Theme.Space.s) } }
         }
         .interactiveDismissDisabled()
-        .haptic(.success, trigger: control.restEndedCount)
+        .onChange(of: control.restEndedCount) { Haptic.success.playOnItsOwn() }   // Die Uhr läuft ab, das gehört zu keiner Berührung.
         .haptic(.toggle, trigger: control.checkedCount)
         .haptic(.warning, trigger: control.refusedCount)
         .onAppear { control.attach(model); setVisible(true) }

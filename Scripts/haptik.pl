@@ -7,7 +7,8 @@
 # Grenzen, das Skript liest nur Text: Es sieht nicht, ob die Haptik passt, ob ein Auslöser an Daten statt an der
 # Bedienung hängt und ob ein „// Haptik: …“ stimmt. Stile in eigenen Funktionen und Variablen kennt
 # es nicht. Zeichenketten mit # prüft es nicht. Ein `Menu` öffnen, Zurück und Textfelder übernimmt `Tippwache` zur Laufzeit, doppelte fängt `HapticTouch` ab.
-# `ShareLink` in einem Menü bleibt stumm, iOS nennt den Tipp nirgends.
+# `ShareLink` in einem Menü bleibt stumm („// Haptik: fehlt“), iOS nennt den Tipp nirgends. In der Kopfleiste spielt „// Haptik: die Tippwache“.
+# Ein `play()` nur in einem Zweig der Handlung und einen `Toggle` in einem Menü sieht es nicht.
 # Zwei Fehlalarme sind bekannt: ein Verweis, dessen Ziel aus `if`/`else` besteht (`arrivalHaptic()` dann außen an eine `Group` hängen), und ein Knopf, in
 # dessen Handlung vor `Haptic.….play()` ein Aufruf mit `label:` steht (`play()` an den Anfang der Handlung setzen).
 use strict; use warnings; use utf8; use open qw(:std :utf8);
@@ -52,6 +53,8 @@ for my $file (sort @files) {
     while ($code =~ /\.onDelete\b/g) { my $at = $-[0]; $say->('auswahl', $at) unless $code =~ /\G\s*(?:$curly|$round)/gc && ($1 // $2) =~ $plays }
 
     while ($code =~ /\.onTapGesture\b/g) { my $at = $-[0]; $say->('geste', $at) unless $code =~ /\G\s*(?:$round\s*$curly?|$curly)/gc && join('', map { $_ // '' } $1, $2, $3) =~ $plays }
+    # Eigene Gesten zum Tippen und Halten: `play()` in derselben Zeile oder in `onEnded` dahinter.
+    while ($code =~ /\b(?:TapGesture|SpatialTapGesture|LongPressGesture|onLongPressGesture)\b/g) { $say->('geste', $-[0]) unless substr($code, $-[0], 200) =~ $plays }
 
     # Ende eines Aufrufs ab dem Namen und danach die Kette der Modifier.
     my $head = sub { pos($code) = shift; 1 while $code =~ /\G[ \t]*(?:$round|$curly)/gc || $code =~ /\G\s*\w+:\s*$curly/gc; pos($code) // 0 };
@@ -64,14 +67,18 @@ for my $file (sort @files) {
     };
     my $style = sub { my ($s) = map { $_->[1] } grep { $_->[0] eq 'buttonStyle' } @_; $s };
 
-    my @calls; push @calls, [$-[0], $+[0], $1] while $code =~ /(?<![\w.])(Button|NavigationLink|Link|Stepper|Picker|DatePicker|DisclosureGroup)\b(?=\s*[({])/g;
+    my @calls; push @calls, [$-[0], $+[0], $1] while $code =~ /(?<![\w.])(Button|EditButton|NavigationLink|Link|Stepper|Picker|DatePicker|DisclosureGroup|PhotosPicker|ShareLink)\b(?=\s*[({])/g;
     my (@open, @silent); my $i = 0;
     for my $call (@calls) {
         my ($start, $end, $kind) = @$call;
         for (; $i < $start; $i++) { my $c = substr $code, $i, 1; if ($c =~ /[({\[]/) { push @open, $i } elsif ($c =~ /[)}\]]/) { pop @open } }
         my $to = $head->($end); my $own = substr $code, $end, $to - $end; my @mods = $tail->($to);
-        if ($kind eq 'Stepper') { $say->('auswahl', $start) if $own !~ $plays; next }
-        if ($kind eq 'Picker') { $say->('auswahl', $start) if $own !~ /\.haptic\(/ && !grep { $_->[1] =~ /pickerStyle\(\.wheel\)/ } @mods; next }
+        if ($kind eq 'Stepper') { $say->('auswahl', $start) if $own !~ /\.haptic\(/; next }
+        if ($kind eq 'Picker') {
+            my $opens = grep { $_->[1] =~ /pickerStyle\(\.navigationLink\)/ } @mods;     # die eigene Seite öffnet sich ohne Handlung
+            $say->('auswahl', $start) if $own !~ /\.haptic\(/ && !grep({ $_->[1] =~ /pickerStyle\(\.wheel\)/ } @mods) or $opens && !grep { $_->[0] eq 'openingHaptic' } @mods;
+            next;
+        }
 
         # Beim Rad und bei der bloßen Uhrzeit spielt iOS.
         if ($kind eq 'DatePicker') { $say->('auswahl', $start) if $own !~ /\.dayHaptic\(/ && $own !~ /displayedComponents:\s*\.hourAndMinute/ && !grep { $_->[1] =~ /datePickerStyle\(\.wheel\)/ } @mods; next }
@@ -92,12 +99,16 @@ for my $file (sort @files) {
         my $isPlaying;
         if ($kind eq 'NavigationLink') { $isPlaying = outer($own) =~ /\.arrivalHaptic\(/ }     # nur am Ziel selbst, nicht irgendwo darin
         elsif ($kind eq 'Link') { $isPlaying = grep { $_->[0] eq 'linkHaptic' } @mods }
-        else { $isPlaying = $own =~ s/\blabel:.*//sr =~ $plays }
+        elsif ($kind =~ /^(?:PhotosPicker|ShareLink|EditButton)$/) { $isPlaying = grep { $_->[0] eq 'openingHaptic' } @mods }
+        else {
+            my $does = $own =~ s/\blabel:.*//sr; $does =~ s/\bTask\b\s*(?:$round\s*)?$curly//g;     # was erst nach dem Warten spielt, zählt nicht
+            $isPlaying = $does =~ $plays;
+        }
         if ($isLoud && $given !~ /\bnil\b/ && ($isPlaying || grep { $_->[0] eq 'haptic' } @mods)) { $say->('doppelt', $start); next }
         next if $isPlaying;
         if ($isLoud && $given =~ /\bnil\b/ && !grep { $_->[0] eq 'haptic' } @mods) { $say->('stumm', $start); next }
         next if $isLoud;
-        next if $lines[$n] =~ m{// Haptik: der Stil} || $n && $lines[$n - 1] =~ m{^\s*// Haptik: der Stil};     # darüber nur als reine Kommentarzeile
+        next if $lines[$n] =~ m{// Haptik: (?:der Stil|die Tippwache|fehlt)} || $n && $lines[$n - 1] =~ m{^\s*// Haptik: (?:der Stil|die Tippwache|fehlt)};     # darüber nur als reine Kommentarzeile
         push @silent, [$given ? 'still' : 'knopf', $start];
     }
     if (@silent > $buttons) { $say->(@$_) for @silent }

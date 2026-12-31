@@ -118,13 +118,13 @@ struct ErnaehrungZieleSheet: View {
         NavigationStack {
             Form {
                 Section("Protein") {
-                    Stepper(value: $protein, in: 0.8...3.0, step: 0.1) { Text.ganz("\(Format.number(protein, digits: 1)) g je kg Körpergewicht") } onEditingChanged: { if $0 { Haptic.select.play() } }
+                    Stepper(value: $protein.haptic(.select), in: 0.8...3.0, step: 0.1) { Text.ganz("\(Format.number(protein, digits: 1)) g je kg Körpergewicht") }
                 }
                 .listRowBackground(Theme.card)
                 Section {
                     Toggle(ganz: "Automatisch aus dem Verbrauch", isOn: $automatic)
                     if !automatic {
-                        Stepper(value: $kcal, in: 1200...6000, step: 50) { Text.ganz("\(Format.number(kcal)) kcal") } onEditingChanged: { if $0 { Haptic.select.play() } }
+                        Stepper(value: $kcal.haptic(.select), in: 1200...6000, step: 50) { Text.ganz("\(Format.number(kcal)) kcal") }
                     }
                 } header: {
                     Text("Kalorien")
@@ -132,7 +132,7 @@ struct ErnaehrungZieleSheet: View {
                 .listRowBackground(Theme.card)
                 weightSection
                 Section("Wasser") {
-                    Stepper(value: $water, in: 1000...6000, step: 250) { Text.ganz("\(Format.number(water)) ml am Tag") } onEditingChanged: { if $0 { Haptic.select.play() } }
+                    Stepper(value: $water.haptic(.select), in: 1000...6000, step: 250) { Text.ganz("\(Format.number(water)) ml am Tag") }
                 }
                 .listRowBackground(Theme.card)
             }

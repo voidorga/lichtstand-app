@@ -40,6 +40,13 @@ public enum Haptic: Sendable, CaseIterable {
     @MainActor public func play() {
         #if os(iOS)
         guard HapticTouch.allows(self) else { return }
+        playOnItsOwn()
+        #endif
+    }
+
+    /// Für etwas, das zu keiner Berührung gehört, etwa das Ende einer Pause. Spielt auch, wenn gerade jemand tippt.
+    @MainActor public func playOnItsOwn() {
+        #if os(iOS)
         #if DEBUG
         HapticTouch.report?(self)
         #endif
@@ -74,6 +81,8 @@ public enum HapticTouch {
     private static var isDown = false
     private static var ended: TimeInterval = 0
     private static var played: (kind: Haptic, at: TimeInterval)?
+    /// Die `Tippwache` hat gespielt, die App ist damit still, auch wenn ihr Teil auf einem langsamen iPhone später kommt.
+    private static var isSettled = false
     #if DEBUG
     /// Zählt für Bedientests mit.
     public static var report: ((Haptic) -> Void)?
@@ -83,10 +92,13 @@ public enum HapticTouch {
     static let echo: TimeInterval = 0.5
     private static var now: TimeInterval { CACurrentMediaTime() }
 
-    public static func began() { isDown = true; played = nil; Haptic.wake() }
+    public static func began() { isDown = true; played = nil; isSettled = false; Haptic.wake() }
     public static func finished() { isDown = false; ended = now }
-    /// Ob diese Berührung schon etwas gespielt hat.
-    public static var hasPlayed: Bool { played != nil }
+    /// Für einen Tipp, den iOS bedient. Hat die App schon gespielt, bleibt es dabei.
+    public static func settle(with kind: Haptic) {
+        guard played == nil else { return }
+        kind.play(); isSettled = true
+    }
 
     static func allows(_ kind: Haptic) -> Bool {
         let time = now
@@ -101,7 +113,7 @@ public enum HapticTouch {
         case .warning, .scrub, .slide: return true
         // Plus und Minus gedrückt halten: jeder Schritt einmal.
         case .select:
-            guard last.kind == .select, time - last.at > 0.05 else { return false }
+            guard !isSettled, last.kind == .select, time - last.at > 0.05 else { return false }
             played = (kind, time)
             return true
         case .tap, .toggle, .success: return false
@@ -110,11 +122,11 @@ public enum HapticTouch {
 }
 #endif
 
-public extension Binding where Value: Equatable {
-    /// Für `Picker` und Kalender: spielt, wenn jemand etwas anderes wählt. Setzt die App den Wert selbst, bleibt es still.
+public extension Binding {
+    /// Für `Picker`, `Stepper` und `DisclosureGroup`: spielt bei jeder Wahl und jedem Schritt. Setzt die App den Wert selbst, bleibt es still.
     @MainActor func haptic(_ kind: Haptic) -> Binding<Value> {
         Binding(get: { wrappedValue }, set: { new in
-            if new != wrappedValue { MainActor.assumeIsolated { kind.play() } }
+            MainActor.assumeIsolated { kind.play() }
             wrappedValue = new
         })
     }
@@ -153,6 +165,9 @@ public extension View {
     func linkHaptic() -> some View {
         environment(\.openURL, OpenURLAction { _ in MainActor.assumeIsolated { Haptic.tap.play() }; return .systemAction })
     }
+
+    /// An etwas von iOS, das beim Tipp eine Seite öffnet und dafür keine Handlung hat, etwa `PhotosPicker` oder ein `Picker` mit eigener Seite.
+    func openingHaptic() -> some View { simultaneousGesture(TapGesture().onEnded { Haptic.tap.play() }) }
 
     /// An das Ziel eines `NavigationLink`, den iOS zeichnet: Die Zeile hat keine Handlung, also spielt die Seite beim Aufgehen.
     func arrivalHaptic() -> some View { modifier(ArrivalHaptic()) }

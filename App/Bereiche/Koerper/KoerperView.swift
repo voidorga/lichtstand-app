@@ -76,6 +76,7 @@ struct KoerperView: View {
     @ToolbarContentBuilder private var barItems: some ToolbarContent {
         if let picture, report != nil, !awaitsSetup, !isCovered, !model.needsHealthAccess {
             ToolbarItem(placement: .topBarTrailing) {
+                // Haptik: die Tippwache
                 ShareLink(item: picture, preview: SharePreview("Biologisches Alter", image: picture.image)) { Label("Teilen", systemImage: "square.and.arrow.up") }
             }
         }

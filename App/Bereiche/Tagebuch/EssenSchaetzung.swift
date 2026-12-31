@@ -320,7 +320,7 @@ struct EssenSchaetzungView: View {
                     }
                     .formularZeile()
                 }
-                PhotosPicker(selection: $picked, matching: .images) { Label(ganz: "Foto auswählen", systemImage: "photo") }.labelStyle(ZeichenUeberText()).formularZeile()
+                PhotosPicker(selection: $picked, matching: .images) { Label(ganz: "Foto auswählen", systemImage: "photo") }.labelStyle(ZeichenUeberText()).formularZeile().openingHaptic()
             } header: {
                 Text("Foto")
             } footer: {

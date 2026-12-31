@@ -51,9 +51,9 @@ struct EssenGerichtView: View {
     private var general: some View {
         Section {
             TextField(leise: "Name", text: $recipe.name).formularZeile()
-            Stepper(value: $recipe.portions, in: 1...50) {
+            Stepper(value: $recipe.portions.haptic(.select), in: 1...50) {
                 Text.ganz(recipe.portions == 1 ? "Ergibt 1 Portion" : "Ergibt \(recipe.portions) Portionen")
-            } onEditingChanged: { if $0 { Haptic.select.play() } }
+            }
         }
         .listRowBackground(Theme.card)
     }
