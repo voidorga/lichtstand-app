@@ -309,6 +309,13 @@ public extension StrengthSession {
         new.nextSetID = next
         live = new
     }
+    /// Diese Übung als Nächstes. Ein begonnener Satz läuft weiter, erst danach geht es dort hin. Ist darin nichts mehr offen, bleibt alles, wie es ist.
+    mutating func choose(_ blockID: UUID) {
+        guard end == nil, let next = blocks.first(where: { $0.id == blockID })?.sets.first(where: { !$0.done })?.id else { return }
+        var new = live ?? LiveTraining()
+        new.nextSetID = next
+        live = new
+    }
 
     // MARK: Pause
 

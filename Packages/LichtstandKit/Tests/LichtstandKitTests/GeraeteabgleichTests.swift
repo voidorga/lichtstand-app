@@ -339,6 +339,25 @@ import Testing
         #expect(isMissing && phone.blocks[0].sets.filter(\.done).count == 2 && phone.end == after(100))
     }
 
+    /// Beim Beenden bleibt nur Erledigtes, und dem anderen Gerät fehlt danach nichts.
+    @Test func beendetMitOffenenSaetzen() throws {
+        var (phone, watch) = pair(block(), block(2, "barbell-row"))
+        let first = id(watch, 0)
+        watch.step(by: .watch, at: after(10)) { $0.startSet(first, at: after(10)) }
+        watch.step(by: .watch, at: after(40)) { $0.finishSet(isTimed: false, at: after(40)) }
+        #expect(watch.doneSets == 1 && watch.allSets == 5 && watch.set(first)?.done == true && watch.block(of: first)?.id == watch.blocks[0].id)
+        #expect(watch.set(UUID()) == nil && watch.block(of: UUID()) == nil)
+        let done = watch.ended(at: after(100), measuredByWatch: true)
+        #expect(done.end == after(100) && done.doneSets == 1 && done.runningSet == nil && done.rest == nil && done.watchEntry == false)
+        #expect(watch.end == nil, "Das laufende Training ändert sich dabei nicht")
+        phone.complete(with: done)
+        #expect(phone.end == after(100) && phone.set(first)?.done == true && phone.runningSet == nil)
+        // Ohne Messung trägt das iPhone ein.
+        #expect(watch.ended(at: after(100), measuredByWatch: false).watchEntry == nil)
+    }
+
+    @Test func woerterFuerDieAnstrengung() { #expect(EffortWords.all.count == 10 && Set(EffortWords.all).count == 10) }
+
     /// Genau ein Eintrag in Apple Health, egal wer wann was bestätigt.
     @Test func genauEinEintrag() {
         var session = StrengthSession(title: "Beine", start: start, end: after(3600), blocks: [block()])

@@ -107,15 +107,14 @@ final class KraftSteuerung {
     /// Der Satz, dessen Rekord noch nicht zu sehen war.
     @ObservationIgnored private var freshRecord: UUID?
     @ObservationIgnored private let taps = TapGuard<SatzKnopf>()
-    /// Der letzte Puls, solange er aktuell ist. Das iPhone misst selbst keinen, die Quelle wird die Uhr mit ihrer Trainingssitzung.
+    /// Der letzte Puls, solange er aktuell ist. Das iPhone misst selbst keinen, er kommt aus der Trainingssitzung der Uhr.
     private(set) var pulse: TrainingPulse?
     /// Ob es ein Gerät gibt, das einen Puls liefert. Solange nicht, fehlt auch der Schalter dafür in den Einstellungen.
     static var hasPulseSource: Bool {
         #if DEBUG
-        return Pruefansicht.hasPulse
-        #else
-        return false
+        if Pruefansicht.hasPulse { return true }
         #endif
+        return PhoneLink.shared.watch == .ok
     }
     /// Der Tipp kam aus der Live-Aktivität. Die Seite dahinter spürte ihn sonst nach, sobald sie wieder zu sehen ist.
     @ObservationIgnored private var isRemote = false
@@ -198,8 +197,8 @@ final class KraftSteuerung {
     }
     /// Jede Änderung der Person geht hier durch. Danach passt die Mitteilung zur Pause und zum Satz danach, auch wenn der beim Löschen, Tauschen oder Sortieren wechselt.
     private func apply(_ change: (inout StrengthSession) -> Void) {
-        let before = session, now = Date()
-        change(&session)
+        let before = session, now = Date(), isStep = session.step(by: .phone, at: now, change)
+        if isStep { KraftUhr.shared.changed(id) }
         // Auch Anhalten und Fortsetzen zählen dazu, obwohl die Pause selbst dabei stehen bleibt.
         if session.restNotice(at: now) != before.restNotice(at: now) { restChanged() }
     }
@@ -366,6 +365,8 @@ final class KraftSteuerung {
         KraftMitteilung.cancel()
         guard let rest = session.restToAwait(at: Date()) else { return }
         waitForRest(rest)
+        // Misst die Uhr mit, tippt sie am Ende der Pause ans Handgelenk. Eine zweite Meldung hier käme doppelt.
+        guard session.recorder == .phone else { return }
         let notice = KraftMitteilung.schedule(at: rest.end, text: nextText, playsSound: model?.data.settings.strength.playsSound ?? true)
         noticeTask = Task { [weak self] in
             let isPlanned = await notice.value
@@ -415,6 +416,29 @@ final class KraftSteuerung {
         }
     }
 
+    // MARK: Uhr
+
+    /// Der Stand der Uhr. Liefert, ob sie etwas von hier noch nicht weiß.
+    func merge(_ other: StrengthSession) -> Bool {
+        guard !isClosed else { return false }
+        let before = session, now = Date(), result = session.merge(other)
+        guard result.isChanged else { return result.knowsMore }
+        for block in session.blocks { loadLast(block.exerciseID) }
+        if session.restNotice(at: now) != before.restNotice(at: now) || session.recorder != before.recorder { restChanged() }
+        if session.blocks != before.blocks { hint = nil }
+        saveNow()
+        refreshDisplay()
+        return result.knowsMore
+    }
+
+    /// Auf der Uhr beendet. Hier kommt dazu, was sie noch geschafft hat, dann endet es auf demselben Weg wie sonst.
+    func finish(with other: StrengthSession) {
+        guard !isClosed else { return }
+        session.absorb(other)
+        guard doneSets > 0 else { discard(isFromWatch: true); return }
+        finish(end: other.end ?? Date(), effort: other.effort, isFromWatch: true, measuredByWatch: other.watchEntry != nil)
+    }
+
     // MARK: Sichern und beenden
 
     private func loadLast(_ exerciseID: String) {
@@ -453,15 +477,21 @@ final class KraftSteuerung {
     }
 
     /// Sichert das Training, genau einmal. `effort` fehlt, wenn die Frage übersprungen wurde.
-    func finish(end: Date, effort: Double?) {
+    func finish(end: Date, effort: Double?) { finish(end: end, effort: effort, isFromWatch: false, measuredByWatch: session.recorder == .watch) }
+    private func finish(end: Date, effort: Double?, isFromWatch: Bool, measuredByWatch: Bool) {
         guard let model, !isClosed else { return }
         var done = result(end: end, effort: effort)
+        done.assignEntry(measuredByWatch: measuredByWatch)
         let full = session, load = self.load(of: done, model)
         let plan = model.data.plans.first { $0.id == session.live?.planID }, week = plan.flatMap { plan in plan.weekIndex(for: DayKey(done.start)).map { PlanText.week($0, of: plan) } }
         let bests = bestSets
         close()
         if let plan, let id = full.live?.unitID { done.planTick = model.tickUnit(id, in: plan.id, on: DayKey(done.start)) }
         model.finishSession(done)
+        if full.isShared {
+            if !isFromWatch { KraftUhr.shared.finished(done) }
+            if !bests.isEmpty { KraftUhr.shared.hasRecord(done.id) }
+        }
         finished = KraftFertig(session: done, full: full, records: bests, load: load, week: week)
     }
 
@@ -497,11 +527,13 @@ final class KraftSteuerung {
         StrengthMath.load(of: done, earlier: model.finishedSessions.filter { $0.id != done.id && $0.start < done.start }) { model.exercise($0) }
     }
 
-    func discard() {
+    func discard(isFromWatch: Bool = false) {
         guard let model, !isClosed else { return }
+        if session.isShared, !isFromWatch { KraftUhr.shared.discarded(id) }
+        if isFromWatch { PhoneLink.shared.rememberDiscarded(id) }
         close()
-        let id = session.id
-        model.update(\.sessions, recompute: false) { $0.removeAll { $0.id == id && $0.end == nil } }
+        let gone = session.id
+        model.update(\.sessions, recompute: false) { $0.removeAll { $0.id == gone && $0.end == nil } }
     }
 
     /// Sichert ein letztes Mal und lässt das Training offen in seinen Daten stehen. Danach ändert hier nichts mehr etwas.

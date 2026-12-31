@@ -182,6 +182,26 @@ public extension StrengthSession {
         return self != before
     }
 
+    /// Dasselbe für ein Training, das hier schon gesichert ist oder nur noch offen in den Daten steht.
+    mutating func complete(with finished: StrengthSession) {
+        absorb(finished)
+        guard end == nil else { return }
+        for b in blocks.indices { blocks[b].sets.removeAll { !$0.done } }
+        blocks.removeAll { $0.sets.isEmpty }
+        blocks.normalizeSupersets()
+        close(at: finished.end ?? Date())
+        watchEntry = finished.watchEntry
+    }
+
+    /// Das beendete Training, so wie es gesichert wird: nur Erledigtes, nichts läuft mehr.
+    func ended(at moment: Date, measuredByWatch: Bool) -> StrengthSession {
+        var closed = self
+        closed.close(at: moment); closed.assignEntry(measuredByWatch: measuredByWatch)
+        var done = self
+        done.complete(with: closed)
+        return done
+    }
+
     /// So geht das Training zum anderen Gerät: ohne Notizen und Rückblick.
     var wire: StrengthSession {
         var copy = self
@@ -189,6 +209,13 @@ public extension StrengthSession {
         for b in copy.blocks.indices { copy.blocks[b].note = "" }
         return copy
     }
+
+    // MARK: Nachsehen
+
+    var doneSets: Int { blocks.reduce(0) { $0 + $1.sets.filter(\.done).count } }
+    var allSets: Int { blocks.reduce(0) { $0 + $1.sets.count } }
+    func block(of setID: UUID) -> ExerciseBlock? { blocks.first { $0.sets.contains { $0.id == setID } } }
+    func set(_ id: UUID) -> StrengthSet? { block(of: id)?.sets.first { $0.id == id } }
 
     // MARK: Hilfen
 

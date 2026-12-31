@@ -6,10 +6,12 @@ import WatchConnectivity
 final class PhoneLink: NSObject, WCSessionDelegate, @unchecked Sendable {
     private let onState: @MainActor (PhoneState) -> Void
     private let onWake: @MainActor (PhoneWake) -> Void
+    private let onTraining: @MainActor (TrainingMessage) -> Void
     private let onActive: @MainActor () -> Void
 
-    init(onState: @escaping @MainActor (PhoneState) -> Void, onWake: @escaping @MainActor (PhoneWake) -> Void, onActive: @escaping @MainActor () -> Void) {
-        self.onState = onState; self.onWake = onWake; self.onActive = onActive
+    init(onState: @escaping @MainActor (PhoneState) -> Void, onWake: @escaping @MainActor (PhoneWake) -> Void,
+         onTraining: @escaping @MainActor (TrainingMessage) -> Void, onActive: @escaping @MainActor () -> Void) {
+        self.onState = onState; self.onWake = onWake; self.onTraining = onTraining; self.onActive = onActive
         super.init()
     }
 
@@ -23,6 +25,13 @@ final class PhoneLink: NSObject, WCSessionDelegate, @unchecked Sendable {
     }
 
     func transfer(_ event: WatchEvent) throws { _ = WCSession.default.transferUserInfo(try WireFormat.encode(event)) }
+
+    /// Zum laufenden Krafttraining: sofort, wenn das iPhone in Reichweite ist, und was ankommen muss, zusätzlich über die Warteschlange von watchOS.
+    func send(_ message: TrainingMessage) {
+        let payload = message.payload
+        if WCSession.default.isReachable { WCSession.default.sendMessage(payload, replyHandler: nil, errorHandler: nil) }
+        if message.mustArrive { WCSession.default.transferUserInfo(payload) }
+    }
 
     /// Weckt die iPhone-App bei Bedarf im Hintergrund.
     func ask(_ event: WatchEvent) async -> WakeAnswer {
@@ -47,6 +56,7 @@ final class PhoneLink: NSObject, WCSessionDelegate, @unchecked Sendable {
     func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) { receive(applicationContext) }
     /// Dringende Stände für Komplikationen schickt das iPhone auf diesem Weg.
     func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) { receive(userInfo) }
+    func session(_ session: WCSession, didReceiveMessage message: [String: Any]) { receive(message) }
 
     /// Ohne vollen Stand schickt das iPhone nur den Wecker, etwa gesperrt oder nach dem Löschen aller Daten.
     private func receiveWake(_ message: [String: Any]) {
@@ -56,6 +66,11 @@ final class PhoneLink: NSObject, WCSessionDelegate, @unchecked Sendable {
     }
 
     private func receive(_ message: [String: Any]) {
+        if let training = TrainingMessage(payload: message) {
+            let deliver = onTraining
+            Task { @MainActor in deliver(training) }
+            return
+        }
         guard let decoded = try? WireFormat.decode(PhoneState.self, from: message) else { receiveWake(message); return }
         let state: PhoneState = decoded
         let deliver = onState

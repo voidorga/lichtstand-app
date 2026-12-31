@@ -36,15 +36,17 @@ fotografiere() {
   done
   xcrun simctl shutdown "$watch"      # sonst bremst sie den iPhone-Simulator aus
 }
+# Krafttraining, in der Reihenfolge des Entwurfs
+training=(auswahl satz laeuft pause gewicht wiederholungen pausiert uebungen anstrengung fertig immeran immeranpause halten beenden steuerung supersatz)
 wecker=(wecker weckerleer weckerproblem weckerstumm weckerstellt weckerweit weckerakku weckereinmal weckerlauscht weckerklingelt weckerstopp weckersendet weckeraus weckeroffline weckernoch weckerunklar weckermorgen
   weckerproblem+unten weckerakku+unten weckerstumm+unten weckerlauscht+unten
   # Große Schrift nur für den Wecker: Ihn liest man im Halbschlaf.
   wecker+gross weckerproblem+gross weckerproblem+gross+unten weckerakku+gross weckerklingelt+gross weckerklingelt+gross+unten
   weckerunklar+gross weckerunklar+gross+unten weckernoch+gross weckernoch+gross+unten weckeroffline+gross weckeroffline+gross+unten)
 normal=$(suche 'Series 11 (42mm)' 'Series 10 (42mm)' 'Series 11' 'Series 10' 'Apple Watch') || exit 1
-fotografiere "$normal" watch leer stand energie stress nacht training wasser auswahl lauf steuerung beenden satz pause uebungen fertig anstrengung \
+fotografiere "$normal" watch leer stand energie stress nacht training wasser lauf "${training[@]}" \
   "${wecker[@]}"
-# Die kleinste Uhr nur auf den dichten Seiten
-if klein=$(suche '(40mm)' '(41mm)'); then fotografiere "$klein" watch-klein stand stress nacht wasser lauf steuerung satz pause anstrengung \
+# Die kleinste Uhr auf den dichten Seiten und im ganzen Krafttraining
+if klein=$(suche '(40mm)' '(41mm)'); then fotografiere "$klein" watch-klein stand stress nacht wasser lauf "${training[@]}" \
   "${wecker[@]}"; fi
 exit $fail

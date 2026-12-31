@@ -89,7 +89,7 @@ struct KraftLeiste: View {
             .shadow(color: Theme.Fitness.shade, radius: 12, y: 8)
         }
         .buttonStyle(.card)
-        .accessibilityLabel(words.spokenName).accessibilityValue(words.spokenTime(at: now)).accessibilityHint("Zeigt den Satz auf der Seite").accessibilityAddTraits(.updatesFrequently)
+        .accessibilityLabel(words.spokenName).accessibilityValue(words.spokenTime(at: now) + (pulse.map { ", Puls \($0)" } ?? "")).accessibilityHint("Zeigt den Satz auf der Seite").accessibilityAddTraits(.updatesFrequently)
         .accessibilityIdentifier("trainingsleiste")
     }
 

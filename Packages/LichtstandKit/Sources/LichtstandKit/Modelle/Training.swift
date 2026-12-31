@@ -186,3 +186,8 @@ public struct TrainingPlan: Codable, Sendable, Identifiable, Hashable {
         let d = day.days(since: start); guard d >= 0, d / 7 < weeks.count else { return nil }; return d / 7
     }
 }
+
+/// Worte zur gefühlten Anstrengung von 1 bis 10, auf iPhone und Uhr dieselben.
+public enum EffortWords {
+    public static let all = ["Kaum spürbar", "Sehr leicht", "Leicht", "Zügig", "Mittel", "Fordernd", "Hart", "Sehr hart", "Fast alles", "Alles gegeben"]
+}
