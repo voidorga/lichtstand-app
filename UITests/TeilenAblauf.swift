@@ -76,13 +76,16 @@ extension KraftTests {
         let user = Bediener("trainingMitFotos", options: Self.photos)
         user.expect("Foto von", timeout: 20); user.settle()
         user.tap(user.app.buttons["Teilen"].firstMatch) { user.element("Das steht auf dem Bild").waitForExistence(timeout: 10) }; seeReady(user)
-        // Woran das Blatt von iOS zu erkennen ist, ändert Apple. Sicher ist nur: Es liegt über dem Knopf.
+        // Woran das Blatt von iOS zu erkennen ist, ändert Apple. Sicher ist nur: Es liegt über der Seite. Gefragt wird das X oben, denn „Teilen“ ist schon gesperrt, solange das Bild entsteht.
+        let close = user.app.navigationBars["Teilen"].buttons["Schließen"].firstMatch
+        XCTAssertTrue(close.isHittable, "Das X ist schon vorher verdeckt, so prüft es nichts")
         let button = user.app.descendants(matching: .any)["leiste-unten"].buttons["Teilen"].firstMatch
-        user.tap(button) { button.wait(for: \.isHittable, toEqual: false, timeout: 20) }; user.settle()
+        user.tap(button) { close.wait(for: \.isHittable, toEqual: false, timeout: 20) }; user.settle()
+        XCTAssertFalse(close.isHittable || button.isHittable, "Das Blatt von iOS ist nicht da")
         user.photograph("teilen-blatt", in: self)
         // Je nach iPhone beginnt es höher oder tiefer.
-        for start in [0.6, 0.45, 0.3, 0.12] where !button.isHittable { user.drag(from: start, to: 0.98, x: 0.5); _ = button.wait(for: \.isHittable, toEqual: true, timeout: 5) }
-        XCTAssertTrue(button.isHittable, "Das Blatt von iOS geht nicht zu"); user.settle()
+        for start in [0.6, 0.45, 0.3, 0.12] where !close.isHittable { user.drag(from: start, to: 0.98, x: 0.5); _ = close.wait(for: \.isHittable, toEqual: true, timeout: 5) }
+        XCTAssertTrue(close.isHittable && button.isHittable, "Das Blatt von iOS geht nicht zu"); user.settle()
         closeShare(user)
         XCTAssertFalse(user.element("Geteiltes Bild von").exists, "Abgebrochen und trotzdem am Training")
     }
@@ -110,8 +113,9 @@ extension KraftTests {
         let title = inside.filter { (Self.rows * 54 / 100...Self.rows * 66 / 100).contains($0 / Self.columns) }
         let ground = shown[2 * Self.columns + Self.columns / 2], dark = (title.map { shown[$0] }.min() ?? 0, title.map { done[$0] }.min() ?? 0)
         XCTAssertGreaterThan(ground, 200, "Das Foto ist nicht hell, so prüft das Bild nichts")
-        XCTAssertGreaterThan(ground - dark.0, 12, "Der Vorschau fehlt der Schatten am Titel")
-        XCTAssertGreaterThan(ground - dark.1, 12, "Dem fertigen Bild fehlt der Schatten am Titel")
+        // Im Nachbau war das dunkelste Feld mit Schatten 9,7 bis 14,2 dunkler, ohne genau 0.
+        XCTAssertGreaterThan(ground - dark.0, 5, "Der Vorschau fehlt der Schatten am Titel")
+        XCTAssertGreaterThan(ground - dark.1, 5, "Dem fertigen Bild fehlt der Schatten am Titel")
         XCTAssertLessThan(abs(dark.0 - dark.1), 8, "Der Schatten ist verschieden stark: Vorschau \(dark.0), fertig \(dark.1)")
     }
 

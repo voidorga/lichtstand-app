@@ -66,8 +66,8 @@ struct TeilenBlatt: UIViewControllerRepresentable {
         sheet.popoverPresentationController?.sourceView = host.view
         // Nicht mitten im Zeichnen der Seite öffnen.
         DispatchQueue.main.async {
-            // Die Seite kann inzwischen zu sein. Dann öffnet sich nichts, und niemand meldete das Ende.
-            if host.viewIfLoaded?.window == nil { done(file, false) } else { host.present(sheet, animated: true) }
+            // Die Seite kann inzwischen zu sein, oder eine andere liegt darüber. Dann öffnet sich nichts, und niemand meldete das Ende.
+            if host.viewIfLoaded?.window == nil || host.presentedViewController != nil { done(file, false) } else { host.present(sheet, animated: true) }
         }
     }
 
