@@ -40,7 +40,9 @@ struct Wertfelder: View {
             Text(verbatim: value).font(.figure(26)).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.6)
             Text(verbatim: unit).font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.Uhr.soft)
         }
-        .frame(maxWidth: .infinity, minHeight: 46, maxHeight: 64)
+        // Zahl und Einheit brauchen 46 Punkt, dazu Luft zum Rand.
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, minHeight: 54, maxHeight: 64)
         .background(isActive ? Theme.Uhr.chosen : Theme.Uhr.field, in: .rect(cornerRadius: 18, style: .continuous))
         .overlay { RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(isActive ? Theme.strength : Theme.Uhr.fieldRim, lineWidth: isActive ? 2 : 1) }
         .contentShape(.rect)
@@ -73,16 +75,15 @@ struct Werteseite: View {
 
     var body: some View {
         UhrSeite(head: training.rest == nil ? .whole : .rest, tone: training.rest == nil ? Theme.strength : Theme.Fitness.restSign, training: training) {
-            VStack(spacing: 5) {
+            VStack(spacing: 4) {
                 SatzKopf(training: training, block: block, set: set, showsPulse: false)
                 Wertfelder(set: $draft, field: $field, exercise: exercise, isShown: true)
-                Text.ganz(stepText).font(.footnote).foregroundStyle(Theme.Uhr.soft).lineLimit(1).minimumScaleFactor(0.7)
-                Spacer(minLength: 0)
+                Text.ganz(stepText).font(.footnote).foregroundStyle(Theme.Uhr.soft).lineLimit(1).minimumScaleFactor(0.7).fixedSize(horizontal: false, vertical: true)
                 UhrKnopf("Übernehmen", role: .take) {
                     WKInterfaceDevice.current().play(.click)
                     runner.change(draft); onClose()
-                }.handGestureShortcut(.primaryAction)
-            }.padding(.horizontal, 6)
+                }.handGestureShortcut(.primaryAction).frame(maxHeight: .infinity, alignment: .bottom)
+            }.padding(.horizontal, 6).belowClock()
         }
     }
 }

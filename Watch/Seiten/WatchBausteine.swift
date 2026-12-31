@@ -4,10 +4,24 @@ import LichtstandUI
 import SwiftUI
 import WatchKit
 
+/// Always-On: Das Handgelenk ist unten. Einziger Weg zu dieser Angabe auf der Uhr (`Scripts/pruefe.sh`).
+/// Im Prüfbild sagt es der Zustand. Von außen gesetzt käme `isLuminanceReduced` dort nicht an: Der Inhalt eines `NavigationStack` bekommt wieder den Wert des Systems.
+@propertyWrapper struct IsDimmed: DynamicProperty {
+    @Environment(\.isLuminanceReduced) private var isReduced
+    init() {}
+    @MainActor var wrappedValue: Bool {
+        #if DEBUG
+        return isReduced || Pruefansicht.isDimmed
+        #else
+        return isReduced
+        #endif
+    }
+}
+
 /// Schwarzer Grund mit einem Hauch Licht in der Farbe der Seite; im Always-On-Zustand ganz schwarz.
 struct NightGlow: View {
     let color: Color
-    @Environment(\.isLuminanceReduced) private var isDimmed
+    @IsDimmed private var isDimmed
     var body: some View {
         ZStack {
             Color.black
@@ -34,6 +48,8 @@ extension View {
 /// Einziger Weg zu einer rollenden Seite auf der Uhr (`Scripts/pruefe.sh`). Der Inhalt endet weich unter der Uhrzeit, sonst stünden dort zwei Texte übereinander.
 /// Ausgeblendet statt zugedeckt: So bleibt der farbige Grund, wie er ist. Der Übergang liegt in der Lücke darüber und nimmt der Seite keine Höhe.
 struct UhrRollseite<Content: View>: View {
+    /// Auf einer Seite zum Blättern: Unten endet der Inhalt weich über den Seitenpunkten.
+    var endsAboveDots = false
     @ViewBuilder let content: () -> Content
     var body: some View {
         ScrollView { content() }
@@ -44,8 +60,9 @@ struct UhrRollseite<Content: View>: View {
                 VStack(spacing: 0) {
                     LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: Theme.Space.s)
                     Color.black
+                    if endsAboveDots { LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: Theme.Space.s) }
                 }
-                .padding(.top, -Theme.Space.s).padding(.bottom, -500).padding(.horizontal, -100)
+                .padding(.top, -Theme.Space.s).padding(.bottom, endsAboveDots ? -Theme.Space.s : -500).padding(.horizontal, -100)
             }
     }
 }
@@ -53,7 +70,7 @@ struct UhrRollseite<Content: View>: View {
 /// Ring ohne eigene Bewegung, für Werte, die sich beim Drehen der Krone sofort ändern.
 struct RingMeter<Label: View>: View {
     let fraction: Double, ramp: Ramp, target: ClosedRange<Double>?, label: Label
-    @Environment(\.isLuminanceReduced) private var isDimmed
+    @IsDimmed private var isDimmed
     init(fraction: Double, ramp: Ramp, target: ClosedRange<Double>? = nil, @ViewBuilder label: () -> Label = { EmptyView() }) {
         self.fraction = fraction; self.ramp = ramp; self.target = target; self.label = label()
     }

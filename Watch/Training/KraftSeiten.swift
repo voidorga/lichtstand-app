@@ -7,7 +7,7 @@ import WatchKit
 struct KraftLaufend: View {
     let training: StrengthSession
     @Environment(TrainingRunner.self) private var runner
-    @Environment(\.isLuminanceReduced) private var isDimmed
+    @IsDimmed private var isDimmed
     @State private var page = Page.first
     @State private var editing: Werteseite.Goal?
     /// Die Übung, deren erledigte Sätze zu sehen sind.
@@ -37,7 +37,7 @@ struct KraftLaufend: View {
                 isEnding = Pruefansicht.training == .beenden
                 if Pruefansicht.training == .saetze { listed = training.blocks.first?.id }
                 guard let id = training.currentSetID else { return }
-                if Pruefansicht.training == .gewicht { editing = .init(setID: id, field: .weight) }
+                if Pruefansicht.training == .gewicht || Pruefansicht.training == .langername { editing = .init(setID: id, field: .weight) }
                 if Pruefansicht.training == .wiederholungen { editing = .init(setID: id, field: .amount) }
             }
             #endif
@@ -58,8 +58,8 @@ struct KraftLaufend: View {
         } else {
             UhrSeite(head: head, tone: tone, training: training) {
                 TabView(selection: $page) {
-                    Steuerung(training: training, showsTraining: { page = .main }, onEnd: { isEnding = true }).tag(Page.controls)
-                    KraftHauptseite(training: training, isShown: page == .main, edit: { editing = $0 }, onEnd: { isEnding = true }).tag(Page.main)
+                    Steuerung(training: training, showsTraining: { page = .main }, onEnd: { isEnding = true }).belowClock().tag(Page.controls)
+                    KraftHauptseite(training: training, isShown: page == .main, edit: { editing = $0 }, onEnd: { isEnding = true }).belowClock().tag(Page.main)
                     if training.allSets > 0 { Uebungsliste(training: training, onSelect: { page = .main }, showsSets: { listed = $0 }).tag(Page.list) }
                 }
                 .tabViewStyle(.page(indexDisplayMode: isDimmed ? .never : .automatic))
@@ -78,7 +78,7 @@ struct KraftLaufend: View {
 /// Der begonnene Satz, die Pause oder der Satz, der als Nächstes dran ist.
 private struct KraftHauptseite: View {
     let training: StrengthSession, isShown: Bool, edit: (Werteseite.Goal) -> Void, onEnd: () -> Void
-    @Environment(\.isLuminanceReduced) private var isDimmed
+    @IsDimmed private var isDimmed
 
     var body: some View {
         Group {
@@ -94,16 +94,16 @@ private struct KraftHauptseite: View {
     }
 }
 
-/// Angehalten steht auf jeder Seite nur „Weiter“.
+/// Angehalten steht auf jeder Seite nur „Weiter“. Der Knopf steht unten und bekommt den Platz, den die Seite übrig lässt.
 private struct SchrittKnopf: View {
     let title: String, symbol: String, action: () -> Void
     @Environment(TrainingRunner.self) private var runner
-    @Environment(\.isLuminanceReduced) private var isDimmed
+    @IsDimmed private var isDimmed
     var body: some View {
         if !isDimmed {
             Group {
                 if runner.isPaused { UhrKnopf("Weiter", symbol: "play.fill") { runner.togglePause() } } else { UhrKnopf(title, symbol: symbol, action: action) }
-            }.handGestureShortcut(.primaryAction)
+            }.handGestureShortcut(.primaryAction).frame(maxHeight: .infinity, alignment: .bottom)
         }
     }
 }
@@ -118,19 +118,18 @@ struct SatzKopf: View {
         VStack(alignment: .leading, spacing: 1) {
             if let round = training.round(of: block) {
                 line { UhrRunde(text: round) }
-                name
+                UhrName(name).accessibilityAddTraits(.isHeader)
             } else {
-                name
+                UhrName(name).accessibilityAddTraits(.isHeader)
                 line { Text.ganz(WatchText.place(of: set, in: block).whole).font(.footnote).foregroundStyle(Theme.Uhr.soft).lineLimit(1).minimumScaleFactor(0.7) }
             }
         }
+        // Schrift schrumpft nie, weil die Höhe knapp ist: Dafür geben Zeit, Ring und Knopf nach.
+        .fixedSize(horizontal: false, vertical: true)
         .padding(.horizontal, 6)
     }
 
-    private var name: some View {
-        Text.ganz(runner.exercise(block.exerciseID)?.name ?? "Unbekannte Übung")
-            .font(.system(.headline)).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.7).accessibilityAddTraits(.isHeader)
-    }
+    private var name: String { runner.exercise(block.exerciseID)?.name ?? "Unbekannte Übung" }
     private func line(@ViewBuilder _ text: () -> some View) -> some View {
         HStack(spacing: 6) {
             text()
@@ -160,7 +159,7 @@ extension StrengthSession {
 private struct SatzBereit: View {
     let training: StrengthSession, block: ExerciseBlock, set: StrengthSet, isShown: Bool
     @Environment(TrainingRunner.self) private var runner
-    @Environment(\.isLuminanceReduced) private var isDimmed
+    @IsDimmed private var isDimmed
     @State private var draft: StrengthSet
     @State private var field: Wertfelder.Field
 
@@ -175,7 +174,6 @@ private struct SatzBereit: View {
         VStack(spacing: 6) {
             SatzKopf(training: training, block: block, set: set)
             Wertfelder(set: $draft, field: $field, exercise: runner.exercise(block.exerciseID), isShown: isShown && !isDimmed)
-            Spacer(minLength: 0)
             SchrittKnopf(title: "Satz starten", symbol: "play.fill") { runner.change(draft); runner.startSet(set.id) }
         }
         // Wer dreht, ist noch nicht fertig: Erst was steht, geht weiter.
@@ -200,25 +198,25 @@ private struct SatzLaeuft: View {
     private var amount: String { WatchText.amount(set, showsWeight: showsWeight) ?? "Wiederholungen" }
 
     var body: some View {
-        VStack(alignment: isLinked ? .leading : .center, spacing: 0) {
+        VStack(alignment: .leading, spacing: 0) {
             SatzKopf(training: training, block: block, set: set, showsPulse: !isLinked)
-            Spacer(minLength: 2)
             if let goal = set.seconds, goal > 0 {
-                HalteRing(training: training, goal: goal)
+                HalteRing(training: training, goal: goal).frame(maxWidth: .infinity).padding(.vertical, 3).layoutPriority(1)
             } else {
                 HStack(spacing: 6) {
                     UhrZeit(training: training, size: isLinked ? 40 : 52, color: Theme.Fitness.workSign, name: "Satz") { now in
                         training.runningSet.map { training.wholeSeconds(since: $0.start, at: now) } ?? 0
                     }
-                    if isLinked { Spacer(minLength: 4); UhrPuls() }
-                }.padding(.horizontal, isLinked ? 6 : 0)
+                    Spacer(minLength: 0)
+                    if isLinked { UhrPuls() }
+                }.padding(.horizontal, 6).layoutPriority(1)
                 Button { WKInterfaceDevice.current().play(.click); edit(.init(setID: set.id, field: .amount)) } label: {
                     Text.ganz(amount).font(.system(size: 19, weight: .semibold)).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.6)
-                        .padding(.horizontal, 6).frame(maxWidth: .infinity, alignment: isLinked ? .leading : .center).contentShape(.rect)
+                        .fixedSize(horizontal: false, vertical: true).padding(.horizontal, 6).frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
                 }.buttonStyle(.plain).accessibilityHint("Gewicht und Menge ändern")
-                if let next = afterwards { Text.ganz(next).font(.footnote).foregroundStyle(Theme.Uhr.soft).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 6) }
+                if let next = afterwards { Text.ganz(next).font(.footnote).foregroundStyle(Theme.Uhr.soft).lineLimit(1).minimumScaleFactor(0.7).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 6) }
+                Color.clear.frame(height: 4)
             }
-            Spacer(minLength: 2)
             SchrittKnopf(title: "Fertig", symbol: "checkmark") {
                 if !runner.finishSet() { edit(.init(setID: set.id, field: .amount)) }
             }
@@ -244,10 +242,10 @@ private struct HalteRing: View {
     var body: some View {
         TimelineView(.periodic(from: training.start, by: 1)) { context in
             let seconds = training.runningSet.map { training.wholeSeconds(since: $0.start, at: context.date) } ?? 0
-            UhrRing(fraction: Double(seconds) / Double(goal), color: seconds >= goal ? Theme.good : Theme.Fitness.workSign) {
+            UhrRing(fraction: Double(seconds) / Double(goal), color: seconds >= goal ? Theme.good : Theme.Fitness.workSign) { diameter in
                 VStack(spacing: -2) {
-                    Text(verbatim: "\(seconds)").font(.figure(30)).foregroundStyle(seconds >= goal ? Theme.good : Theme.Fitness.workSign).lineLimit(1).minimumScaleFactor(0.6)
-                    Text(verbatim: "von \(goal) s").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.Uhr.soft).lineLimit(1).minimumScaleFactor(0.7)
+                    Text(verbatim: "\(seconds)").font(.figure(diameter * 0.33)).foregroundStyle(seconds >= goal ? Theme.good : Theme.Fitness.workSign).lineLimit(1).fixedSize()
+                    Text(verbatim: "von \(goal) s").font(.system(size: max(diameter * 0.14, 11), weight: .medium)).foregroundStyle(Theme.Uhr.soft).lineLimit(1).minimumScaleFactor(0.7).frame(width: diameter * 0.7)
                 }
             }
             .accessibilityElement(children: .ignore).accessibilityLabel("Gehalten").accessibilityValue("\(seconds) von \(goal) Sekunden")
@@ -263,19 +261,21 @@ private struct Satzpause: View {
 
     var body: some View {
         VStack(spacing: 4) {
-            HStack(spacing: 4) {
+            HStack(spacing: 0) {
                 shift(-15, "−15", "Pause 15 Sekunden kürzer")
                 Spacer(minLength: 0)
                 TimelineView(.periodic(from: training.start, by: 1)) { context in
                     let left = training.restLeft(at: context.date), total = training.rest?.total ?? 0
-                    UhrRing(fraction: total > 0 ? left / total : 0, color: Theme.Fitness.restSign) {
-                        Text(verbatim: WatchText.running(Int(left.rounded(.up)))).font(.figure(24)).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.5)
+                    let text = WatchText.running(Int(left.rounded(.up)))
+                    UhrRing(fraction: total > 0 ? left / total : 0, color: Theme.Fitness.restSign) { diameter in
+                        // Fünf Zeichen füllen drei Viertel des Rings, ab einer Stunde sind es mehr. Gekürzt wird nie.
+                        Text(verbatim: text).font(.figure(diameter * 0.3 * min(1, 5 / CGFloat(text.count)))).foregroundStyle(Theme.text).lineLimit(1).fixedSize()
                     }
-                    .accessibilityElement(children: .ignore).accessibilityLabel("Pause").accessibilityValue(WatchText.running(Int(left.rounded(.up))))
+                    .accessibilityElement(children: .ignore).accessibilityLabel("Pause").accessibilityValue(text)
                 }
                 Spacer(minLength: 0)
                 shift(15, "+15", "Pause 15 Sekunden länger")
-            }
+            }.padding(.horizontal, -5).layoutPriority(1)
             Button { WKInterfaceDevice.current().play(.click); edit(.init(setID: set.id, field: .weight)) } label: {
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(spacing: 6) {
@@ -284,9 +284,8 @@ private struct Satzpause: View {
                         UhrPuls()
                     }
                     Text.ganz(amount).font(.system(size: 19, weight: .semibold)).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.6)
-                }.padding(.horizontal, 6).contentShape(.rect)
+                }.fixedSize(horizontal: false, vertical: true).padding(.horizontal, 6).contentShape(.rect)
             }.buttonStyle(.plain).accessibilityHint("Gewicht und Menge ändern")
-            Spacer(minLength: 0)
             SchrittKnopf(title: "Satz starten", symbol: "play.fill") { runner.startSet(set.id) }
         }
     }
@@ -298,7 +297,8 @@ private struct Satzpause: View {
     }
     private func shift(_ seconds: Double, _ title: String, _ name: String) -> some View {
         Button { runner.extendRest(by: seconds) } label: {
-            Text(verbatim: title).font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.text).frame(width: 46, height: 46).background(Theme.Uhr.field, in: .circle).contentShape(.circle)
+            Text(verbatim: title).font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.text).frame(width: 42, height: 42).background(Theme.Uhr.field, in: .circle)
+                .frame(width: 44, height: 56).contentShape(.rect)
         }.buttonStyle(.plain).disabled(runner.isPaused).accessibilityLabel(name)
     }
 }
@@ -310,7 +310,7 @@ private struct Gedimmt: View {
     let title: String, line: String, amount: String?, clock: UhrZeit
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text.ganz(title).font(.system(.headline)).foregroundStyle(Theme.Uhr.dimText).lineLimit(1).minimumScaleFactor(0.7)
+            Text.ganz(title).font(.system(.headline)).foregroundStyle(Theme.Uhr.dimText).lineLimit(2).minimumScaleFactor(0.7).fixedSize(horizontal: false, vertical: true)
             Text.ganz(line).font(.footnote).foregroundStyle(Theme.Uhr.dimSoft).lineLimit(1).minimumScaleFactor(0.7)
             clock.padding(.vertical, 4)
             if let amount { Text.ganz(amount).font(.system(.headline)).foregroundStyle(Theme.Uhr.dimText).lineLimit(1).minimumScaleFactor(0.7) }
@@ -348,7 +348,7 @@ private struct PauseGedimmt: View {
 /// Alles erledigt, oder ein freies Training, in dem noch keine Übung steht.
 private struct OhneOffenenSatz: View {
     let training: StrengthSession, onEnd: () -> Void
-    @Environment(\.isLuminanceReduced) private var isDimmed
+    @IsDimmed private var isDimmed
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 6) {
@@ -356,10 +356,9 @@ private struct OhneOffenenSatz: View {
                 Spacer(minLength: 4)
                 UhrPuls()
             }
-            UhrZeit(training: training, size: 52, color: training.allSets > 0 ? Theme.good : Theme.text, name: "Dauer") { training.wholeSeconds(since: training.start, at: $0) }
-            if training.allSets > 0 { Text.ganz("\(training.doneSets) von \(training.allSets) Sätzen").font(.footnote).foregroundStyle(Theme.Uhr.soft).lineLimit(1) }
-            Spacer(minLength: 4)
-            if !isDimmed { SchrittKnopf(title: "Training beenden", symbol: "checkmark", action: onEnd) }
+            UhrZeit(training: training, size: 52, color: training.allSets > 0 ? Theme.good : Theme.text, name: "Dauer") { training.wholeSeconds(since: training.start, at: $0) }.layoutPriority(1)
+            if training.allSets > 0 { Text.ganz("\(training.doneSets) von \(training.allSets) Sätzen").font(.footnote).foregroundStyle(Theme.Uhr.soft).lineLimit(1).minimumScaleFactor(0.7).fixedSize(horizontal: false, vertical: true) }
+            if isDimmed { Spacer(minLength: 0) } else { SchrittKnopf(title: "Training beenden", symbol: "checkmark", action: onEnd) }
         }.padding(.horizontal, isDimmed ? 6 : 0)
     }
 }

@@ -9,6 +9,8 @@ enum Pruefansicht {
     enum Training: String {
         case auswahl, satz, laeuft, pause, gewicht, wiederholungen, pausiert, uebungen, anstrengung, fertig, immeran, immeranpause, halten, beenden, steuerung, supersatz
         case saetze, ungewaehlt, gesperrt
+        /// Was am ehesten nicht passt: ein langer Name über Gewicht und Menge, und eine Pause über einer Stunde.
+        case langername, langepause
         case lauf
     }
 
@@ -101,6 +103,10 @@ extension TrainingRunner {
         case .pause, .wiederholungen, .immeranpause: finish(2, last: 32)
         case .pausiert: finish(2, last: 200); session.endRest(); session.pauseTraining(at: now.addingTimeInterval(-20))
         case .uebungen, .saetze: finish(5, last: 200); session.endRest()
+        case .langername:
+            session.blocks[1].exerciseID = "incline-neutral-grip-dumbbell-press"      // 50 Zeichen, einer der längsten Namen
+            session.choose(session.blocks[1].id)
+        case .langepause: finish(2, last: 5); session.adjustRest(by: 3600, at: now)
         case .supersatz: session.choose(session.blocks[2].id); finish(1, last: 60); begin(18)
         case .halten: session.choose(session.blocks[4].id); begin(14)
         case .anstrengung, .ungewaehlt, .fertig, .gesperrt: finish(8, last: 60)

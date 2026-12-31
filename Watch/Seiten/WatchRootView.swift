@@ -7,9 +7,13 @@ struct WatchRootView: View {
     @Environment(TrainingRunner.self) private var runner
     @Environment(WeckerUhr.self) private var wake
     @Environment(\.scenePhase) private var scenePhase
+    @State private var clockArea: CGFloat = 0
 
     var body: some View {
         content
+            // Nur hier ist es der Rand für die Uhrzeit allein, weiter innen zählen Kopfleiste und Seiten mit.
+            .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { clockArea = $0 }
+            .environment(\.clockArea, clockArea)
             .onOpenURL { model.open($0) }
             .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in model.refreshDay() }
             .onChange(of: scenePhase) { _, phase in
@@ -28,12 +32,7 @@ struct WatchRootView: View {
         switch runner.phase {
         case .idle: MainPages()
         case .starting: WaitView(text: "Training wird vorbereitet")
-        case .active:
-            #if DEBUG
-            if Pruefansicht.isDimmed { ActiveTrainingView().environment(\.isLuminanceReduced, true) } else { ActiveTrainingView() }
-            #else
-            ActiveTrainingView()
-            #endif
+        case .active: ActiveTrainingView()
         case .saving: WaitView(text: "Training wird gesichert")
         case .unsaved(let reason): UnsavedView(reason: reason)
         case .summary(let summary): SummaryView(summary: summary)

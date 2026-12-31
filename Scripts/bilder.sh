@@ -2,6 +2,7 @@
 # Fotografiert die Watch-Seiten im Simulator (iPhone-Bilder machen die UI-Tests). Aufruf: Scripts/bilder.sh <Ordner mit gebauten Apps> <Zielordner> [nur Seiten, die so beginnen]
 set -uo pipefail
 app="$1/Debug-watchsimulator/LichtstandWatch.app"; out=$2; nur=${3:-}; mkdir -p "$out"
+hier=$(dirname "$0"); fehler=$(mktemp -d); trap 'rm -r "$fehler"' EXIT      # was die App nach stderr schreibt, je Seite
 id=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")
 min=$(/usr/libexec/PlistBuddy -c 'Print MinimumOSVersion' "$app/Info.plist")
 # Erste Uhr aus einer Wunschliste, auf der die App läuft: Auf manchen Macs liegen auch Uhren mit älterem watchOS
@@ -26,19 +27,27 @@ fotografiere() {
     [[ $page == *+gross* ]] && options+=(-UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityM)
     [[ $page == *+unten* ]] && options+=(-unten)
     xcrun simctl terminate "$watch" "$id" >/dev/null 2>&1
-    xcrun simctl launch "$watch" "$id" -pruefansicht "${page%%+*}" -AppleLanguages '(de)' -AppleLocale de_DE ${options[@]+"${options[@]}"} >/dev/null || { echo "START FEHLGESCHLAGEN: $page"; fail=1; }
+    meldung="$fehler/$prefix-$page"; begonnen=$(date +%s); : >"$meldung"
+    xcrun simctl launch --stderr="$meldung" "$watch" "$id" -pruefansicht "${page%%+*}" -AppleLanguages '(de)' -AppleLocale de_DE ${options[@]+"${options[@]}"} >/dev/null || { echo "START FEHLGESCHLAGEN: $page"; fail=1; }
     sleep 5
     xcrun simctl io "$watch" screenshot "$out/$prefix-${page//+/-}.png" >/dev/null 2>&1
     # Ganz nach unten gerollt darf neben der Uhrzeit nichts durchscheinen.
-    [[ $page != *+unten* ]] || python3 "$(dirname "$0")/uhrkopf.py" "$out/$prefix-${page//+/-}.png" || fail=1
+    [[ $page != *+unten* ]] || python3 "$hier/uhrkopf.py" "$out/$prefix-${page//+/-}.png" || fail=1
     running=$(xcrun simctl spawn "$watch" launchctl list)      # erst sammeln: grep -q schließt die Leitung zu früh, das zählte als Absturz
-    [[ $running == *"$id"* ]] || { echo "ABGESTÜRZT: $page"; fail=1; }
+    if [[ $running != *"$id"* ]]; then
+      echo "ABGESTÜRZT: $prefix $page"; fail=1
+      python3 "$hier/absturz.py" LichtstandWatch "$begonnen" "$meldung"
+    elif [[ " ${training[*]} " == *" $page "* ]]; then
+      # Im Always-On-Zustand steht links neben der Uhrzeit nichts, sonst dort der Kopf der Seite.
+      case $page in immeran*) python3 "$hier/uhrkopf.py" "$out/$prefix-$page.png" ;; *) python3 "$hier/uhrkopf.py" --kopf "$out/$prefix-$page.png" ;; esac || fail=1
+      python3 "$hier/textwache.py" "$prefix $page" "$meldung" || fail=1
+    fi
   done
   xcrun simctl shutdown "$watch"      # sonst bremst sie den iPhone-Simulator aus
 }
 # Krafttraining, in der Reihenfolge des Entwurfs
 training=(auswahl satz laeuft pause gewicht wiederholungen pausiert uebungen anstrengung fertig immeran immeranpause halten beenden steuerung supersatz
-  saetze ungewaehlt gesperrt)
+  saetze ungewaehlt gesperrt langername langepause)
 wecker=(wecker weckerleer weckerproblem weckerstumm weckerstellt weckerweit weckerakku weckereinmal weckerlauscht weckerklingelt weckerstopp weckersendet weckeraus weckeroffline weckernoch weckerunklar weckermorgen
   weckerproblem+unten weckerakku+unten weckerstumm+unten weckerlauscht+unten
   # Große Schrift nur für den Wecker: Ihn liest man im Halbschlaf.

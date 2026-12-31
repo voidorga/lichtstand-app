@@ -13,7 +13,7 @@ struct ActiveTrainingView: View {
 /// Waagerecht blättern: Steuerung und Messwerte.
 private struct MeasuredTraining: View {
     @Environment(TrainingRunner.self) private var runner
-    @Environment(\.isLuminanceReduced) private var isDimmed
+    @IsDimmed private var isDimmed
     @State private var page = Page.main
     private enum Page: Hashable { case controls, main }
 
@@ -57,7 +57,7 @@ struct ControlsView: View {
 /// Trainingszeit. Im Always-On-Zustand nur Minuten, weil die Anzeige dann seltener erneuert wird.
 struct ElapsedText: View {
     @Environment(TrainingRunner.self) private var runner
-    @Environment(\.isLuminanceReduced) private var isDimmed
+    @IsDimmed private var isDimmed
     var body: some View {
         TimelineView(.periodic(from: runner.started ?? .now, by: isDimmed ? 60 : 1)) { context in
             let seconds = runner.elapsed(at: context.date)

@@ -32,6 +32,8 @@ Scripts/upload_fehler.py|linux|
 .github/workflows/ci.yml||Ablauf/testAssistentAntwortet Ablauf/testDetailsVonHeute
 Scripts/bilder.sh|uhr|
 Scripts/uhrkopf.py|uhr|
+Scripts/textwache.py|uhr|
+Scripts/absturz.py|uhr|
 Scripts/*||Ablauf/testAssistentAntwortet Ablauf/testDetailsVonHeute
 UITests/Hilfen.swift|gemeinsam|Ablauf/testMahlzeitEintragen Ablauf/testDetailsVonHeute
 UITests/*||

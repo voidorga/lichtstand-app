@@ -193,6 +193,13 @@ fi
 # Auf der Uhr liefe Text sonst unter die Uhrzeit. Eine Liste mit eigenem Titel blendet watchOS selbst aus.
 hits=$(grep -rnE '\bScrollView\b' Watch --include='*.swift' | grep -vE '^Watch/Seiten/WatchBausteine\.swift:')
 [ -n "$hits" ] && report "Rollende Seite auf der Uhr, ihr Text läuft unter die Uhrzeit. Lösung: UhrRollseite { … } benutzen." "$hits"
+# Den Titel setzt watchOS unter die Uhrzeit oder groß über den Inhalt. Und im Prüfbild kommt isLuminanceReduced in einem NavigationStack nicht an.
+hits=$(grep -rnE '\.navigationTitle\(' Watch/Training --include='*.swift')
+[ -n "$hits" ] && report "Titel von watchOS auf einer Trainingsseite, er läge auf dem Inhalt. Lösung: UhrSeite(head: …) oder UhrKopf benutzen." "$hits"
+hits=$(grep -rnE 'isLuminanceReduced' Watch --include='*.swift' | grep -vE '^Watch/Seiten/WatchBausteine\.swift:[0-9]+:(///|    @Environment\(\\\.isLuminanceReduced\) private var isReduced$)')
+[ -n "$hits" ] && report "Handgelenk unten an IsDimmed vorbei gelesen, das Prüfbild zeigte Always-On dann nicht. Lösung: @IsDimmed private var isDimmed." "$hits"
+hits=$(Scripts/bilder-test.sh)
+[ $? != 0 ] && report "Die Prüfung der Uhr-Bilder prüft falsch. Lösung: uhrkopf.py, textwache.py, absturz.py oder Beispiele in Scripts/bilder-test.sh anpassen." "$hits"
 
 # Fest in der Mitte verdeckte der Durchschnitt die Kurve.
 hits=$(grep -rnE 'Text(\.ganz)?\("Ø' App --include='*.swift' | grep -v '^App/Bereiche/Heute/Durchschnittsmarke\.swift:')

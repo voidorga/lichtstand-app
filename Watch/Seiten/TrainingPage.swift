@@ -23,10 +23,13 @@ struct TrainingPage: View {
                     row("Freies Training", "Ohne Routine", "plus") { start(.freeStrength) }
                     row("Andere Sportart", "Laufen, Rad, Ball", "figure.run") { present(.sports) }
                 }.pageInset()
+                #if DEBUG
+                .modifier(Textwache())
+                #endif
             }
-            .navigationTitle(Text(verbatim: "Training").foregroundStyle(Theme.Fitness.tintText))
             .containerBackground(for: .navigation) { NightGlow(color: Theme.strength) }
         }
+        .overlay { UhrKopf(content: .word("Training", Theme.Fitness.tintText)) }
         .sheet(item: $list) { ChoiceSheet(list: $0, routines: routines, planned: planned) }
     }
 
@@ -37,17 +40,16 @@ struct TrainingPage: View {
     private func today(_ planned: PlannedStrength) -> some View {
         let routine = planned.routineID.flatMap { id in routines.first { $0.id == id } }
         return Button { start(.strength(routine, title: planned.title, plan: planned)) } label: {
-            HStack(spacing: 6) {
+            HStack(spacing: 4) {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text.ganz("Heute dran").font(.system(.footnote, weight: .semibold)).foregroundStyle(Theme.Fitness.tintText).lineLimit(1)
-                    Text.ganz(planned.title).font(.system(.headline)).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.7)
+                    Text.ganz("Heute dran").font(.system(.footnote, weight: .semibold)).foregroundStyle(Theme.Fitness.tintText).lineLimit(1).minimumScaleFactor(0.7)
+                    UhrName(planned.title)
                     if let routine { Text.ganz(Self.count(routine)).font(.footnote).foregroundStyle(Theme.Uhr.soft).lineLimit(1).minimumScaleFactor(0.7) }
-                }
-                Spacer(minLength: 0)
-                Image(systemName: "play.fill").font(.system(size: 15, weight: .bold)).foregroundStyle(Theme.onAccent)
-                    .frame(width: 38, height: 38).background(Theme.strength, in: .circle).accessibilityHidden(true)
+                }.frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "play.fill").font(.system(size: 14, weight: .bold)).foregroundStyle(Theme.onAccent)
+                    .frame(width: 34, height: 34).background(Theme.strength, in: .circle).accessibilityHidden(true)
             }
-            .padding(.horizontal, 14).padding(.vertical, 11).frame(maxWidth: .infinity, minHeight: 52)
+            .padding(.horizontal, 11).padding(.vertical, 10).frame(maxWidth: .infinity, minHeight: 52)
             .background(Theme.Uhr.today, in: .rect(cornerRadius: 22, style: .continuous))
             .overlay { RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Theme.Uhr.todayRim, lineWidth: 1) }
             .contentShape(.rect(cornerRadius: 22))

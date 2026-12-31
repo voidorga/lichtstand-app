@@ -8,7 +8,7 @@ set -uo pipefail
 
 # Die Watch-App hängt an LichtstandKit, LichtstandUI und LichtstandHealth (project.yml), nicht an LichtstandAktionen. WidgetsGemeinsam und KomplikationAnsichten
 # fehlen mit Absicht: Sie stecken nur in den Komplikationen, die Scripts/bilder.sh nicht fotografiert. Ihre Bilder macht Unterseiten/testWidgets.
-betrifft() { grep -qE '^(Watch/|WatchWidgets/|Config/|project\.yml$|Lichtstand\.xcodeproj/|Scripts/(bilder\.sh|uhrkopf\.py)$|Packages/LichtstandKit/(Package\.swift$|Sources/Lichtstand(Kit|UI|Health)/))'; }
+betrifft() { grep -qE '^(Watch/|WatchWidgets/|Config/|project\.yml$|Lichtstand\.xcodeproj/|Scripts/(bilder\.sh|(uhrkopf|textwache|absturz)\.py)$|Packages/LichtstandKit/(Package\.swift$|Sources/Lichtstand(Kit|UI|Health)/))'; }
 if [ "${1:-}" = betrifft ]; then betrifft; exit; fi
 
 ja() { echo "::notice title=Watch-Bilder::$1" >&2; echo noetig=true; exit 0; }

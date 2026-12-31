@@ -46,10 +46,9 @@ struct Steuerung: View {
                     if training.allSets > 0 { Text.ganz("\(training.doneSets) von \(training.allSets) Sätzen").font(.footnote).foregroundStyle(Theme.Uhr.soft).lineLimit(1).minimumScaleFactor(0.7) }
                     Spacer(minLength: 4)
                     UhrPuls()
-                }
-            }.padding(.horizontal, 6)
-            Spacer(minLength: 0)
-            UhrKnopf("Weiter", symbol: "play.fill") { runner.togglePause() }.handGestureShortcut(.primaryAction)
+                }.fixedSize(horizontal: false, vertical: true)
+            }.padding(.horizontal, 6).layoutPriority(1)
+            UhrKnopf("Weiter", symbol: "play.fill") { runner.togglePause() }.handGestureShortcut(.primaryAction).frame(maxHeight: .infinity, alignment: .bottom)
             UhrKnopf("Beenden", role: .quit) { WKInterfaceDevice.current().play(.click); onEnd() }
         }.padding(.horizontal, 6)
     }
@@ -77,12 +76,11 @@ struct Beenden: View {
                 VStack(spacing: 1) {
                     Text.ganz("Training beenden?").font(.system(.headline)).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.7).accessibilityAddTraits(.isHeader)
                     if open > 0 { Text.ganz(open == 1 ? "Noch 1 Satz offen" : "Noch \(open) Sätze offen").font(.footnote).foregroundStyle(Theme.Uhr.soft).lineLimit(1).minimumScaleFactor(0.7) }
-                }
-                Spacer(minLength: 0)
-                UhrKnopf("Sichern") { runner.finish() }
+                }.fixedSize(horizontal: false, vertical: true)
+                UhrKnopf("Sichern") { runner.finish() }.frame(maxHeight: .infinity, alignment: .bottom)
                 UhrKnopf("Verwerfen", role: .quit) { runner.discard() }
                 UhrKnopf("Abbrechen", role: .plain) { WKInterfaceDevice.current().play(.click); onCancel() }
-            }.padding(.horizontal, 6)
+            }.padding(.horizontal, 6).belowClock()
         }
     }
 }
@@ -93,10 +91,13 @@ struct Uebungsliste: View {
     @Environment(TrainingRunner.self) private var runner
 
     var body: some View {
-        UhrRollseite {
+        UhrRollseite(endsAboveDots: true) {
             VStack(spacing: 5) {
                 ForEach(training.blocks) { block in if !block.sets.isEmpty { row(block) } }
             }.padding(.horizontal, 6)
+            #if DEBUG
+            .modifier(Textwache())
+            #endif
         }
     }
 
@@ -106,14 +107,15 @@ struct Uebungsliste: View {
         return Button {
             if opensSets { WKInterfaceDevice.current().play(.click); showsSets(block.id) } else { runner.choose(block.id); onSelect() }
         } label: {
-            VStack(alignment: .leading, spacing: 5) {
-                HStack(spacing: 6) {
-                    Text.ganz(name).font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.7)
-                    Spacer(minLength: 4)
-                    Text(verbatim: "\(done)/\(block.sets.count)").font(.system(.footnote, weight: .semibold).monospacedDigit()).foregroundStyle(Theme.Fitness.bright).fixedSize()
+            // Passt der Name nicht neben die Zahl, bekommt er die ganze Breite und so viele Zeilen, wie er braucht.
+            ViewThatFits(in: .horizontal) {
+                VStack(alignment: .leading, spacing: 5) {
+                    HStack(spacing: 6) { title(name).lineLimit(1); Spacer(minLength: 4); count(done, block) }
+                    strokes(block)
                 }
-                HStack(spacing: 3) {
-                    ForEach(block.sets) { set in Capsule().fill(set.done ? Theme.strength : Theme.Uhr.open).frame(height: 4) }
+                VStack(alignment: .leading, spacing: 4) {
+                    title(name).fixedSize(horizontal: false, vertical: true)
+                    HStack(spacing: 8) { strokes(block); count(done, block) }
                 }
             }
             .padding(.horizontal, 12).padding(.vertical, 8).frame(maxWidth: .infinity, minHeight: 44)
@@ -123,6 +125,16 @@ struct Uebungsliste: View {
         .buttonStyle(UhrPillenStil())
         .accessibilityLabel(name).accessibilityValue("\(done) von \(block.sets.count) Sätzen")
         .accessibilityHint(opensSets ? "Erledigte Sätze ändern" : "")
+    }
+    private func title(_ name: String) -> Text { Text.ganz(name).font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.text) }
+    private func count(_ done: Int, _ block: ExerciseBlock) -> some View {
+        Text(verbatim: "\(done)/\(block.sets.count)").font(.system(.footnote, weight: .semibold).monospacedDigit()).foregroundStyle(Theme.Fitness.bright).fixedSize()
+    }
+    /// Ein Strich je Satz. Sie teilen sich den Platz und verlangen selbst keinen.
+    private func strokes(_ block: ExerciseBlock) -> some View {
+        HStack(spacing: 3) {
+            ForEach(block.sets) { set in Capsule().fill(set.done ? Theme.strength : Theme.Uhr.open).frame(height: 4) }
+        }.frame(minWidth: 0, idealWidth: 0, maxWidth: .infinity)
     }
 }
 
@@ -138,11 +150,14 @@ struct Satzliste: View {
         UhrSeite(head: runner.isPaused ? .word("Pausiert", Theme.Fitness.bright) : .whole, tone: runner.isPaused ? Theme.Uhr.paused : Theme.strength, training: training) {
             UhrRollseite {
                 VStack(spacing: 5) {
-                    Text.ganz(exercise?.name ?? "Unbekannte Übung").font(.system(.headline)).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.7)
+                    UhrName(exercise?.name ?? "Unbekannte Übung")
                         .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 6).accessibilityAddTraits(.isHeader)
                     ForEach(block.sets) { set in if set.done { row(set) } }
                     Button { WKInterfaceDevice.current().play(.click); onClose() } label: { Text.ganz("Zurück") }.buttonStyle(UhrKnopfStil(role: .plain))
                 }.padding(.horizontal, 6)
+                #if DEBUG
+                .modifier(Textwache())
+                #endif
             }
         }
     }

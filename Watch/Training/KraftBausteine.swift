@@ -7,7 +7,7 @@ import SwiftUI
 /// Schwarzer Grund, oben ein Schein in der Farbe des Zustands. Im Always-On-Zustand ganz schwarz.
 struct UhrSchein: View {
     let tone: Color
-    @Environment(\.isLuminanceReduced) private var isDimmed
+    @IsDimmed private var isDimmed
     var body: some View {
         GeometryReader { geo in
             ZStack {
@@ -22,28 +22,64 @@ struct UhrSchein: View {
     }
 }
 
-/// Links neben der Uhrzeit: die Zeit oder ein Wort zum Zustand. Dort zeichnet watchOS den Titel.
+extension EnvironmentValues {
+    /// So hoch ist oben der Platz für die Uhrzeit, gemessen an der Wurzel (`WatchRootView`). 0, solange er nicht bekannt ist.
+    @Entry var clockArea: CGFloat = 0
+}
+
+/// Links neben der Uhrzeit: die Zeit oder ein Wort zum Zustand, klein und in der Farbe des Zustands.
+/// Selbst gezeichnet: Den `navigationTitle` setzt watchOS seit Version 10 unter die Uhrzeit oder groß über den Inhalt, und dort grau statt in unserer Farbe.
+/// `Scripts/uhrkopf.py` misst in den Bildern, dass er auf der Höhe der Uhrzeit steht.
 struct UhrKopf: View {
     enum Content: Equatable { case word(String, Color), whole, rest }
     let content: Content
     /// Alle Uhren der Seite springen mit dem Beginn des Trainings im selben Takt.
     var training: StrengthSession?
-    @Environment(\.isLuminanceReduced) private var isDimmed
+    @IsDimmed private var isDimmed
+    @Environment(\.clockArea) private var clockArea
 
     var body: some View {
-        TimelineView(.periodic(from: training?.start ?? .now, by: 1)) { context in
-            Color.clear.navigationTitle(title(at: context.date))
-        }
+        // Die ganze Fläche des Bildschirms, damit die Lage nicht von der Seite darunter abhängt.
+        Color.clear
+            .overlay(alignment: .topLeading) {
+                // Im Always-On-Zustand steht nur da, was gerade läuft.
+                if !isDimmed, clockArea > 0 {
+                    TimelineView(.periodic(from: training?.start ?? .now, by: 1)) { context in title(at: context.date) }
+                        // Mitte und Rand der Uhrzeit, gemessen auf 40 und 42 mm: 15,8 und 22,8 Punkt von oben, 11 und 15 vom Rand.
+                        .frame(height: clockArea * 1.14).padding(.leading, clockArea * 0.385)
+                }
+            }
+            .ignoresSafeArea().allowsHitTesting(false)
     }
-    private func title(at now: Date) -> Text {
-        let text: String, color: Color
+    private func title(at now: Date) -> some View {
+        let text: String, color: Color, name: String
         switch content {
-        case .word(let word, let tone): text = word; color = tone
-        case .whole: text = training.map { WatchText.running($0.wholeSeconds(since: $0.start, at: now)) } ?? ""; color = Theme.Fitness.tintText
-        case .rest: text = training.map { WatchText.running(Int($0.restLeft(at: now).rounded(.up))) } ?? ""; color = Theme.Fitness.restClock
+        case .word(let word, let tone): text = word; color = tone; name = word
+        case .whole: text = training.map { WatchText.running($0.wholeSeconds(since: $0.start, at: now)) } ?? ""; color = Theme.Fitness.tintText; name = "Dauer \(text)"
+        case .rest: text = training.map { WatchText.running(Int($0.restLeft(at: now).rounded(.up))) } ?? ""; color = Theme.Fitness.restClock; name = "Pause \(text)"
         }
-        // Im Always-On-Zustand steht nur da, was gerade läuft.
-        return Text(verbatim: isDimmed ? "" : text).foregroundStyle(color)
+        // So groß wie die Uhrzeit daneben, die wächst auch nicht mit der Schriftgröße.
+        return Text(verbatim: text).font(.system(size: 16, weight: .semibold).monospacedDigit()).foregroundStyle(color).lineLimit(1).fixedSize().accessibilityLabel(name)
+    }
+}
+
+extension View {
+    /// Für jede Trainingsseite, die nicht rollt: Sie beginnt gleich unter der Uhrzeit. watchOS ließe dort noch Platz für einen Titel, den es hier nicht gibt.
+    func belowClock() -> some View { UhrFlaeche { self } }
+}
+
+private struct UhrFlaeche<Content: View>: View {
+    let content: Content
+    @Environment(\.clockArea) private var clockArea
+    init(@ViewBuilder content: () -> Content) { self.content = content() }
+    var body: some View {
+        GeometryReader { geo in
+            let gap = clockArea > 0 ? min(max(geo.frame(in: .global).minY - clockArea, 0), 24) : 0
+            content.frame(width: geo.size.width, height: geo.size.height + gap).offset(y: -gap)
+        }
+        #if DEBUG
+        .modifier(Textwache())
+        #endif
     }
 }
 
@@ -55,14 +91,26 @@ struct UhrSeite<Content: View>: View {
     }
     var body: some View {
         NavigationStack {
-            ZStack {
-                UhrKopf(content: head, training: training)
-                content
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background { UhrSchein(tone: tone) }
+            content
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background { UhrSchein(tone: tone) }
         }
+        .overlay { UhrKopf(content: head, training: training) }
     }
+}
+
+/// Name einer Übung oder Einheit: eine Zeile, wenn nötig in kleinerer Schrift, sonst zwei. So bleiben auch lange Namen lesbar.
+struct UhrName: View {
+    let name: String
+    init(_ name: String) { self.name = name }
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            text(.headline).lineLimit(1)
+            text(.subheadline).lineLimit(1)
+            text(.footnote).lineLimit(2).minimumScaleFactor(0.7)
+        }.fixedSize(horizontal: false, vertical: true)
+    }
+    private func text(_ style: Font.TextStyle) -> Text { Text.ganz(name).font(.system(style, weight: .semibold)).foregroundStyle(Theme.text) }
 }
 
 /// Knöpfe der Trainingsseiten: eine Kapsel über die ganze Breite. Auf kleinen Uhren wird sie flacher statt der Text darüber kleiner.
@@ -138,16 +186,20 @@ struct UhrZeit: View {
     }
 }
 
-/// Ring um eine Zahl. Er schrumpft auf kleinen Uhren mit.
+/// Ring um eine Zahl. Er schrumpft auf kleinen Uhren mit, und die Zahl richtet sich nach seinem Durchmesser.
 struct UhrRing<Label: View>: View {
-    let fraction: Double, color: Color, label: Label
-    init(fraction: Double, color: Color, @ViewBuilder label: () -> Label) { self.fraction = fraction; self.color = color; self.label = label() }
+    let fraction: Double, color: Color, label: (CGFloat) -> Label
+    init(fraction: Double, color: Color, @ViewBuilder label: @escaping (_ diameter: CGFloat) -> Label) { self.fraction = fraction; self.color = color; self.label = label }
     var body: some View {
-        ZStack {
-            Circle().stroke(Theme.Uhr.track, lineWidth: 6)
-            Circle().trim(from: 0, to: min(max(fraction, 0), 1)).stroke(color, style: StrokeStyle(lineWidth: 6, lineCap: .round)).rotationEffect(.degrees(-90))
-            label.padding(10)
+        GeometryReader { geo in
+            let diameter = min(geo.size.width, geo.size.height)
+            ZStack {
+                Circle().stroke(Theme.Uhr.track, lineWidth: 6).padding(3)
+                Circle().trim(from: 0, to: min(max(fraction, 0), 1)).stroke(color, style: StrokeStyle(lineWidth: 6, lineCap: .round)).rotationEffect(.degrees(-90)).padding(3)
+                label(diameter)
+            }
+            .frame(width: diameter, height: diameter).frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .padding(3).aspectRatio(1, contentMode: .fit).frame(maxWidth: 92, maxHeight: 92)
+        .frame(minWidth: 60, maxWidth: 92, minHeight: 60, maxHeight: 92).aspectRatio(1, contentMode: .fit)
     }
 }
