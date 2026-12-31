@@ -1,3 +1,4 @@
+import LichtstandUI
 import SwiftUI
 
 /// Was vor dem Eintragen in den eigenen Kalender zu klären ist, in den Einstellungen und vor dem Start eines Plans mit denselben Worten.

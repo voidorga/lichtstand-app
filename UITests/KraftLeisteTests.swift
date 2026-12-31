@@ -158,10 +158,16 @@ final class KraftLeisteTests: XCTestCase {
         user.type(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 3), into: reps, at: reps.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)))
         user.tap(user.app.buttons["Weiter"].firstMatch) { user.app.keyboards.firstMatch.waitForNonExistence(timeout: 8) }
         shrink(user)
-        press(user); grown(user)
+        user.feel("Haken in der kleinen Leiste ohne Wiederholungen") { press(user) }
+        grown(user)
         user.expect("Trag zuerst die Wiederholungen ein.")
         XCTAssertTrue(user.app.keyboards.firstMatch.waitForExistence(timeout: 10), "Das fehlende Feld öffnet sich nicht")
         user.settle(); user.photograph("kraftleiste-wiederholungen-fehlen", in: self)
+        // Dasselbe an der großen Leiste: Sie weicht im selben Moment der Tastatur, die Warnung spielt trotzdem, und nur einmal.
+        user.tap(user.app.buttons["Weiter"].firstMatch) { user.app.keyboards.firstMatch.waitForNonExistence(timeout: 8) }
+        user.settle()
+        user.feel("Haken ohne Wiederholungen") { user.tap("Satz abhaken") }
+        XCTAssertTrue(user.app.keyboards.firstMatch.waitForExistence(timeout: 10), "Das fehlende Feld öffnet sich an der großen Leiste nicht")
     }
 
     /// Über einem Blatt ging auf der Planseite kein Menü auf. In der Übungsauswahl über dem Training muss das Blatt zum Filtern aufgehen und wirken.

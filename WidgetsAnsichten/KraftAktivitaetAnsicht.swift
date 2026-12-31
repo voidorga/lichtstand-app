@@ -138,6 +138,7 @@ struct KraftAktuell: View {
                 Text(picture.name).lineLimit(1).font(.title3.weight(.semibold)).foregroundStyle(Theme.text)
                 if let detail = picture.stand.detail(isShort: typeSize.isAccessibilitySize) {
                     Text(detail).lineLimit(1).font(.subheadline.weight(.medium).monospacedDigit()).foregroundStyle(Theme.Fitness.bright)
+                        .accessibilityLabel(picture.stand.spokenDetail(isShort: typeSize.isAccessibilitySize) ?? detail)
                 }
             }
             .minimumScaleFactor(0.65).frame(maxWidth: .infinity, alignment: .leading)
@@ -325,7 +326,7 @@ struct KraftInselLinks: View {
             } else { KraftLogo(size: 20) }
         }
         .font(.subheadline.weight(.semibold)).dynamicTypeSize(.large)
-        .accessibilityElement(children: .ignore).accessibilityLabel([picture.name, picture.stand.detail()].compactMap(\.self).joined(separator: ", "))
+        .accessibilityElement(children: .ignore).accessibilityLabel([picture.name, picture.stand.spokenDetail()].compactMap(\.self).joined(separator: ", "))
     }
 }
 
@@ -357,6 +358,6 @@ struct KraftInselMinimal: View {
                 }
             }
         }
-        .accessibilityElement(children: .ignore).accessibilityLabel([picture.name, picture.stand.detail()].compactMap(\.self).joined(separator: ", "))
+        .accessibilityElement(children: .ignore).accessibilityLabel([picture.name, picture.stand.spokenDetail()].compactMap(\.self).joined(separator: ", "))
     }
 }

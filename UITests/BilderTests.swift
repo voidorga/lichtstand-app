@@ -249,17 +249,21 @@ final class BilderTests: XCTestCase {
 
     /// Dasselbe im Bereich Fitness: Beim Rollen rechnet kein Diagramm mit, keine Glaskante zeichnet sich neu, und das Bild sieht aus wie das Diagramm.
     func testRollenFitness() {
-        for screen in ["training", "trainingsdetail", "trainingsbelastung", "ausdauer", "krafttraining", "uebung"] {
-            let user = Bediener(screen, options: ["-wackeln"]); user.settle()
+        // Nur die ersten beiden haben Karten mit Glaskante, ohne sie zählt die App keine Neigungen. Die Übung passt in normaler Schrift fast ganz auf das große iPhone und rollt deshalb in großer.
+        let large = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
+        for (screen, hasGlass, more) in [("training", true, []), ("trainingsdetail", true, []), ("trainingsbelastung", false, []), ("ausdauer", false, []), ("krafttraining", false, []), ("uebung", false, large)] as [(String, Bool, [String])] {
+            let user = Bediener(screen, options: ["-wackeln"] + more); user.settle()
             for _ in 0..<10 where (user.drawings()?.pictures ?? 0) == 0 { user.settle() }
             guard let before = user.drawings() else { XCTFail("\(screen): Die App antwortet nicht"); continue }
             XCTAssertGreaterThan(before.pictures, 0, "\(screen): Kein Diagramm hat ein Bild")
             for _ in 0..<3 { user.app.swipeUp() }
             for _ in 0..<3 { user.app.swipeDown() }
             guard let after = user.drawings() else { XCTFail("\(screen): Die App antwortet nach dem Rollen nicht"); continue }
-            let tilts = after.tilts - before.tilts, rims = after.rims - before.rims, charts = after.charts - before.charts
-            XCTContext.runActivity(named: "ROLLEN \(screen): \(tilts) Neigungen, \(rims) Kanten, \(charts) Diagramme") { _ in }
-            XCTAssertGreaterThan(tilts, 10, "\(screen): Die Seite rollte kaum, so prüft der Test nichts")
+            let tilts = after.tilts - before.tilts, rims = after.rims - before.rims, charts = after.charts - before.charts, distance = after.distance - before.distance
+            XCTContext.runActivity(named: "ROLLEN \(screen): \(distance) Punkte, \(tilts) Neigungen, \(rims) Kanten, \(charts) Diagramme") { _ in }
+            // Hin und zurück, gezählt wird nur, wo die Seite zur Ruhe kam.
+            XCTAssertGreaterThan(distance, 200, "\(screen): Die Seite rollte kaum, so prüft der Test nichts")
+            if hasGlass { XCTAssertGreaterThan(tilts, 10, "\(screen): Keine Neigung beim Rollen, so sagen die Glaskanten nichts") }
             XCTAssertLessThan(rims, 10, "\(screen): Die Glaskanten zeichnen sich beim Rollen neu")
             XCTAssertLessThan(charts, 60, "\(screen): Ein Diagramm rechnet beim Rollen mit, statt als Bild dazustehen")
 

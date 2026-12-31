@@ -34,6 +34,8 @@ struct KraftView: View {
         .onGeometryChange(for: Bool.self) { $0.safeAreaInsets.bottom > 0 } action: { hasHomeBar = $0 }
         // Der Griff steht im Kopf und ist dort auch ein Knopf.
         .presentationDragIndicator(.hidden).presentationCornerRadius(34).presentationBackground(control.finished == nil ? AnyShapeStyle(Theme.page) : AnyShapeStyle(.clear))
+        // Zum Knopf der Leiste. Hier außen, weil sie verschwindet, sobald ein Feld offen ist.
+        .haptic(at: .bar, of: control)
         .modifier(KraftSignale(control: control))
         .onDisappear { control.saveNow(); setVisible(false) }
         .onChange(of: scenePhase) { _, phase in if phase != .active { control.saveNow() } }

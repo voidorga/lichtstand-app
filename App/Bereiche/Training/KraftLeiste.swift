@@ -50,7 +50,8 @@ struct KraftLeiste: View {
     var body: some View {
         VStack(spacing: Theme.Space.s) {
             if control.notificationsDenied, control.stage == .resting { KraftHinweis(text: "Es kommt keine Mitteilung, das Pausenende siehst du nur hier. Sind Mitteilungen erlaubt?") }
-            HStack(spacing: Theme.Space.s) { bar; button }
+            // Der Stil ist still: Die Haptik steht an der Seite (`haptic(at:of:)`). Fehlen die Wiederholungen, weicht diese Leiste im selben Moment der Tastatur, und mit ihr wäre die Warnung weg.
+            HStack(spacing: Theme.Space.s) { bar; button.buttonStyle(.card(nil)) }
         }
         .animation(reducesMotion ? nil : .easeInOut(duration: 0.7), value: isWorking)
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
@@ -94,6 +95,7 @@ struct KraftLeiste: View {
     }
 
     private var button: some View {
+        // Haptik: der Stil steht in `body`, `haptic(at:of:)` in `KraftView`
         Button(action: press) {
             Image(systemName: symbol).font(.system(size: 24, weight: .semibold)).foregroundStyle(Theme.text)
                 .contentTransition(reducesMotion ? .identity : .symbolEffect(.replace))
@@ -101,7 +103,7 @@ struct KraftLeiste: View {
                 .background(tint, in: .circle).overlay { Circle().strokeBorder(Theme.Fitness.barRim, lineWidth: 1) }
                 .shadow(color: Theme.Fitness.shade, radius: 12, y: 8)
         }
-        .buttonStyle(.card(nil)).haptic(at: .bar, of: control).accessibilityLabel(action)
+        .accessibilityLabel(action)
     }
 
     // MARK: Inhalt

@@ -98,7 +98,8 @@ import Testing
         #expect(early == late, "Der Stand ändert sich, obwohl das Training steht")
         #expect(early.phase == .paused && early.button == .resume && early.changes == nil)
         #expect(early.shown(isStale: false, at: after(900)).clock == .still(from: start, at: after(100)) && early.shown(isStale: false, at: after(900)).whole == nil)
-        #expect(early.detail() == "Bankdrücken, Satz 1 · 60 kg × 8")
+        #expect(early.detail() == "Satz 1 von 2 · 60 kg × 8" && early.spokenDetail() == "Bankdrücken, Satz 1 von 2 · 60 kg × 8")
+        #expect(early.detail(isShort: true) == "60 kg × 8" && early.spokenDetail(isShort: true) == "Bankdrücken, 60 kg × 8")
         session.resumeTraining(at: after(400))
         let again = state(session, at: 410).shown(isStale: false, at: after(410))
         #expect(again.whole == .up(from: after(300)) && again.clock == .up(from: after(360)))
@@ -106,7 +107,7 @@ import Testing
         // Auch eine Pause steht still und nennt kein Ende, auf das iOS warten könnte.
         session.finishSet(isTimed: false, at: after(420)); session.pauseTraining(at: after(430))
         let held = state(session, at: 2000)
-        #expect(held.phase == .paused && held.restEnd == nil && held.changes == nil && held.detail() == "Danach Satz 2 · 60 kg × 8")
+        #expect(held.phase == .paused && held.restEnd == nil && held.changes == nil && held.detail() == "Danach Satz 2 · 60 kg × 8" && held.spokenDetail() == held.detail())
     }
 
     /// Ohne neue Daten entsteht genau derselbe Stand, sonst bekäme iOS bei jedem Anlass eine unnötige Aktualisierung.

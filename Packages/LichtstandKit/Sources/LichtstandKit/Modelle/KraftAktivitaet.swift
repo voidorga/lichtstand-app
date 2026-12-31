@@ -154,12 +154,18 @@ public struct KraftStand: Codable, Sendable, Hashable {
         let name: String
         switch phase {
         case .ready, .working: name = "\(line.title) von \(line.count)"
-        case .resting: name = "Danach \(line.isNewExercise ? line.exercise : line.title)"
-        // Angehalten steht die Übung sonst nirgends.
-        case .paused: name = line.isRunning ? "\(line.exercise), \(line.title)" : "Danach \(line.isNewExercise ? line.exercise : line.title)"
+        // Angehalten im Satz fehlt der Name der Übung: Mit ihm würde die Zeile winzig und endete mit „…“. VoiceOver nennt ihn (`spokenDetail`).
+        case .paused where line.isRunning: name = "\(line.title) von \(line.count)"
+        case .resting, .paused: name = "Danach \(line.isNewExercise ? line.exercise : line.title)"
         case .empty, .done: return nil
         }
         return line.amount.map { "\(name) · \($0)" } ?? name
+    }
+    /// Dasselbe für VoiceOver, angehalten im Satz mit der Übung davor. Sie steht dann nirgends sonst.
+    public func spokenDetail(isShort: Bool = false) -> String? {
+        let shown = detail(isShort: isShort)
+        guard phase == .paused, let line, line.isRunning else { return shown }
+        return shown.map { "\(line.exercise), \($0)" }
     }
 }
 
