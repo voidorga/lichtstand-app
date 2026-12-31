@@ -126,7 +126,7 @@ struct PlanEntstehung: View {
     private func reason(_ failure: CoachFehler) -> String {
         switch failure.code {
         case .unusable, .invalidRequest, .schemaFailed, .cut, .tooManySteps: "Der Vorschlag war nicht zu gebrauchen."
-        case .refused: changes == nil ? "Claude hat keinen Vorschlag gemacht." : "Claude hat zu diesem Wunsch keinen Vorschlag gemacht."
+        case .refused: changes == nil ? "Lichtstand Intelligence hat keinen Vorschlag gemacht." : "Lichtstand Intelligence hat zu diesem Wunsch keinen Vorschlag gemacht."
         default: failure.message
         }
     }

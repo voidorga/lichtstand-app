@@ -157,7 +157,15 @@ public extension [TrainingPlan] {
         self[p].complete(unitID, on: day)
         return PlanTick(planID: planID, unitID: unitID)
     }
-    mutating func untick(_ tick: PlanTick) {
+    /// Nimmt den Haken eines gelöschten Trainings zurück. Hat ein anderes gesichertes dieselbe Einheit abgehakt, bleibt er und bekommt dessen Tag:
+    /// So etwa, wenn jemand den ersten Haken von Hand entfernt und die Einheit noch einmal trainiert hat.
+    mutating func untick(_ deleted: StrengthSession, among sessions: [StrengthSession]) {
+        guard let tick = deleted.planTick else { return }
+        guard let other = sessions.filter({ $0.id != deleted.id && $0.end != nil && $0.planTick == tick }).max(by: { $0.start < $1.start }) else { untick(tick); return }
+        guard let p = firstIndex(where: { $0.id == tick.planID }), self[p].weeks.joined().contains(where: { $0.id == tick.unitID && $0.isDone }) else { return }
+        self[p].complete(tick.unitID, on: DayKey(other.start))
+    }
+    internal mutating func untick(_ tick: PlanTick) {
         guard let p = firstIndex(where: { $0.id == tick.planID }) else { return }
         for w in self[p].weeks.indices { for u in self[p].weeks[w].indices where self[p].weeks[w][u].id == tick.unitID { self[p].weeks[w][u].setDone(false) } }
     }

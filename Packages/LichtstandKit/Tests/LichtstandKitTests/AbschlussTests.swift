@@ -198,6 +198,37 @@ import Testing
         #expect(plans.isEmpty)
     }
 
+    /// Zwei gesicherte Trainings haben dieselbe Einheit abgehakt, weil der erste Haken dazwischen von Hand wegkam. Er gehört dem, das noch da ist.
+    @Test func hakenGehoertDemAnderenTraining() {
+        let unit = PlannedWorkout(weekday: 1, title: "A", kind: .strength), plan = TrainingPlan(name: "P", start: lastDay, weeks: [[unit]])
+        var plans: [TrainingPlan] = [plan]
+        func trained(_ day: DayKey) -> StrengthSession {
+            let start = day.start().addingTimeInterval(36_000)
+            var s = StrengthSession(title: "A", start: start, end: start.addingTimeInterval(3_600))
+            s.planTick = plans.tick(unit.id, in: plan.id, on: day)
+            return s
+        }
+        let first = trained(lastDay)
+        plans[0].weeks[0][0].setDone(false)
+        let second = trained(lastDay.adding(2)), both = plans
+        #expect(first.planTick != nil && first.planTick == second.planTick && plans[0].weeks[0][0].doneOn == lastDay.adding(2))
+        // Das erste gelöscht: Am Haken des zweiten ändert sich nichts.
+        plans.untick(first, among: [first, second])
+        #expect(plans == both)
+        // Danach das zweite: Jetzt trägt ihn keines mehr.
+        plans.untick(second, among: [second])
+        #expect(!plans[0].weeks[0][0].isDone && plans[0].weeks[0][0].doneOn == nil)
+        // Umgekehrt: Bleibt das erste, steht der Haken an dessen Tag und nicht an dem des gelöschten.
+        plans = both
+        plans.untick(second, among: [first, second])
+        #expect(plans[0].weeks[0][0].isDone && plans[0].weeks[0][0].doneOn == nil)
+        // Beide da, aber von Hand entfernt: Das Löschen setzt keinen neuen.
+        plans[0].weeks[0][0].setDone(false)
+        let open = plans
+        plans.untick(second, among: [first, second])
+        #expect(plans == open)
+    }
+
     /// Gesichert und sofort gelöscht: Das Löschen wartet auf den Eintrag, sonst bliebe er in Apple Health stehen.
     @Test @MainActor func loeschenWartetAufDasSichern() async throws {
         let store = FakeStrength(), book = StrengthBook(store: store), s = training([])

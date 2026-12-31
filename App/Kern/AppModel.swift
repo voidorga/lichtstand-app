@@ -656,7 +656,8 @@ final class AppModel {
     /// Der einzige Weg, ein beendetes Krafttraining zu löschen: samt Haken im Plan und Eintrag in Apple Health. Beispieldaten stehen dort nie, dann gibt es nichts zu tun.
     func deleteSession(_ id: UUID) {
         guard let session = data.sessions.first(where: { $0.id == id }) else { return }
-        if let tick = session.planTick { update(\.plans, recompute: false) { $0.untick(tick) } }
+        let all = data.sessions
+        if session.planTick != nil { update(\.plans, recompute: false) { $0.untick(session, among: all) } }
         update(\.sessions) { $0.removeAll { $0.id == id } }
         Task {
             do { if try await strengthBook.delete(id) { await refresh() } } catch { notice = "Das Training steht noch in Apple Health. \(error.localizedDescription)" }
