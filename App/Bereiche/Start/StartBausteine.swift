@@ -67,21 +67,28 @@ struct StartAuswahl<Value: Hashable>: View {
     struct Option { let value: Value, name: String; var detail: String?; var symbol: String?; var color = Theme.accent }
     let options: [Option]
     @Binding var selection: Value?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 22, style: .continuous) }
 
     var body: some View {
-        VStack(spacing: 10) { ForEach(options, id: \.value) { (option: Option) in card(option) } }.haptic(.select, trigger: selection)
+        VStack(spacing: 10) { ForEach(options, id: \.value) { (option: Option) in card(option) } }
     }
 
     private func card(_ option: Option) -> some View {
         let isOn = selection == option.value
-        return Button { selection = option.value } label: {
+        // In großer Schrift steht der Haken neben dem Zeichen statt neben dem Text, sonst bräche „Bewegung“ auf dem kleinen iPhone mitten im Wort.
+        let isStacked = typeSize.isAccessibilitySize && option.symbol != nil
+        // Beim Tipp statt am Wechsel der Auswahl: So antwortet auch die schon gewählte Karte, und jeder Tipp genau einmal.
+        return Button { Haptic.select.play(); selection = option.value } label: {
             HStack(spacing: Theme.Space.m) {
                 ZeichenReihe(alignment: .center) {
                     if let symbol = option.symbol {
-                        Image(systemName: symbol).font(.system(size: 17, weight: .semibold)).foregroundStyle(option.color)
-                            .frame(width: 42, height: 42).background(option.color.opacity(0.16), in: .circle).accessibilityHidden(true)
+                        HStack(spacing: 0) {
+                            Image(systemName: symbol).font(.system(size: 17, weight: .semibold)).foregroundStyle(option.color)
+                                .frame(width: 42, height: 42).background(option.color.opacity(0.16), in: .circle).accessibilityHidden(true)
+                            if isStacked { Spacer(minLength: 0); mark(isOn) }
+                        }
                     }
                 } content: {
                     VStack(alignment: .leading, spacing: 1) {
@@ -90,9 +97,7 @@ struct StartAuswahl<Value: Hashable>: View {
                     }
                     .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                 }
-                Spacer(minLength: 0)
-                Image(systemName: isOn ? "checkmark.circle.fill" : "circle").font(.system(size: 24, weight: .light)).foregroundStyle(isOn ? Theme.selected : Theme.textFaint)
-                    .accessibilityHidden(true)
+                if !isStacked { Spacer(minLength: 0); mark(isOn) }
             }
             .frame(maxWidth: .infinity, minHeight: 42, alignment: .leading).glassCard(padding: 14, radius: 22)
             .overlay { if isOn { shape.strokeBorder(Theme.selected, lineWidth: 2) } }
@@ -101,6 +106,11 @@ struct StartAuswahl<Value: Hashable>: View {
             .animation(nil, value: isOn)
         }
         .buttonStyle(.card(nil)).accessibilityLabel(option.name).accessibilityValue(option.detail ?? "").accessibilityAddTraits(isOn ? [.isButton, .isSelected] : .isButton)
+    }
+
+    private func mark(_ isOn: Bool) -> some View {
+        Image(systemName: isOn ? "checkmark.circle.fill" : "circle").font(.system(size: 24, weight: .light)).foregroundStyle(isOn ? Theme.selected : Theme.textFaint)
+            .accessibilityHidden(true)
     }
 }
 

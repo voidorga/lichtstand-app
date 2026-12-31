@@ -105,7 +105,7 @@ struct ZahlFeld: View {
             ToolbarItemGroup(placement: .keyboard) {
                 if isFocused {
                     Spacer()
-                    Button("Fertig") { isFocused = false }
+                    Button("Fertig") { Haptic.tap.play(); isFocused = false }
                 }
             }
         }

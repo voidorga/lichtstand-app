@@ -95,7 +95,10 @@ final class AblaufTests: XCTestCase {
         user.tap("Los geht"); user.expect("Schritt 2 von 12"); user.tap("Überspringen"); user.expect("Schritt 3 von 12"); user.tap("Weiter")
         user.expect("Schritt 4 von 12"); user.tap("Männlich"); user.tap("Weiter"); user.expect("Schritt 5 von 12")
         let height = user.app.textFields["Größe in cm"], weight = user.app.textFields["Gewicht in kg"], end = CGVector(dx: 0.98, dy: 0.5)
-        user.type("180", into: height); user.type(wrongWeight ? "705" : "80", into: weight); user.tap(user.app.buttons["Fertig"].firstMatch); user.settle()
+        user.type("180", into: height)
+        // Auf dem kleinen iPhone lag das zweite Feld über der Tastatur unter dem Knopf, und ein Tipp darauf ging zur nächsten Seite.
+        if wrongWeight { user.settle(); XCTAssertLessThanOrEqual(weight.frame.maxY, user.app.buttons["Weiter"].firstMatch.frame.minY, "„Gewicht“ liegt beim Tippen unter „Weiter“") }
+        user.type(wrongWeight ? "705" : "80", into: weight); user.tap(user.app.buttons["Fertig"].firstMatch); user.settle()
         if wrongWeight {
             // Aus „70,5“ ohne Komma. Davon darf nicht still die 70 gelten.
             user.expect("Bitte einen Wert von 20 bis 350 eintragen."); user.photograph("berechnen-gewicht-falsch", in: self)
