@@ -70,13 +70,14 @@ public struct CompactSheet<Content: View, Actions: View>: View {
 
 /// Eine ganze Seite, die von unten hochfährt und beim Schließen oder Herunterwischen wieder verschwindet. Gehört in `.sheet` oder als Fall in `AppRouter.Sheet`.
 /// Bringt Navigation und „Schließen“ mit, die Seite selbst behält Titel, Grund und Knöpfe. Verweise darin schieben wie gewohnt nach links.
+/// `close`: Was das X stattdessen tut, etwa erst nachfragen. Herunterwischen sperrt die Seite dann selbst.
 public struct RisingPage<Content: View>: View {
-    private let content: Content
+    private let content: Content, close: (() -> Void)?
     @Environment(\.dismiss) private var dismiss
-    public init(@ViewBuilder _ content: () -> Content) { self.content = content() }
+    public init(close: (() -> Void)? = nil, @ViewBuilder _ content: () -> Content) { self.close = close; self.content = content() }
     public var body: some View {
         NavigationStack {
-            content.toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { Haptic.tap.play(); dismiss() } } }
+            content.toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { Haptic.tap.play(); if let close { close() } else { dismiss() } } } }
         }
         .blattHoehe([.large])
     }

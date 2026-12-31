@@ -4,6 +4,8 @@ enum NutritionModel {
     static let caffeineHalfLife = 5.0
     /// Darunter war die Uhr nicht den ganzen Tag am Arm, der Tag zählt nicht zum Verbrauch.
     static let leastBurned = 1000.0
+    /// Mehr als dieser Anteil der Kalorien wird Protein nie.
+    static let proteinShare = 0.4
 
     struct Context {
         var weight: Double?
@@ -12,20 +14,13 @@ enum NutritionModel {
         var previousCaffeine: [Sample]
     }
 
-    /// Kalorienziel: eigenes Ziel, sonst Verbrauch der letzten 14 Tage, sonst Grundumsatz nach Mifflin-St Jeor × 1,5.
+    /// Protein nach Gewicht, bevor der höchste Anteil gilt.
+    static func wantedProtein(_ profile: UserProfile, kg: Double) -> Double { kg * Maths.clamp(profile.proteinPerKg, 0.5, 4) }
+
+    /// Kalorienziel aus `EnergyGoal`, Protein nach Gewicht, der Rest anteilig.
     static func goal(profile: UserProfile, context: Context) -> Nutrients {
-        let reference = profile.sex == .male ? 2500.0 : profile.sex == .female ? 2000 : 2250
-        let height = profile.heightCm.flatMap { (80...250).contains($0) ? $0 : nil }
-        var kcal = reference
-        if let own = profile.kcalGoal, own.isFinite, own > 0 { kcal = own } else {
-            if context.burned.count >= 3, let m = Maths.mean(context.burned) { kcal = m } else if let w = context.weight, let h = height, let a = context.age {
-                kcal = BodyFormula.basalRate(weightKg: w, heightCm: h, age: a, sex: profile.sex) * 1.5
-            }
-            if let target = profile.weightGoalKg, let w = context.weight { kcal += target < w - 1 ? -300 : target > w + 1 ? 250 : 0 }
-            kcal = (Maths.clamp(kcal, 1400, 5000) / 10).rounded() * 10
-        }
-        let weight = context.weight ?? height.map { 23 * pow($0 / 100, 2) } ?? 72
-        let protein = min(weight * Maths.clamp(profile.proteinPerKg, 0.5, 4), kcal * 0.4 / 4).rounded(), fat = (kcal * 0.30 / 9).rounded()
+        let kcal = EnergyGoal(profile: profile, context: context).kcal, wanted = wantedProtein(profile, kg: ProteinBasis(profile: profile, weight: context.weight).kg)
+        let protein = min(wanted, kcal * proteinShare / 4).rounded(), fat = (kcal * 0.30 / 9).rounded()
         return Nutrients(kcal: kcal, protein: protein, carbs: max(0, (kcal - protein * 4 - fat * 9) / 4).rounded(), fat: fat, fiber: max(30, (kcal * 0.0125).rounded()),
                          sugar: (kcal * 0.045).rounded(), saturatedFat: (kcal * 0.10 / 9).rounded(), salt: 6)
     }
