@@ -197,7 +197,7 @@ struct Vorschlagsinhalt: View {
                 Text(verbatim: "„\(before.name)“ pausiert dann.").font(.subheadline).foregroundStyle(Theme.textSoft)
             // Beim Starten und Fortsetzen verschiebt sich der Plan auf diese Woche.
             case .plan(let before?, let after?) where after.status == .active && before.status == .paused:
-                note("Geht dann diese Woche mit Woche\u{A0}\(max(0, model.day.days(since: after.start)) / 7 + 1) weiter.")
+                note(resuming(before, after))
             case .plan(let before?, let after?) where after.status == .active && before.status == .draft && before.start != after.start:
                 note("Beginnt dann diese Woche, nicht am \(TrainingText.shortDay(before.start)).")
             case .routine(_, let routine?): Routineninhalt(routine: routine)
@@ -218,6 +218,12 @@ struct Vorschlagsinhalt: View {
         }
     }
 
+    /// „Geht dann diese Woche mit Woche 3 weiter.“ Ist in der angehaltenen Woche nichts mehr offen, beginnt die nächste erst später.
+    private func resuming(_ before: TrainingPlan, _ after: TrainingPlan) -> String {
+        guard let number = before.weekNumber(before.trainingResumeWeek) else { return "Geht dann weiter." }
+        let isNow = after.weekNumber(max(0, model.day.days(since: after.start)) / 7) == number
+        return "Geht dann \(isNow ? "diese Woche " : "")mit Woche\u{A0}\(number) weiter."
+    }
     private func note(_ text: String) -> some View { Text.ganz(text).font(.subheadline).foregroundStyle(Theme.textSoft).fixedSize(horizontal: false, vertical: true) }
     private func when(_ day: DayKey, _ time: Date?) -> some View {
         Label(ganz: "Eintrag für \(TagebuchDatum.inSentence(day, today: model.day))\(time.map { ", \(Format.clock($0))" } ?? "")", systemImage: "calendar").labelStyle(ZeichenUeberText()).font(.subheadline.weight(.medium)).foregroundStyle(Theme.text)
@@ -235,12 +241,12 @@ private struct Planinhalt: View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             VStack(alignment: .leading, spacing: 2) {
                 if !plan.goal.isEmpty { Text.ganz(plan.goal).font(.subheadline).foregroundStyle(Theme.text) }
-                Text.ganz("\(TrainingText.count(plan.weeks.count, "Woche", "Wochen")) ab \(TrainingText.shortDay(plan.start))").font(.footnote).foregroundStyle(Theme.textSoft)
+                Text.ganz("\(TrainingText.count(plan.trainingWeeks, "Woche", "Wochen")) ab \(TrainingText.shortDay(plan.start))").font(.footnote).foregroundStyle(Theme.textSoft)
             }
-            if plan.weeks.count > 1 { Wochenwahl(count: plan.weeks.count, selection: $shown) }
+            if plan.weeks.count > 1 { Wochenwahl(plan: plan, selection: $shown) }
             VStack(alignment: .leading, spacing: Theme.Space.m) {
-                Text.ganz(TrainingText.week(shown, of: plan)).font(.footnote.weight(.semibold)).foregroundStyle(Theme.textSoft)
-                if week.isEmpty { Text.ganz("Ruhewoche ohne Einheiten").font(.subheadline).foregroundStyle(Theme.textSoft) }
+                Text.ganz(PlanText.week(shown, of: plan) + (week.isEmpty ? "" : " von \(plan.trainingWeeks)")).font(.footnote.weight(.semibold)).foregroundStyle(Theme.textSoft)
+                if week.isEmpty { Text.ganz("Keine Trainings").font(.subheadline).foregroundStyle(Theme.textSoft) }
                 ForEach(week.sorted { $0.weekday < $1.weekday }) { unit in
                     TrainingZeile(symbol: unit.kind.trainingSymbol, title: unit.title.tidyUnits, detail: detail(unit).tidyUnits, color: unit.kind.trainingColor).accessibilityElement(children: .combine)
                 }

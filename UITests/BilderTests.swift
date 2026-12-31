@@ -80,7 +80,9 @@ final class BilderTests: XCTestCase {
         XCTAssertTrue(user.element("liest gerade noch deine Trainings").waitForNonExistence(timeout: 30), "Der Vorschlag wartet weiter, obwohl alles gelesen ist")
         user.expect("Rückgängig"); user.settle(); user.photograph("laden-uebernommen", in: self)
         user.tap(user.app.buttons["Schließen"].firstMatch); user.open(tab: "Fitness"); user.tap(user.app.navigationBars.buttons["Mehr"]); user.tap(user.app.buttons["Pläne"])
-        user.expect("Pausiert, 1 von 2 Einheiten erledigt"); user.settle(); user.photograph("laden-plan-haken", in: self)
+        user.expect("Laufplan"); user.tap("Laufplan")
+        // Weiter geht es in der zweiten Woche: Der Lauf aus der ersten ist abgehakt.
+        user.expect("Pausiert: Woche 2 wartet auf dich"); user.settle(); user.photograph("laden-plan-haken", in: self)
         // Räumt Plan und Vorschlag für die anderen Tests weg.
         Bediener("heute", options: ["-frisch", "-eigene"]).settle()
     }
@@ -90,16 +92,16 @@ final class BilderTests: XCTestCase {
         let user = Bediener("heute", options: ["-frisch", "-eigene", "-zugriffgefragt", "-plan-wartet", "-ladefehler-einmal"])
         user.expect("Laden hat nicht geklappt", timeout: 30); user.tap("Erneut versuchen")
         user.open(tab: "Fitness"); user.tap(user.app.navigationBars.buttons["Mehr"]); user.tap(user.app.buttons["Pläne"])
-        user.tap("Laufplan"); user.tap("Optionen für den Plan"); user.tap("Pausieren")
+        user.tap("Laufplan"); user.tap("Plan ändern"); user.tap("Pausieren")
         user.expect("liest gerade noch deine Trainings"); user.photograph("ladefehler-pausieren", in: self)
-        user.tap("Optionen für den Plan"); user.expect("Pausieren"); user.settle()
+        user.tap("Plan ändern"); user.expect("Pausieren"); user.settle()
         XCTAssertFalse(user.element("Pausieren", in: .button).isEnabled, "„Pausieren“ geht ein zweites Mal")
         // Ein Tipp neben das Menü schließt es.
         user.tap(user.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))); user.settle()
         Bediener.release(.laden)
         XCTAssertTrue(user.element("liest gerade noch deine Trainings").waitForNonExistence(timeout: 30), "Das Pausieren wartet weiter, obwohl alles gelesen ist")
-        user.expect("Fortsetzen"); user.settle(); user.photograph("ladefehler-pausiert", in: self)
-        user.tap(user.app.navigationBars.buttons.firstMatch); user.expect("Pausiert, 1 von 2 Einheiten erledigt")
+        user.expect("Pausiert: Woche 2 wartet auf dich"); user.expect("Fortsetzen"); user.settle(); user.photograph("ladefehler-pausiert", in: self)
+        user.tap(user.app.navigationBars.buttons.firstMatch); user.expect("Woche\u{A0}2\u{A0}von\u{A0}2")
         Bediener("heute", options: ["-frisch", "-eigene"]).settle()
     }
 

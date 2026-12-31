@@ -13,6 +13,8 @@ enum PlanMerge {
             guard let was = old[unit.id], let there = current[unit.id], there.unit.isDone != was.unit.isDone else { return unit }
             var next = unit
             next.isDone = there.unit.isDone
+            // Welcher Tag zum Haken gehört, weiß erst der ganze Plan: `TrainingPlan.takeTicks`.
+            next.doneOn = nil
             return next
         }
         // Inzwischen kamen höchstens Haken dazu: Dann gilt der Plan genau so, wie er auf der Seite stand, auch in seiner Reihenfolge.
@@ -49,7 +51,7 @@ enum PlanMerge {
     }
 
     private static func withoutTicks(_ weeks: [[PlannedWorkout]]) -> [[PlannedWorkout]] {
-        weeks.map { week in week.map { var unit = $0; unit.isDone = false; return unit } }
+        weeks.map { week in week.map { var unit = $0; unit.setDone(false); return unit } }
     }
 
     private static func places(_ weeks: [[PlannedWorkout]]) -> [UUID: Place] {

@@ -16,8 +16,6 @@ enum TrainingText {
     static let weekdaysShort = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
     static let weekdays = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
     static let unknownExercise = "Gelöschte Übung"
-    /// „Woche 2“ oder „Woche 2 von 8“.
-    static func week(_ index: Int, of plan: TrainingPlan? = nil) -> String { plan.map { "Woche \(index + 1) von \($0.weeks.count)" } ?? "Woche \(index + 1)" }
 
     /// Pulszonen 1 bis 5, überall in der App gleich benannt: „Zone 2, locker“.
     static func zone(_ number: Int) -> String {
@@ -131,17 +129,6 @@ extension TrainingStatusReport.Phase {
     }
 }
 
-extension TrainingPlan.Status {
-    var trainingName: String {
-        switch self { case .draft: "Entwurf"; case .active: "Aktiv"; case .paused: "Pausiert"; case .finished: "Beendet" }
-    }
-}
-
-extension TrainingPlan {
-    var trainingLastDay: DayKey { start.adding(max(0, weeks.count * 7 - 1)) }
-    func trainingDay(week: Int, weekday: Int) -> DayKey { start.adding(week * 7 + weekday - 1) }
-}
-
 extension AppModel {
     var finishedSessions: [StrengthSession] { data.sessions.filter { $0.end != nil } }
     var openSession: StrengthSession? { data.sessions.filter { $0.end == nil }.max { $0.start < $1.start } }
@@ -166,10 +153,13 @@ extension AppModel {
     func activeMinutes(of workout: Workout) -> Double { workout.activeMinutes(in: strengthSession(for: workout)) }
 
     /// Trainings des Tages, dazu Krafteinheiten, die (noch) nicht als Training aus Apple Health zurückkamen.
-    func trainingActivities(on day: DayKey) -> [Workout] {
+    func trainingActivities(on day: DayKey) -> [Workout] { trainingActivities(on: day, sessions: finishedSessions.filter { DayKey($0.start) == day }) }
+
+    /// Dasselbe, wenn die Krafteinheiten des Tages schon herausgesucht sind.
+    func trainingActivities(on day: DayKey, sessions: [StrengthSession]) -> [Workout] {
         let workouts = record(day)?.workouts ?? []
         let linked = Set(workouts.compactMap { strengthSession(for: $0)?.id })
-        let extra = finishedSessions.filter { DayKey($0.start) == day && !linked.contains($0.id) }.map { session in
+        let extra = sessions.filter { !linked.contains($0.id) }.map { session in
             Workout(id: session.id, kind: .strength, start: session.start, end: session.end ?? session.start, title: session.title,
                     effort: session.effort, strengthSessionID: session.id)
         }
@@ -246,10 +236,7 @@ extension AppModel {
 
     // MARK: Plan
 
-    func plannedUnits(on day: DayKey) -> [PlannedWorkout] {
-        guard let plan = activePlan, let week = plan.weekIndex(for: day) else { return [] }
-        return plan.weeks[week].filter { $0.weekday == day.trainingWeekday }
-    }
+    func plannedUnits(on day: DayKey) -> [PlannedWorkout] { activePlan?.units(on: day) ?? [] }
 
     /// Erledigte Einheiten eines Tages im aktiven Plan: abgehakt oder durch ein Training belegt.
     func completedUnits(on day: DayKey) -> Set<UUID> {
@@ -268,7 +255,7 @@ extension AppModel {
         var next: (unit: PlannedWorkout, day: DayKey)?
         for offset in 1...14 where next == nil {
             let day = today.adding(offset)
-            next = plannedUnits(on: day).first { !$0.isDone }.map { ($0, day) }
+            next = plannedUnits(on: day).first { !$0.isDone && $0.isSkipped != true }.map { ($0, day) }
         }
         return TrainingHint.make(on: today, report: report(today), units: plannedUnits(on: today), completed: completedUnits(on: today),
                                  workouts: trainingActivities(on: today), next: next, phase: output.training?.phase, now: clock)
@@ -280,11 +267,13 @@ extension AppModel {
         return PlanMatching.completedUnits(in: plan) { day in day > .today ? [] : trainingActivities(on: day) }
     }
 
-    func setUnit(_ unitID: UUID, in planID: UUID, done: Bool) {
+    /// `trainedOn`: Tag des Trainings, über das sie erledigt ist. Er muss nicht der geplante sein. Ohne: von Hand abgehakt.
+    func setUnit(_ unitID: UUID, in planID: UUID, done: Bool, trainedOn: DayKey? = nil) {
         update(\.plans, recompute: false) { plans in
             guard let p = plans.firstIndex(where: { $0.id == planID }) else { return }
+            if done, let trainedOn { plans[p].complete(unitID, on: trainedOn); return }
             for w in plans[p].weeks.indices {
-                for u in plans[p].weeks[w].indices where plans[p].weeks[w][u].id == unitID { plans[p].weeks[w][u].isDone = done }
+                for u in plans[p].weeks[w].indices where plans[p].weeks[w][u].id == unitID { plans[p].weeks[w][u].setDone(done) }
             }
         }
     }

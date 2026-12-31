@@ -1,0 +1,264 @@
+import LichtstandKit
+import LichtstandUI
+import SwiftUI
+
+/// Womit das Krafttraining läuft. Vom iPhone aus lässt sich die Uhr noch nicht starten, deshalb gibt es nur dieses eine.
+enum KraftGeraet: CaseIterable {
+    case phone
+    var title: String { switch self { case .phone: "Nur iPhone" } }
+    var detail: String { switch self { case .phone: "Ohne Puls" } }
+    var symbol: String { switch self { case .phone: "iphone" } }
+}
+
+/// Eine Einheit des Plans, bevor sie beginnt: was dran ist, an welchem Tag und womit.
+struct VorDemStart: View {
+    @Environment(AppModel.self) private var model
+    @Environment(TrainingAblauf.self) private var flow: TrainingAblauf?
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let planID: UUID, unitID: UUID
+    @State private var device = KraftGeraet.phone
+    @State private var sheet: Blatt?
+
+    private enum Blatt: String, Identifiable { case day, routine, edit, settings; var id: String { rawValue } }
+
+    var body: some View {
+        if let plan = model.data.plans.first(where: { $0.id == planID }), let item = model.planProgress(plan).units.first(where: { $0.id == unitID }) { page(plan, item) } else {
+            Theme.page.ignoresSafeArea().onAppear { dismiss() }
+        }
+    }
+
+    private func routine(_ unit: PlannedWorkout) -> Routine? { model.data.routines.first { $0.id == unit.routineID } }
+
+    private func page(_ plan: TrainingPlan, _ item: PlanProgress.Unit) -> some View {
+        let unit = item.unit, routine = self.routine(unit), days = plan.movableDays(for: unit.id, on: model.day)
+        return ScrollView {
+            VStack(spacing: 0) {
+                head(plan, item, routine, canMove: days != nil)
+                if unit.kind.isStrength {
+                    if let routine { exercises(routine) } else if item.state != .done { noRoutine }
+                }
+            }
+            .padding(.horizontal, Theme.Space.l).padding(.bottom, Theme.Space.xl)
+        }
+        .unterLeisteAusblenden()
+        .untenFest(ground: Theme.Plan.unitGround) { bar(plan, item) }
+        .planGrund(Theme.Plan.unit, to: Theme.Plan.unitGround, reach: 0.26)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar { if item.state != .done { ToolbarItem(placement: .topBarTrailing) { menu(plan, item, routine, canMove: days != nil) } } }
+        .sheet(item: $sheet) { sheet in
+            switch sheet {
+            case .day: if let days { PlanTagBlatt(plan: plan, unit: unit, day: item.day, range: days) }
+            case .routine: PlanRoutineBlatt(plan: plan, unit: unit)
+            case .edit: if let routine { RoutineEditor(routine: routine) }
+            case .settings: KraftEinstellungen()
+            }
+        }
+    }
+
+    // MARK: Kopf
+
+    private func head(_ plan: TrainingPlan, _ item: PlanProgress.Unit, _ routine: Routine?, canMove: Bool) -> some View {
+        let unit = item.unit, date = PlanText.date(item.day, hasYear: true)
+        return VStack(spacing: 0) {
+            PlanKreis(kind: unit.kind, look: item.state == .done ? .done : item.state == .skipped ? .skipped : .open, size: 46)
+            VStack(spacing: 5) {
+                Text.ganz(unit.kind.name).font(.headline).foregroundStyle(unit.kind.planColor)
+                Text.ganz(unit.title).planSchrift(25).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
+                // Der Name darf umbrechen, `joined` hielte seine Wörter zusammen.
+                Text.ganz("\(TrainingText.joined(routine.map(PlanWorte.amount) ?? [PlanText.time(Double(unit.targetMinutes))])) · \(plan.name)").font(.subheadline).foregroundStyle(Theme.Fitness.mid)
+                state(item)
+            }
+            .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).padding(.top, 10).padding(.bottom, Theme.Space.l)
+            if canMove {
+                Button { sheet = .day } label: {
+                    HStack(spacing: 6) {
+                        Text.ganz(date).font(.callout.weight(.semibold)).foregroundStyle(Theme.text)
+                        FitnessPfeil()
+                    }
+                    .padding(.horizontal, 17).tapArea().background(Theme.Fitness.second, in: .capsule).overlay { Capsule().strokeBorder(Theme.Fitness.buttonRim, lineWidth: 1) }.contentShape(.capsule)
+                }
+                .buttonStyle(.tap).accessibilityLabel(date).accessibilityHint("Tag verschieben")
+            } else { Text.ganz(date).font(.callout.weight(.semibold)).foregroundStyle(Theme.Fitness.mid) }
+        }
+        .frame(maxWidth: .infinity).padding(.bottom, Theme.Space.xl)
+    }
+
+    @ViewBuilder private func state(_ item: PlanProgress.Unit) -> some View {
+        if item.state == .done {
+            HStack(spacing: 5) {
+                Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)).accessibilityHidden(true)
+                Text.ganz("Abgeschlossen").font(.subheadline.weight(.semibold))
+            }
+            .foregroundStyle(Theme.Fitness.doneText)
+        } else if item.state == .skipped { Text.ganz("Ausgelassen").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.Fitness.soft) }
+    }
+
+    // MARK: Übungen
+
+    private func exercises(_ routine: Routine) -> some View {
+        VStack(alignment: .leading, spacing: 11) {
+            HStack(spacing: Theme.Space.s) {
+                Text.ganz("Trainingsroutine").font(.headline).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).accessibilityAddTraits(.isHeader)
+                Button { sheet = .edit } label: {
+                    Text("Bearbeiten").font(.footnote.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7).foregroundStyle(Theme.text)
+                        .padding(.horizontal, 13).frame(minHeight: 30).background(Theme.Fitness.chip, in: .capsule).tapArea()
+                }
+                .buttonStyle(.tap).accessibilityLabel("Routine bearbeiten").padding(.vertical, -7)
+            }
+            ForEach(routine.blocks) { block in UebungVorschau(block: model.prefilled(block), exercise: model.exercise(block.exerciseID), name: model.exerciseName(block.exerciseID)) }
+        }
+    }
+
+    private var noRoutine: some View {
+        Button { sheet = .routine } label: { PlanKnopftext(title: "Routine wählen", symbol: "plus") }.buttonStyle(.fitness(.second)).disabled(model.data.routines.isEmpty)
+    }
+
+    // MARK: Unten
+
+    @ViewBuilder private func bar(_ plan: TrainingPlan, _ item: PlanProgress.Unit) -> some View {
+        let unit = item.unit, isPast = item.day < model.day
+        // Ausdauer an einem späteren Tag lässt sich noch nicht eintragen. Ohne Knopf gibt es unten auch keine Leiste.
+        if let flow, item.state != .done, isPast || item.state == .skipped || unit.kind.isStrength || item.day == model.day {
+            VStack(spacing: 9) {
+                if isPast {
+                    TrainingHauptknopf("Nachtragen", symbol: "plus") {
+                        flow.entry = TrainingEintragVorgabe(kind: unit.kind, day: item.day, minutes: unit.targetMinutes, title: unit.title, planID: plan.id, unitID: unit.id)
+                    }
+                } else if item.state == .skipped {
+                    TrainingHauptknopf("Doch machen") { model.changeUnit(unit.id, in: plan) { $0.isSkipped = nil } }.disabled(model.isWaiting(plan))
+                } else if unit.kind.isStrength {
+                    devices
+                    TrainingHauptknopf("Starten", symbol: "play.fill") { flow.start(unit, plan: plan, day: item.day, model: model) }
+                } else {
+                    TrainingHauptknopf("Eintragen", symbol: "plus") { flow.start(unit, plan: plan, day: item.day, model: model) }
+                }
+            }
+            .padding(.horizontal, Theme.Space.l).padding(.vertical, Theme.Space.s)
+        }
+    }
+
+    private var devices: some View {
+        Menu {
+            Picker("Gerät", selection: $device) {
+                ForEach(KraftGeraet.allCases, id: \.self) { item in
+                    Label { Text(item.title); Text(item.detail) } icon: { Image(systemName: item.symbol) }.tag(item)
+                }
+            }
+            .pickerStyle(.inline).labelsHidden()
+        } label: {
+            HStack(spacing: 6) {
+                Text.ganz("Gerät").foregroundStyle(Theme.Fitness.bright).frame(maxWidth: .infinity, alignment: .leading)
+                Text.ganz(device.title).fontWeight(.semibold).foregroundStyle(Theme.text)
+                FitnessPfeil()
+            }
+            .font(.subheadline).padding(.horizontal, 18).tapArea(maxWidth: .infinity).frame(minHeight: 50)
+            .background(Theme.Plan.device, in: .capsule).overlay { Capsule().strokeBorder(Theme.Fitness.buttonRim, lineWidth: 1) }.contentShape(.capsule)
+        }
+        .buttonStyle(.tap).accessibilityLabel("Gerät").accessibilityValue(device.title)
+    }
+
+    // MARK: Menü
+
+    private func menu(_ plan: TrainingPlan, _ item: PlanProgress.Unit, _ routine: Routine?, canMove: Bool) -> some View {
+        let unit = item.unit, isLocked = model.isWaiting(plan)
+        return Menu("Mehr", systemImage: "ellipsis") {
+            Section {
+                if canMove { Button("Tag verschieben", systemImage: "calendar") { sheet = .day }.disabled(isLocked) }
+                if unit.kind.isStrength {
+                    if routine != nil { Button("Routine bearbeiten", systemImage: "pencil") { sheet = .edit } }
+                    if !model.data.routines.isEmpty { Button("Andere Routine nehmen", systemImage: "arrow.left.arrow.right") { sheet = .routine }.disabled(isLocked) }
+                    Button("Einstellungen", systemImage: "gearshape") { sheet = .settings }
+                }
+            }
+            if item.day >= model.day {
+                Section {
+                    if item.state == .skipped { Button("Doch machen", systemImage: "arrow.uturn.backward") { model.changeUnit(unit.id, in: plan) { $0.isSkipped = nil } }.disabled(isLocked) } else {
+                        Button(item.day == model.day ? "Heute auslassen" : "Auslassen", systemImage: "forward.end") { model.changeUnit(unit.id, in: plan) { $0.isSkipped = true }; dismiss() }.disabled(isLocked)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Eine Übung mit ihren Sätzen, wie sie beim Start dastehen: Werte vom letzten Mal, sonst die der Routine.
+private struct UebungVorschau: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let block: ExerciseBlock, exercise: Exercise?, name: String
+
+    private var isTimed: Bool { TrainingSets.isTimed(block, exercise) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.m) {
+            ZeichenReihe(alignment: .center, spacing: 10) { UebungsBild(exercise?.equipment) } content: {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text.ganz(name).font(.callout.weight(.semibold)).foregroundStyle(Theme.text)
+                    Text.ganz(TrainingText.joined([exercise?.equipment.fitnessName, TrainingText.count(block.sets.count, "Satz", "Sätze")].compactMap { $0 })).font(.footnote).foregroundStyle(Theme.Fitness.soft)
+                }
+                .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+            }
+            if typeSize.isAccessibilitySize { ForEach(rows) { row in large(row) } } else { table }
+        }
+        .fitnessCard()
+    }
+
+    private struct Zeile: Identifiable { let id: Int, set: StrengthSet, mark: String?, weight: String, amount: String, unit: String, rest: String, spoken: String }
+
+    private var rows: [Zeile] {
+        var number = 0
+        // Die Stelle als Kennung: Vorgefüllte Sätze bekommen bei jedem Aufbau eine neue, dann finge jede Zeile von vorn an.
+        return block.sets.enumerated().map { place, set in
+            if set.kind.countsAsWork { number += 1 }
+            let seconds = block.rest(after: set), amount = isTimed ? set.seconds ?? 0 : set.reps, unit = isTimed ? "Sek." : "Wdh."
+            let weight = set.weightKg > 0 ? TrainingText.weight(set.weightKg) : "–", title = set.kind.countsAsWork ? "Satz \(number)" : set.kind.trainingName
+            let spoken: [String?] = [title, set.weightKg > 0 ? "\(weight) Kilogramm" : nil, isTimed ? "\(amount) Sekunden" : TrainingText.count(amount, "Wiederholung", "Wiederholungen"),
+                          seconds > 0 ? "\(TrainingText.spokenTime(seconds)) Pause" : "keine Pause"]
+            return Zeile(id: place, set: set, mark: set.kind == .warmup ? nil : set.kind.trainingMark ?? "\(number)", weight: weight, amount: "\(amount)", unit: unit,
+                         rest: seconds > 0 ? TrainingText.running(seconds) : "–", spoken: spoken.compactMap { $0 }.joined(separator: ", "))
+        }
+    }
+
+    private var table: some View {
+        VStack(spacing: Theme.Space.s) {
+            HStack(spacing: Theme.Space.s) {
+                Text("SATZ").lineLimit(1).minimumScaleFactor(0.7).frame(width: 37)
+                ForEach(["KG", isTimed ? "ZEIT" : "WDH.", "PAUSE"], id: \.self) { title in Text(title).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity) }
+            }
+            .font(.caption2.weight(.semibold)).foregroundStyle(Theme.Fitness.soft).accessibilityHidden(true)
+            ForEach(rows) { row in
+                HStack(spacing: Theme.Space.s) {
+                    mark(row).frame(width: 37)
+                    cell { Text(row.weight).lineLimit(1) }
+                    cell { HStack(spacing: 4) { Text(row.amount).lineLimit(1); Text(row.unit).lineLimit(1).foregroundStyle(Theme.Fitness.unit) } }
+                    cell { Text(row.rest).lineLimit(1) }
+                }
+                .accessibilityElement(children: .ignore).accessibilityLabel(row.spoken)
+            }
+        }
+    }
+
+    private func mark(_ row: Zeile) -> some View {
+        Group {
+            if let mark = row.mark { Text(mark).lineLimit(1).minimumScaleFactor(0.6).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text) } else {
+                Image(systemName: "flame.fill").font(.system(size: 14)).foregroundStyle(Theme.Fitness.tint)
+            }
+        }
+        .frame(width: 34, height: 34).background(Theme.Fitness.field, in: .circle)
+    }
+
+    private func cell(@ViewBuilder _ content: () -> some View) -> some View {
+        content().lineLimit(1).minimumScaleFactor(0.6).font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.text)
+            .padding(.horizontal, 4).frame(maxWidth: .infinity, minHeight: 34).background(Theme.Fitness.field, in: .rect(cornerRadius: 12, style: .continuous))
+    }
+
+    /// In sehr großer Schrift passen keine Spalten, dort steht jeder Satz als Zeile.
+    private func large(_ row: Zeile) -> some View {
+        let parts: [String?] = [row.set.weightKg > 0 ? "\(row.weight) kg" : nil, "\(row.amount) \(row.unit)", "Pause \(row.rest)"]
+        return HStack(alignment: .top, spacing: Theme.Space.m) {
+            mark(row)
+            Text.ganz(parts.compactMap { $0 }.joined(separator: " · "), spoken: row.spoken)
+                .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, minHeight: 34, alignment: .leading)
+        }
+    }
+}

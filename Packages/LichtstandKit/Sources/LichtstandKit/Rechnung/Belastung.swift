@@ -15,6 +15,8 @@ struct DayLoad {
     var unrated: [Workout] = []
     /// Punkte je Trainingsart, für den Erholungsstand der Muskeln.
     var byKind: [(kind: WorkoutKind, end: Date, points: Double)] = []
+    /// Punkte je Training, bei einem Krafttraining ohne Training aus Apple Health unter seiner eigenen Kennung.
+    var byWorkout: [UUID: Double] = [:]
 
     var training: Double { cardio + muscular }
     var raw: Double { training + everyday }
@@ -60,6 +62,7 @@ struct DayLoad {
             if let session, usedSessions.insert(session.id).inserted { muscle = Self.points(for: session, library: library, bestLifts: bestLifts) }
             cardio += points; muscular += muscle
             byKind.append((w.kind, w.end, points))
+            byWorkout[w.id] = points + muscle
             add(LoadEvent(start: w.start, end: w.end, points: points + muscle), to: day)
         }
         for s in day.sessions where !usedSessions.contains(s.id) {
@@ -67,6 +70,7 @@ struct DayLoad {
             guard points > 0 else { continue }
             hasData = true
             muscular += points
+            byWorkout[s.id] = points
             let end = min(s.plausibleEnd, day.limit)
             strengthMinutes += Maths.clamp(end.timeIntervalSince(s.start) / 60, 0, 240)
             add(LoadEvent(start: s.start, end: end, points: points), to: day)

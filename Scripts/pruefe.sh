@@ -186,7 +186,7 @@ hits=$(find App -name '*.swift' | sort | grep -vxF "$(printf '%s\n' "${ohne_mask
       sub(/\/\/.*/, "", line)
       while (gsub(/\{[^{}]*\}/, " ", line)) {}  # was in Klammern steht, gehört einer anderen Ansicht, etwa in .overlay { … }
       mask = match(line, /unterLeisteAusblenden\(/) ? RSTART : 0
-      ground = match(line, /\.(pageBackground|starrySheetBackground|lichtForm|trainingScreen|scrollingBackdrop|kopfFlaeche|background)[ ({]|PageLookBackground\(/) ? RSTART : 0
+      ground = match(line, /\.(pageBackground|starrySheetBackground|lichtForm|trainingScreen|planGrund|scrollingBackdrop|kopfFlaeche|background)[ ({]|PageLookBackground\(/) ? RSTART : 0
       bar = match(line, /safeAreaBar\(edge: \.top/) ? RSTART : 0
       if (mask && !masked) {
         masked = 1
@@ -451,6 +451,10 @@ hits=$(grep -rnE 'Format\.duration\([A-Za-z.]*[wW]orkout\.minutes' App --include
 hits=$(grep -rnE '\.buttonStyle\(\.fitness|FitnessButtonStyle' App Widgets WidgetsAnsichten Watch WatchWidgets --include='*.swift' | grep -v '^App/Bereiche/Training/'
   grep -rnE '\.buttonStyle\(\.main|MainButtonStyle|\.hauptknopf\(' App/Bereiche/Training --include='*.swift')
 [ -n "$hits" ] && report "Hauptknopf in der falschen Farbe. Lösung: in App/Bereiche/Training .buttonStyle(.fitness) oder TrainingHauptknopf, überall sonst .buttonStyle(.main)." "$hits"
+
+# Ruhewochen zählen in der Oberfläche nicht mit. Aus der Stelle gezählt hieße dieselbe Planwoche auf zwei Seiten verschieden.
+hits=$(grep -rnE 'Woche(\\u\{A0\}| )\\\([^"]*\+ 1\)' App --include='*.swift')
+[ -n "$hits" ] && report "Planwoche nach ihrer Stelle gezählt. Lösung: PlanText.week(_:of:)." "$hits"
 hits=$(grep -rnE 'UserDefaults|@SceneStorage|@AppStorage' App/Bereiche/Training --include='*.swift' | grep -vE '@AppStorage\("training\.(stange|scheiben)"\)')
 [ -n "$hits" ] && report "Zustand eines Trainings neben seiner Datei. Lösung: in StrengthSession oder LiveTraining ablegen, dann übersteht er den Neustart und verschwindet beim Löschen." "$hits"
 # Verglichen, verneint oder als Liste: `!= .warmup`, `.warmup !=`, `!(… == .warmup)`, `![.warmup].contains(…)`, `[.work, .drop].contains(…)`.

@@ -5,14 +5,26 @@ import Foundation
 /// Eine Einheit gilt als erledigt, wenn sie abgehakt ist oder am selben Tag ein Training derselben Art vorliegt.
 /// Krafttraining und Rumpftraining zählen füreinander, ebenso Handball, Fußball, Basketball und Volleyball. Jedes Training zählt nur für eine Einheit.
 public enum PlanMatching {
+    /// Welches Training zu welcher Einheit gehört.
+    public struct Result: Sendable, Equatable {
+        public var completed: Set<UUID> = []
+        /// Je Einheit ihr Training. Von Hand abgehakte haben oft keines.
+        public var workouts: [UUID: Workout] = [:]
+        /// Trainings, die zu keiner Einheit gehören, nach Uhrzeit.
+        public var extra: [Workout] = []
+    }
+
     /// Kennungen der erledigten Einheiten eines Tages. `units` und `workouts` müssen vom selben Tag stammen.
-    public static func completedUnits(_ units: [PlannedWorkout], workouts: [Workout]) -> Set<UUID> {
-        var completed = Set(units.filter(\.isDone).map(\.id))
+    public static func completedUnits(_ units: [PlannedWorkout], workouts: [Workout]) -> Set<UUID> { match(units, workouts: workouts).completed }
+
+    /// Dasselbe mit den Trainings dazu.
+    public static func match(_ units: [PlannedWorkout], workouts: [Workout]) -> Result {
+        var result = Result(completed: Set(units.filter(\.isDone).map(\.id)))
         var free = workouts.sorted { $0.start < $1.start }
 
         func take(for unit: PlannedWorkout, where matches: (PlannedWorkout, Workout) -> Bool) -> Bool {
             guard let index = free.firstIndex(where: { matches(unit, $0) }) else { return false }
-            free.remove(at: index)
+            result.workouts[unit.id] = free.remove(at: index)
             return true
         }
         let same: (PlannedWorkout, Workout) -> Bool = { $0.kind == $1.kind }
@@ -27,12 +39,13 @@ public enum PlanMatching {
             for matches in [same, related] {
                 open = open.filter { unit in
                     guard take(for: unit, where: matches) else { return true }
-                    completed.insert(unit.id)
+                    result.completed.insert(unit.id)
                     return false
                 }
             }
         }
-        return completed
+        result.extra = free
+        return result
     }
 
     /// Die übrigen Ballsportarten haben keine eigene Art, sie stehen als „Sonstiges“ mit ihrem Namen im Titel.
@@ -45,12 +58,7 @@ public enum PlanMatching {
     /// Kennungen aller erledigten Einheiten eines Plans. `workouts` liefert die Trainings eines Kalendertages.
     public static func completedUnits(in plan: TrainingPlan, workouts: (DayKey) -> [Workout]) -> Set<UUID> {
         var completed: Set<UUID> = []
-        for (index, week) in plan.weeks.enumerated() {
-            for (weekday, units) in Dictionary(grouping: week, by: \.weekday) {
-                let day = plan.start.adding(index * 7 + weekday - 1)
-                completed.formUnion(completedUnits(units, workouts: workouts(day)))
-            }
-        }
+        for (day, units) in plan.unitsByDay { completed.formUnion(completedUnits(units, workouts: workouts(day))) }
         return completed
     }
 }
