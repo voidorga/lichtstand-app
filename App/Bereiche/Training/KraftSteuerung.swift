@@ -341,9 +341,7 @@ final class KraftSteuerung {
     // MARK: Pause
 
     private var nextText: String {
-        guard let next = session.upcoming else { return "Weiter geht's." }
-        let block = session.blocks[next.block]
-        return "Weiter mit \(model?.exerciseName(block.exerciseID) ?? "der nächsten Übung"), \(block.sets.title(of: block.sets[next.set]))."
+        session.restText { block, set in (exercise: model?.exerciseName(block.exerciseID) ?? "der nächsten Übung", title: block.sets.title(of: set)) }
     }
 
     func extendRest(by seconds: TimeInterval) { step { $0.adjustRest(by: seconds, at: Date()) } }

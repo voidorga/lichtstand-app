@@ -245,6 +245,17 @@ import Testing
         }
     }
 
+    /// Die Mitteilung am Pausenende steht auf demselben Sperrbildschirm und nennt denselben Namen.
+    @Test func geschuetzteNamenInDerMitteilung() {
+        func text(_ session: StrengthSession) -> String { session.restText { block, _ in (exercise: block.exerciseID, title: "Satz 1") } }
+        for name in ["Training in der Periode", "Zyklus Woche 2", "Nach Laborwerten"] {
+            let session = StrengthSession(title: "x", start: start, blocks: [ExerciseBlock(exerciseID: name, sets: [StrengthSet(weightKg: 60, reps: 8)])])
+            #expect(text(session) == "Weiter mit Eigene Übung, Satz 1.", "\(name)")
+        }
+        #expect(text(training()) == "Weiter mit Bankdrücken, Satz 1.")
+        #expect(text(StrengthSession(title: "x", start: start, blocks: [])) == "Weiter geht's.")
+    }
+
     @Test func standUeberstehtDenWegDurchIOS() throws {
         var session = training()
         session.startSet(session.blocks[0].sets[0].id, at: after(5)); session.finishSet(isTimed: false, at: after(10))

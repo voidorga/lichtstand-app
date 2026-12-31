@@ -167,6 +167,15 @@ public extension StrengthSession {
     /// Name des Trainings für den Sperrbildschirm. Nennt er etwas Geschütztes, steht nur „Krafttraining“ da, wie im Kalender.
     var activityTitle: String { Self.isHidden(title) ? "Krafttraining" : title }
     private static func isHidden(_ name: String) -> Bool { PrivateWords.hide(text: name) || PrivateWords.hide(memory: name) }
+    /// Name einer Übung für den Sperrbildschirm, in der Live-Aktivität und in der Mitteilung am Pausenende.
+    private static func lockScreenName(_ exercise: String) -> String { isHidden(exercise) ? "Eigene Übung" : exercise }
+
+    /// Text der Mitteilung am Pausenende. `words` nennt Übung und Satz.
+    func restText(words: (ExerciseBlock, StrengthSet) -> (exercise: String, title: String)) -> String {
+        guard let next = upcoming else { return "Weiter geht's." }
+        let block = blocks[next.block], line = words(block, block.sets[next.set])
+        return "Weiter mit \(Self.lockScreenName(line.exercise)), \(line.title)."
+    }
 
     /// Der Stand für die Live-Aktivität. `words` nennt Übung, Satz und Menge, `pulse` fehlt ohne Gerät oder wenn er abgeschaltet ist.
     func activityState(at now: Date, pulse: TrainingPulse? = nil, words: (ExerciseBlock, StrengthSet) -> KraftStand.SetLine) -> KraftStand {
@@ -189,7 +198,7 @@ public extension StrengthSession {
         if let current, let block = blocks.first(where: { $0.sets.contains { $0.id == current } }), let set = block.sets.first(where: { $0.id == current }) {
             let same = block.sets.filter { set.kind.countsAsWork ? $0.kind.countsAsWork : $0.kind == set.kind }
             var line = words(block, set)
-            if Self.isHidden(line.exercise) { line.exercise = "Eigene Übung" }
+            line.exercise = Self.lockScreenName(line.exercise)
             line.number = (same.firstIndex { $0.id == current } ?? 0) + 1; line.count = same.count
             line.isRunning = running != nil
             line.isNewExercise = lastCheckedSetID.map { id in !block.sets.contains { $0.id == id } } ?? false
