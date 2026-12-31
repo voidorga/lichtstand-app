@@ -252,9 +252,17 @@ public enum ShareFit {
     }
 }
 
-// MARK: Löschen
+// MARK: Sätze dazu
 
 public enum ShareText {
+    /// Wie das Bild die App verlassen hat.
+    public enum Way: Sendable, CaseIterable { case shared, saved, copied }
+    /// Das Bild ist draußen, nur die Kopie am Training fehlt.
+    public static func missingCopy(after way: Way) -> String {
+        let done = switch way { case .shared: "Das Bild ist geteilt."; case .saved: "Das Bild liegt in deinen Fotos."; case .copied: "Das Bild ist kopiert." }
+        return "\(done) Nur die Kopie am Training fehlt. Prüfe, ob auf deinem iPhone noch Platz ist."
+    }
+
     /// Was mit einem Training verschwindet. Fotos und geteilte Bilder nennt der Satz nur, wenn es welche gibt.
     public static func removal(photos: Int, shared: Int) -> String {
         let words = ["zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun", "zehn"]

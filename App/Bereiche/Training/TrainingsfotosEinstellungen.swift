@@ -10,7 +10,7 @@ struct TrainingsfotosEinstellungen: View {
     @State private var isRemoving = false
     @State private var problem: String?
 
-    private var count: Int { photos.usage?.photos ?? 0 }
+    private var usage: PhotoUsage { photos.usage ?? PhotoUsage() }
 
     var body: some View {
         CompactSheet("Trainingsfotos", look: .fitness) {
@@ -24,7 +24,7 @@ struct TrainingsfotosEinstellungen: View {
                 }
                 SectionHeader("Speicher").padding(.top, Theme.Space.s)
                 VStack(alignment: .leading, spacing: 9) {
-                    FitnessGruppe { usage }
+                    FitnessGruppe { space }
                     Text.ganz("Bis zu \(Trainingsfotos.most) Fotos je Training, automatisch verkleinert.").font(.footnote).foregroundStyle(Theme.Fitness.soft)
                         .fixedSize(horizontal: false, vertical: true).padding(.horizontal, Theme.Space.xs)
                 }
@@ -32,14 +32,14 @@ struct TrainingsfotosEinstellungen: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         } actions: {
-            if count > 0 { Button { asksRemove = true } label: { FitnessKnopfText("Alle Trainingsfotos löschen", symbol: "trash") }.buttonStyle(.fitness(.remove)).disabled(isRemoving) }
+            if usage.all > 0 { Button { asksRemove = true } label: { FitnessKnopfText("Alle Trainingsfotos löschen", symbol: "trash") }.buttonStyle(.fitness(.remove)).disabled(isRemoving) }
         }
         .task(id: photos.usage == nil) { if photos.usage == nil { await photos.readUsage(model) } }
         .rueckfrage("Alle Fotos löschen?", isPresented: $asksRemove) {
-            Button(TrainingText.count(count, "Foto löschen", "Fotos löschen"), role: .destructive) { Haptic.tap.play(); removeAll() }
+            Button(usage.shared > 0 ? "Alle löschen" : TrainingText.count(usage.photos, "Foto löschen", "Fotos löschen"), role: .destructive) { Haptic.tap.play(); removeAll() }
             Button("Abbrechen", role: .cancel) { Haptic.tap.play(); asksRemove = false }
         } message: {
-            Text("\(count == 1 ? "Dein Trainingsfoto verschwindet" : "Alle \(count) Trainingsfotos verschwinden") von diesem iPhone. Deine Trainings und Werte bleiben.")
+            Text("\(usage.named) \(usage.all == 1 ? "verschwindet" : "verschwinden") von diesem iPhone. Deine Trainings und Werte bleiben.")
         }
     }
 
@@ -58,15 +58,15 @@ struct TrainingsfotosEinstellungen: View {
             .padding(.horizontal, Theme.Space.s).frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private var usage: some View {
-        let usage = photos.usage, isEmpty = (usage?.photos ?? 0) == 0
+    private var space: some View {
+        let usage = photos.usage, isEmpty = (usage?.all ?? 0) == 0
         return ZeichenReihe(alignment: .center, spacing: 14) {
             Image(systemName: "photo").font(.system(size: 19, weight: .medium)).foregroundStyle(Theme.Fitness.bright).frame(width: 44, height: 44).background(Theme.Fitness.glass, in: .circle).accessibilityHidden(true)
         } content: {
             VStack(alignment: .leading, spacing: 1) {
                 if let usage, !isEmpty {
                     Text(Int64(usage.bytes).formatted(.byteCount(style: .file).locale(TrainingText.german))).lineLimit(1).font(.title3.weight(.semibold)).foregroundStyle(Theme.text)
-                    Text.ganz("\(TrainingText.count(usage.photos, "Foto", "Fotos")) aus \(TrainingText.count(usage.owners, "Training", "Trainings"))").font(.footnote).foregroundStyle(Theme.Fitness.soft)
+                    Text.ganz("\(usage.named) aus \(TrainingText.count(usage.owners, "Training", "Trainings"))").font(.footnote).foregroundStyle(Theme.Fitness.soft)
                 } else {
                     Text.ganz(usage == nil ? "Wird gezählt" : "Noch keine Fotos").font(.callout.weight(.semibold)).foregroundStyle(Theme.text)
                 }

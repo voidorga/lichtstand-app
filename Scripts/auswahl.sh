@@ -142,7 +142,7 @@ App/Bereiche/Training/TrainingAblauf.swift||KraftLeiste/testZustaende KraftLeist
 App/Bereiche/Training/KraftAbschluss.swift||KraftLeiste/testEntwuerfe Kraft/testAbschluss Kraft/testRoutineAnpassen Kraft/testAbschlussOhneRoutine Kraft/testAbschlussGross Ablauf/testKrafttrainingVonAnfangBisEnde
 App/Bereiche/Training/KraftErgebnis.swift||Kraft/testAbschluss Kraft/testRoutineAnpassen Kraft/testAbschlussOhneRoutine Kraft/testAbschlussGross Ablauf/testKrafttrainingVonAnfangBisEnde
 App/Bereiche/Training/TrainingsfotosKanarie.swift|kanarie|
-App/Bereiche/Training/Teil*||Kraft/testTeilenVorschau Kraft/testTeilenFertig Kraft/testTeilenOhneFoto Kraft/testTeilenBlatt Kraft/testTeilenGross Kraft/testAbschlussfoto
+App/Bereiche/Training/Teil*||Kraft/testTeilenVorschau Kraft/testTeilenFertig Kraft/testTeilenSchatten Kraft/testTeilenOhneFoto Kraft/testTeilenOhnePlatz Kraft/testTeilenSofortZu Kraft/testTeilenBlatt Kraft/testTeilenGross Kraft/testAbschlussfoto
 App/Bereiche/Training/KraftFotokarte.swift||Kraft/testAbschlussfoto Kraft/testAbschluss Kraft/testAbschlussGross
 App/Bereiche/Training/TrainingsfotosEinstellungen.swift||Kraft/testTrainingsfotosEinstellungen Kraft/testTrainingsfotosGross
 App/Bereiche/Training/TrainingsfotosBeispiel.swift||Kopfleiste/testTraining Kraft/testTeilenVorschau

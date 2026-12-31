@@ -10,16 +10,18 @@ struct Teilbild: View {
     var body: some View {
         ZStack {
             if let photo { Image(uiImage: photo).resizable().aspectRatio(contentMode: .fill).frame(width: format.width, height: format.height).clipped() }
-            Teiltext(content: content, overlay: overlay, format: format)
+            Teiltext(content: content, overlay: overlay, format: format).modifier(TeilSchrift())
         }
-        .frame(width: format.width, height: format.height).clipped().modifier(TeilSchrift())
+        .frame(width: format.width, height: format.height).clipped()
     }
 }
 
-/// Weiß auf jedem Foto lesbar, und überall gleich groß.
+/// Weiß auf jedem Foto lesbar, und überall gleich groß. Gehört nur an den Text: Am ganzen Bild läge der Schatten hinter dem Foto.
 struct TeilSchrift: ViewModifier {
     func body(content: Content) -> some View {
-        content.foregroundStyle(.white).monospacedDigit().shadow(color: Theme.Fitness.textShade, radius: 11, y: 1.5)
+        content.foregroundStyle(.white).monospacedDigit()
+            // Erst alles zusammen, dann ein Schatten. Sonst wirft jede Ansicht darin ihren eigenen.
+            .compositingGroup().shadow(color: Theme.Fitness.textShade, radius: 11, y: 1.5)
             .environment(\.dynamicTypeSize, .large).environment(\.legibilityWeight, .regular).environment(\.colorScheme, .dark).environment(\.layoutDirection, .leftToRight)
     }
 }

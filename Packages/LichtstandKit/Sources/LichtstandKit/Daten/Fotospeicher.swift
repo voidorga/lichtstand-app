@@ -8,10 +8,8 @@ public struct PhotoKind: Sendable, Hashable {
     public let longestSide: Int
     /// Ob neue Ordner dieser Art in die Gerätesicherung kommen, bis `PhotoStore.setBackup` etwas anderes sagt.
     let isBackedUp: Bool
-    /// So viele nimmt eine Kennung höchstens auf. `nil`: ohne Grenze.
+    /// So viele nimmt eine Kennung höchstens auf. `nil`: ohne Grenze. Geteilte Bilder zählen nicht dazu.
     public internal(set) var most: Int?
-    /// So viele geteilte Bilder bleiben je Kennung, zusätzlich zu `most`. Danach geht das älteste.
-    static let mostShared = 10
 
     public static let profile = PhotoKind(folder: "profil", longestSide: 1024, isBackedUp: true)
     /// Fotos aus einem Krafttraining, die Kennung ist die des Trainings. In die Gerätesicherung kommen sie nur, wenn die Person es einschaltet.
@@ -114,9 +112,16 @@ public struct StoredPhoto: Sendable, Identifiable, Hashable {
 
 /// Was eine Art auf dem iPhone belegt.
 public struct PhotoUsage: Sendable, Equatable {
-    /// `owners`: zu wie vielen Kennungen mindestens ein Foto da ist.
-    public let photos: Int, owners: Int, bytes: Int
-    public init(photos: Int = 0, owners: Int = 0, bytes: Int = 0) { self.photos = photos; self.owners = owners; self.bytes = bytes }
+    /// `photos` ohne die geteilten Bilder, die stehen in `shared`. `owners`: zu wie vielen Kennungen mindestens eins von beiden da ist. `bytes`: alles zusammen.
+    public let photos: Int, shared: Int, owners: Int, bytes: Int
+    public init(photos: Int = 0, shared: Int = 0, owners: Int = 0, bytes: Int = 0) { self.photos = photos; self.shared = shared; self.owners = owners; self.bytes = bytes }
+
+    public var all: Int { photos + shared }
+    /// „12 Fotos und 3 geteilte Bilder“. Was es nicht gibt, fehlt.
+    public var named: String {
+        let parts: [String?] = [photos > 0 ? "\(photos) \(photos == 1 ? "Foto" : "Fotos")" : nil, shared > 0 ? "\(shared) \(shared == 1 ? "geteiltes Bild" : "geteilte Bilder")" : nil]
+        return parts.compactMap { $0 }.joined(separator: " und ")
+    }
 }
 
 /// Einziger Speicher für Fotos: `<Art>/<Kennung, zu der es gehört>/<Zeit>-<Kennung des Fotos>.jpg`.
@@ -148,15 +153,22 @@ public struct PhotoStore: Sendable {
         return stored
     }
 
-    /// Ein geteiltes Bild. Dasselbe noch einmal geteilt liegt nur einmal da. Zählt nicht zu `most`, dafür geht über `mostShared` das älteste geteilte.
+    /// Ein geteiltes Bild. Dasselbe noch einmal geteilt liegt nur einmal da. Es bekommt dann die neue Zeit. Zählt nicht zu `most`, und keins verschwindet von selbst.
     @discardableResult public func addShared(_ picture: CleanPhoto, to owner: UUID, _ kind: PhotoKind, date: Date) throws -> StoredPhoto {
         guard max(picture.width, picture.height) <= kind.longestSide else { throw Problem.tooLarge }
         let old = try photos(of: owner, kind).filter(\.isShared)
-        if let same = old.last(where: { (try? Data(contentsOf: $0.url)) == picture.data }) { return same }
+        // Die Größe zuerst: So liest es fast nie eine Datei ganz.
+        func isSame(_ photo: StoredPhoto) -> Bool {
+            (try? photo.url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize == picture.data.count && (try? Data(contentsOf: photo.url)) == picture.data
+        }
+        if let same = old.last(where: isSame) {
+            let new = Self.stored(same.id, milliseconds: Self.milliseconds(date), isShared: true, isPNG: picture.isPNG, in: same.url.deletingLastPathComponent())
+            if new.url.lastPathComponent != same.url.lastPathComponent { try FileManager.default.moveItem(at: same.url, to: new.url) }
+            return new
+        }
         try prepare(kind)
         let place = try makePlace(of: owner, kind), stored = Self.stored(UUID(), milliseconds: Self.milliseconds(date), isShared: true, isPNG: picture.isPNG, in: place)
         try picture.data.write(to: stored.url, options: Self.options)
-        for photo in old.dropLast(PhotoKind.mostShared - 1) { try? remove(photo) }
         return stored
     }
 
@@ -209,16 +221,17 @@ public struct PhotoStore: Sendable {
     }
 
     public func usage(_ kind: PhotoKind) throws -> PhotoUsage {
-        var count = 0, filled = 0, bytes = 0
+        var count = 0, shared = 0, filled = 0, bytes = 0
         for owner in try owners(kind) {
             let photos = try self.photos(of: owner, kind)
-            count += photos.count; filled += photos.isEmpty ? 0 : 1
+            let own = photos.filter { !$0.isShared }.count
+            count += own; shared += photos.count - own; filled += photos.isEmpty ? 0 : 1
             for photo in photos {
                 // Verschwindet eine Datei gerade, zählt sie nur nicht mehr mit.
                 bytes += (try? photo.url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
             }
         }
-        return PhotoUsage(photos: count, owners: filled, bytes: bytes)
+        return PhotoUsage(photos: count, shared: shared, owners: filled, bytes: bytes)
     }
 
     /// Dateien für den Export, benannt nach ihrer Zeit: „Training 2026-12-30 17-22.jpg“, bei derselben Minute mit Nummer dahinter.

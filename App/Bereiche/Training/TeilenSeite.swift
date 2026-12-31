@@ -32,21 +32,24 @@ struct TeilenInhalt: View {
     @State private var showsCamera = false
     @State private var showsPhotos = false
     @State private var pageHeight: CGFloat = 0
+    @State private var page = Seitenstand()
+
+    /// Was nach dem Schließen noch läuft, etwa „Bild sichern“, fragt hier nach. Ein Merker der Ansicht selbst gilt dann nicht mehr.
+    @MainActor private final class Seitenstand { var isClosed = false }
 
     private var overlay: ShareOverlay { position ?? .quiet }
 
     var body: some View {
-        page(model.shareFacts(session))
+        content(model.shareFacts(session))
             .background { TeilenBlatt(file: sharing, done: shared).frame(width: 0, height: 0).accessibilityHidden(true) }
             .modifier(FotosicherungFrage(saving: saving))
-            // Solange das Blatt von iOS offen ist, braucht es die Datei noch.
-            .onDisappear { if sharing == nil { Teilausgang.clean() } }
+            .onAppear { page.isClosed = false }.onDisappear { page.isClosed = true }
             .task(id: photo?.id) { await read() }
             .fullScreenCover(isPresented: $showsCamera) { AbschlussKamera(session: session) { take($0) } }
             .sheet(isPresented: $showsPhotos) { TrainingsfotosSeite(training: session.id) { photo in showsPhotos = false; take(photo) } }
     }
 
-    private func page(_ facts: ShareFacts) -> some View {
+    private func content(_ facts: ShareFacts) -> some View {
         ScrollView {
             VStack(spacing: 0) {
                 TeilVorschau(facts: facts, format: format, choice: choice, image: image, isLoading: isLoading, height: previewHeight, position: $position)
@@ -101,19 +104,20 @@ struct TeilenInhalt: View {
 
     // MARK: Overlay, Format und Werte
 
+    /// Ein Knopf statt vier: So eng wie im Entwurf überlappten sich vier Tippflächen. Jeder Tipp zeigt das nächste Overlay, nach dem letzten das erste.
     private var dots: some View {
-        HStack(spacing: -24) {
-            ForEach(ShareOverlay.allCases) { item in
-                let isOn = item == overlay
-                Button { withAnimation(.snappy) { position = item } } label: {
-                    Capsule().fill(isOn ? Theme.text : Theme.Fitness.dot).frame(width: isOn ? 18 : 7, height: 7).tapSquare()
-                        // Die Flächen überlappen sich wie im Entwurf. Ein Tipp gilt dem Punkt, der ihm am nächsten liegt.
-                        .contentShape(.interaction, Rectangle().size(width: 20, height: 44).offset(x: 12))
+        Button {
+            let all = ShareOverlay.allCases, place = all.firstIndex(of: overlay) ?? 0
+            withAnimation(.snappy) { position = all[(place + 1) % all.count] }
+        } label: {
+            HStack(spacing: 0) {
+                ForEach(ShareOverlay.allCases, id: \.self) { item in
+                    Capsule().fill(item == overlay ? Theme.text : Theme.Fitness.dot).frame(width: item == overlay ? 18 : 7, height: 7).frame(width: 20)
                 }
-                .buttonStyle(.tap(.select)).accessibilityLabel("Overlay \(item.rawValue)").accessibilityAddTraits(isOn ? .isSelected : [])
             }
+            .animation(.snappy, value: overlay).tapArea()
         }
-        .animation(.snappy, value: overlay)
+        .buttonStyle(.tap(.select)).accessibilityLabel("Overlay \(overlay.rawValue)").accessibilityHint("Zeigt das nächste").accessibilityIdentifier("overlay-wahl")
     }
 
     private func card(_ facts: ShareFacts) -> some View {
@@ -166,7 +170,7 @@ struct TeilenInhalt: View {
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 9)) : AnyLayout(HStackLayout(spacing: 9))
         return VStack(spacing: 9) {
             if let problem { FotoFehlerzeile(text: problem) }
-            Button { finish(facts) { sharing = try Teilausgang.file($0) } } label: { FitnessKnopfText("Teilen", symbol: "square.and.arrow.up") }.buttonStyle(.fitness)
+            Button { finish(facts) { picture in if !page.isClosed { sharing = try Teilausgang.file(picture) } } } label: { FitnessKnopfText("Teilen", symbol: "square.and.arrow.up") }.buttonStyle(.fitness)
             layout {
                 Button(ganz: "Bild sichern") { finish(facts) { picture in await save(picture) } }.buttonStyle(.fitness(.second, isLow: true)).disabled(saving.isBusy)
                 if photo == nil {
@@ -190,37 +194,54 @@ struct TeilenInhalt: View {
             do {
                 guard let picture = await Teilausgang.picture(shown) else { throw FotoFehler.notDrawn }
                 try await use(picture)
-            } catch { fail(error as? FotoFehler ?? .notDrawn) }
+            } catch { fail((error as? FotoFehler ?? .notDrawn).localizedDescription) }
         }
     }
 
+    /// Läuft auch nach dem Schließen der Seite zu Ende. „Bild gesichert“ steht erst da, wenn auch die Kopie am Training liegt.
     private func save(_ picture: CleanPhoto) async {
-        guard let file = try? Teilausgang.file(picture) else { fail(.notSaved); return }
-        if await saving.save(file.url, date: Date()) { await keep(picture) }
+        guard let file = try? Teilausgang.file(picture) else { fail(FotoFehler.notSaved.localizedDescription); return }
+        defer { Teilausgang.remove(file) }
+        switch await saving.save(file.url, date: Date()) {
+        case .saved: if await keep(picture, after: .saved) { saving.tell() }
+        // Solange die Seite offen ist, fragt sie selbst (`FotosicherungFrage`).
+        case .denied: if page.isClosed { fail(Fotosicherung.deniedText) }
+        case .failed: if page.isClosed { fail(Fotosicherung.failedText) } else { Haptic.warning.play() }
+        case .busy: break
+        }
     }
 
     private func copy(_ picture: CleanPhoto) async {
         Teilausgang.copy(picture)
-        await keep(picture)
+        guard await keep(picture, after: .copied) else { return }
         isCopied = true
         AccessibilityNotification.Announcement("Kopiert").post()
         Task { await Kurzmeldung.wait(.seconds(2)); isCopied = false }
     }
 
     private func shared(_ file: Teildatei, _ isDone: Bool) {
-        if sharing == file { sharing = nil; Teilausgang.clean() }
-        if isDone { Task { await keep(file.picture) } }
+        Teilausgang.remove(file)
+        if sharing == file { sharing = nil }
+        if isDone { Task { await keep(file.picture, after: .shared) } }
     }
 
-    /// Das geteilte Bild bleibt am Training.
-    private func keep(_ picture: CleanPhoto) async {
-        do { try await photos.addShared(picture, to: session.id, model, generation: model.dataGeneration) } catch { fail(error as? FotoFehler ?? .notSaved) }
+    /// Das geteilte Bild bleibt am Training. Klappt nur das nicht, sagt der Satz auch, was geklappt hat.
+    @discardableResult private func keep(_ picture: CleanPhoto, after way: ShareText.Way) async -> Bool {
+        do {
+            try await photos.addShared(picture, to: session.id, model, generation: model.dataGeneration)
+            return true
+        } catch FotoFehler.notSaved {
+            fail(ShareText.missingCopy(after: way))
+            return false
+        } catch { return true } // Das Training ist inzwischen gelöscht, dann fehlt auch keine Kopie.
     }
 
-    private func fail(_ reason: FotoFehler) {
+    /// Ist die Seite schon zu, steht der Grund als Hinweis über der App.
+    private func fail(_ text: String) {
+        guard !page.isClosed else { model.notice = text; return }
         Haptic.warning.play()
-        problem = reason.localizedDescription
-        AccessibilityNotification.Announcement(reason.localizedDescription).post()
+        problem = text
+        AccessibilityNotification.Announcement(text).post()
     }
 }
 
@@ -248,12 +269,12 @@ private struct TeilVorschau: View {
 
     /// In der Mitte das Bild, daneben blendet es in eine leere Fläche über.
     private func page(_ item: ShareOverlay, scale: CGFloat) -> some View {
-        let side = CGFloat(format.width) * scale, tall = CGFloat(format.height) * scale, shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+        let side = CGFloat(format.width) * scale, shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
         let spoken: String = ShareContent(facts, overlay: item, choice: choice).spoken
         return ZStack {
-            shape.fill(Theme.Fitness.pane).frame(width: side * 0.935, height: tall * 0.874)
+            shape.fill(Theme.Fitness.pane).frame(width: side * 0.935, height: height * 0.874)
                 .visualEffect { content, proxy in content.opacity(Self.distance(proxy)) }
-            picture(item, scale: scale).clipShape(shape).shadow(color: Theme.Fitness.pictureShade, radius: 20, y: 14)
+            picture(item, scale: scale).clipShape(shape).compositingGroup().shadow(color: Theme.Fitness.pictureShade, radius: 20, y: 14)
                 .visualEffect { content, proxy in content.opacity(1 - Self.distance(proxy)) }
         }
         .frame(width: side, height: height).accessibilityElement(children: .ignore)

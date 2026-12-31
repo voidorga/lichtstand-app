@@ -431,6 +431,7 @@ erlaubt+='|static let all: \[Kanarienprobe\] = [][ .a-z,]*$|defer \{ Pruefansich
 erlaubt+='|\.sheet\(isPresented: \$showsPhotos\) \{ TrainingsfotosEinstellungen\(\) \}$|Button \{ showsPhotos = true \} label: \{ FitnessZeile\("Trainingsfotos", [^{}]*\) \{ FitnessPfeil\(\) \} \}$|case \.photos: TrainingsfotosSeite\(training: control\.id\)$'
 erlaubt+='|\.fullScreenCover\(isPresented: \$showsCamera, onDismiss: cameraClosed\) \{ TrainingKamera\(training: control\.id, kept: \{ keptPhoto = \$0 \}\) \}$'
 erlaubt+='|if photos\.photos\(of: control\.id\)\.count < Trainingsfotos\.most \{ showsCamera = true \} else \{ sheet = \.photos \}$|FotoMeldung\(text: "Foto gesichert"\) \{ FotoBild\(photo: savedPhoto, side: 200\)[^{}]*\}$'
+erlaubt+='|Teilausgang\.clean\(\)$'
 erlaubt+='|model\.strengthSession\(for: workout\)\.map \{ !Trainingsfotos\.shared\.all\(of: \$0\.id\)\.isEmpty \} \?\? false$'
 erlaubt+='|KraftFotokarte\(session: session\)\.modifier\(KraftAuftritt\(isShown: isShown, place: 2\)\)$|\.sheet\(isPresented: \$showsShare\) \{ if let session \{ TeilenSeite\(session: session\) \} \}$'
 erlaubt+='|\} message: \{ Text\(ShareText\.removal\(photos: Trainingsfotos\.shared\.photos\(of: session\.id\)\.count, shared: Trainingsfotos\.shared\.shared\(of: session\.id\)\.count\)\) \}$'

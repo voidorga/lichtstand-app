@@ -20,7 +20,7 @@ struct TrainingsfotosBeispiel: View {
         .task(id: model.phase == .ready) {
             guard model.phase == .ready, !isReady, let workout, let session = model.strengthSession(for: workout) else { return }
             for index in 0..<(Self.isBare ? 0 : 5) {
-                guard let data = (index.isMultiple(of: 2) ? FotoBeispiel.berge : .see).data, let read = await FotoEingang.read(data, date: session.start.addingTimeInterval(Double(index + 1) * 420)) else { return }
+                guard let data = (FotoBeispiel.isBright ? FotoBeispiel.hell : index.isMultiple(of: 2) ? .berge : .see).data, let read = await FotoEingang.read(data, date: session.start.addingTimeInterval(Double(index + 1) * 420)) else { return }
                 _ = try? await Trainingsfotos.shared.add(read.photo, to: session.id, date: read.date, model, generation: model.dataGeneration)
             }
             isReady = true

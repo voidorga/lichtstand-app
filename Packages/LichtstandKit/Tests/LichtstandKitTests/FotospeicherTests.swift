@@ -212,9 +212,14 @@ import Testing
         #expect(first.isShared && first.url.pathExtension == "jpg" && second.url.pathExtension == "png")
         #expect(try store.photos(of: owner, .training).filter(\.isShared) == [first, second])
         #expect(throws: PhotoStore.Problem.full) { try store.add(photo(), to: owner, .training, date: start) }
-        // Dasselbe Bild noch einmal geteilt ist kein zweites.
-        #expect(try store.addShared(photo(1080, 1920), to: owner, .training, date: start.addingTimeInterval(180)) == first)
-        #expect(try store.usage(.training).photos == 12)
+        // Dasselbe Bild noch einmal geteilt ist kein zweites, es rückt nur nach vorn.
+        let again = try store.addShared(photo(1080, 1920), to: owner, .training, date: start.addingTimeInterval(180))
+        #expect(again.id == first.id && again.date == start.addingTimeInterval(180))
+        #expect(try store.photos(of: owner, .training).filter(\.isShared) == [second, again])
+        #expect(try store.addShared(photo(1080, 1920), to: owner, .training, date: start.addingTimeInterval(180)) == again)
+        let usage = try store.usage(.training)
+        #expect(usage.photos == 10 && usage.shared == 2 && usage.owners == 1 && usage.named == "10 Fotos und 2 geteilte Bilder")
+        #expect(PhotoUsage(photos: 1).named == "1 Foto" && PhotoUsage(shared: 1).named == "1 geteiltes Bild")
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = try #require(TimeZone(identifier: "UTC"))
         let files = try store.exportFiles(.training, name: "Training", calendar: calendar)
@@ -223,12 +228,12 @@ import Testing
         #expect(try store.photos(of: owner, .training).isEmpty)
     }
 
-    @Test func hoechstensZehnGeteilte() throws {
+    @Test func geteiltesVerschwindetNieVonSelbst() throws {
         defer { clean() }
         let owner = UUID(), own = try store.add(photo(), to: owner, .training, date: start)
         for n in 0..<12 { try store.addShared(photo(600 + n, 400), to: owner, .training, date: start.addingTimeInterval(Double(n + 1))) }
         let all = try store.photos(of: owner, .training), shared = all.filter(\.isShared)
-        #expect(all.first == own && shared.count == 10 && shared.first?.date == start.addingTimeInterval(3))
+        #expect(all.first == own && shared.count == 12 && shared.first?.date == start.addingTimeInterval(1))
         #expect(throws: PhotoStore.Problem.self) { try store.addShared(photo(2049, 10), to: owner, .training, date: start) }
         // Ein PNG ist immer ein geteiltes Bild, nie ein Foto.
         let clear = try #require(CleanPhoto(png: png()))

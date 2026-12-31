@@ -118,6 +118,15 @@ import Testing
         #expect(ShareFit.columns([300, 110], width: 308, gap: 18) == [0] && ShareFit.columns([], width: 308, gap: 18).isEmpty)
     }
 
+    /// Nie „nicht gesichert“, wenn das Bild schon draußen ist.
+    @Test func nurDieKopieFehlt() {
+        for way in ShareText.Way.allCases {
+            let text = ShareText.missingCopy(after: way)
+            #expect(text.hasPrefix("Das Bild ") && text.contains("Nur die Kopie am Training fehlt.") && !text.contains("ließ sich nicht"))
+        }
+        #expect(ShareText.missingCopy(after: .saved) == "Das Bild liegt in deinen Fotos. Nur die Kopie am Training fehlt. Prüfe, ob auf deinem iPhone noch Platz ist.")
+    }
+
     @Test func satzVorDemLoeschen() {
         let end = " verschwinden. Das lässt sich nicht zurücknehmen."
         #expect(ShareText.removal(photos: 0, shared: 0) == "Sätze und Werte" + end)
