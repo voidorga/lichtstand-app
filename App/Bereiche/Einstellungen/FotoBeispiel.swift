@@ -25,6 +25,8 @@ enum FotoBeispiel: String {
     static let isFull = Pruefansicht.arguments.contains("-foto-voll")
     /// `-sichern-haelt`: Das Sichern in die Fotos-App wartet auf `Halt.bild`, seine Frist auf `Halt.frist`.
     static let holdsSaving = Pruefansicht.arguments.contains("-sichern-haelt")
+    /// `-auswahl-haelt`: Ein ausgewähltes Foto lädt erst mit `Halt.bild` fertig, wie eines, das noch in iCloud liegt.
+    private static let holdsChoice = Pruefansicht.arguments.contains("-auswahl-haelt")
     /// `-fotos-verboten`: Die Person hat Lichtstand verboten, Bilder in ihre Fotos zu legen.
     static let deniesLibrary = Pruefansicht.arguments.contains("-fotos-verboten")
     /// Fotos zu Beispieltrainings liegen für sich und bei jedem Start leer, nie zwischen eigenen.
@@ -48,6 +50,12 @@ enum FotoBeispiel: String {
         case .gross: CGSize(width: 4800, height: 3600)
         default: CGSize(width: 1600, height: 1200)
         }
+    }
+
+    /// So lädt die Fotoseite ein ausgewähltes Foto.
+    func loaded() async -> Data? {
+        if Self.holdsChoice { await Halt.bild.wait() }
+        return data
     }
 
     /// Wie aus der Mediathek: ein JPEG mit Ort, Kommentar und bei `gedreht` mit gedrehter Lage.

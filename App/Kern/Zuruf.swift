@@ -123,7 +123,7 @@ enum Halt: String, CaseIterable, Sendable {
     case ki, netz, rueckzug
     /// Mit `-laden-haelt`: zuerst das Lesen der eigenen Daten, danach das Lesen aus Apple Health.
     case laden
-    /// Mit `-bild-haelt`: das Bild zum Teilen auf der Seite Biologie.
+    /// Mit `-bild-haelt`: das Bild zum Teilen auf der Seite Biologie. Mit `-sichern-haelt`: die Antwort der Fotos-App. Mit `-auswahl-haelt`: das Laden eines ausgewählten Fotos.
     case bild
     /// Mit `-sichern-haelt`: Die Fotos-App hat zu lange nicht geantwortet.
     case frist

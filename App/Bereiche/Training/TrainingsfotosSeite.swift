@@ -20,6 +20,7 @@ private struct TrainingsfotosListe: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var photos = Trainingsfotos.shared
     @State private var picked: [PhotosPickerItem] = []
+    @State private var showsPicker = false
     @State private var isReading = false
     @State private var showsCamera = false
     @State private var shown: StoredPhoto?
@@ -35,7 +36,7 @@ private struct TrainingsfotosListe: View {
         let session = model.fotoSession(training)
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Space.xl) {
-                if saving.isLate { FotoFehlerzeile(text: Fotosicherung.lateText) }
+                if saving.isLate(on: page) { FotoFehlerzeile(text: Fotosicherung.lateText) }
                 if let problem { FotoFehlerzeile(text: problem) }
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 11, alignment: .top), count: typeSize.isAccessibilitySize ? 1 : 2), alignment: .leading, spacing: 18) {
                     ForEach(list) { tile($0, session) }
@@ -56,7 +57,9 @@ private struct TrainingsfotosListe: View {
         .navigationTitle("Fotos").navigationSubtitle(subtitle(session)).navigationBarTitleDisplayMode(.inline)
         .overlay(alignment: .bottom) { FotosicherungMeldung(saving: saving).padding(.bottom, Theme.Space.l) }
         .modifier(FotosicherungFrage(saving: saving))
-        .onAppear { page.open(); photos.load(training, model) }.onDisappear { page.close(model, isCovered: showsCamera || shown != nil) }
+        .modifier(Seitenmelder(page: page, isCovered: showsCamera || showsPicker || shown != nil || removing != nil))
+        .onAppear { photos.load(training, model) }
+        .photosPicker(isPresented: $showsPicker, selection: $picked, maxSelectionCount: max(1, free), matching: .images)
         .onChange(of: picked) { if !picked.isEmpty { addPicked() } }
         .fullScreenCover(isPresented: $showsCamera) { TrainingKamera(training: training, openPhotos: { showsCamera = false }) }
         .fullScreenCover(item: $shown) { FotoGross(training: training, first: $0) }
@@ -98,14 +101,14 @@ private struct TrainingsfotosListe: View {
     @ViewBuilder private var picker: some View {
         #if DEBUG
         if FotoBeispiel.isOn {
-            Button { let sample = FotoBeispiel.next(); add([{ sample?.data }]) } label: { pickerLabel }.buttonStyle(.card)
+            Button { let sample = FotoBeispiel.next(); add([{ await sample?.loaded() }]) } label: { pickerLabel }.buttonStyle(.card)
         } else { systemPicker }
         #else
         systemPicker
         #endif
     }
     /// Die Auswahl von iOS braucht keine Erlaubnis, Lichtstand sieht nur die gewählten Fotos.
-    private var systemPicker: some View { PhotosPicker(selection: $picked, maxSelectionCount: free, matching: .images) { pickerLabel }.buttonStyle(.card) }
+    private var systemPicker: some View { Button { showsPicker = true } label: { pickerLabel }.buttonStyle(.card) }
     private var pickerLabel: some View { FotoPlatz(title: isReading ? "Wird gelesen" : "Auswählen", symbol: "photo") }
 
     private func openCamera() { if isAboveCamera { dismiss() } else { showsCamera = true } }
@@ -123,14 +126,15 @@ private struct TrainingsfotosListe: View {
     private func add(_ sources: [@Sendable () async -> Data?]) {
         guard !isReading else { return }
         isReading = true; problem = nil
-        let generation = model.dataGeneration
+        // Vom Tipp auf die Auswahl, für alle. Löscht die Person inzwischen alle Trainingsfotos, kommt auch keines der übrigen mehr dazu.
+        let moment = photos.moment(model)
         Task {
             defer { isReading = false }
             var reason: FotoFehler?
             for load in sources {
                 guard let data = await load() else { reason = .notLoaded; continue }
                 guard let read = await FotoEingang.read(data, date: nil) else { reason = .unreadable; continue }
-                do { try await photos.add(read.photo, to: training, date: read.date, model, generation: generation) } catch { reason = error as? FotoFehler ?? .notSaved; break }
+                do { try await photos.add(read.photo, to: training, date: read.date, model, since: moment) } catch { reason = error as? FotoFehler ?? .notSaved; break }
             }
             if let reason { fail(reason) } else { Haptic.success.play() }
         }
@@ -140,7 +144,9 @@ private struct TrainingsfotosListe: View {
         do { try photos.remove(photo, of: training, model); problem = nil } catch { fail(error as? FotoFehler ?? .notRemoved) }
     }
 
+    /// Das Lesen läuft nach dem Schließen weiter. Der Grund steht dann über der App.
     private func fail(_ reason: FotoFehler) {
+        guard page.shows(reason.localizedDescription, model) else { return }
         Haptic.warning.play()
         problem = reason.localizedDescription
         AccessibilityNotification.Announcement(reason.localizedDescription).post()

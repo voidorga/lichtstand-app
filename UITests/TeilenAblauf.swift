@@ -144,13 +144,40 @@ extension KraftTests {
         user.tap(close) { save.waitForNonExistence(timeout: 8) }; user.settle()
         XCTAssertFalse(hint.exists, "Der Hinweis steht schon vor der Frist da")
 
-        func see(_ text: String, _ name: String) {
-            XCTAssertTrue(hint.waitForExistence(timeout: 10), "Nach dem Schließen fehlt der Hinweis „\(text)“")
-            user.expect(text); user.settle(); user.photograph(name, in: self)
-            user.tap(hint.buttons["Verstanden"]) { hint.waitForNonExistence(timeout: 8) }; user.settle()
+        Bediener.release(.frist); seeHint("Das Sichern dauert ungewöhnlich lange", "foto-zu-frist", user)
+        Bediener.release(.bild); seeHint("Erlaub Lichtstand in den Einstellungen", "foto-zu-fehler", user)
+    }
+
+    /// Der Satz zur Frist steht genau einmal da, egal ob auf dem großen Foto oder auf der Fotoseite darunter gesichert wurde. Wer noch einmal tippt, bekommt ihn dorthin.
+    func testFristGenauEinmal() {
+        for startsBig in [true, false] {
+            let user = Bediener("trainingsfotos", options: Self.photos + ["-sichern-haelt", "-fotos-verboten"])
+            let late = user.element("Das Sichern dauert ungewöhnlich lange"), runs = user.element("Wird gesichert"), hint = user.app.alerts["Hinweis"], place = startsBig ? "gross" : "liste"
+            user.expect("Foto von", timeout: 20); user.settle()
+            if startsBig { openBig(user); saveBig(user); XCTAssertTrue(runs.waitForExistence(timeout: 8)); user.settle(); closeBig(user) } else { saveInList(user); XCTAssertTrue(runs.waitForExistence(timeout: 8)); user.settle(); openBig(user) }
+
+            Bediener.release(.frist); seeHint("Das Sichern dauert ungewöhnlich lange", "frist-einmal-\(place)", user)
+            XCTAssertFalse(late.exists, "Der Satz steht auch noch auf einer Seite")
+            if startsBig { saveInList(user) } else { saveBig(user) }
+            XCTAssertTrue(late.waitForExistence(timeout: 8), "Nach dem zweiten Tipp steht nicht da, warum nichts geschieht"); user.settle(); user.photograph("frist-einmal-\(place)-danach", in: self)
+            XCTAssertFalse(hint.exists, "Der Satz steht auf der Seite und über der App")
+
+            Bediener.release(.bild); seeHint("Erlaub Lichtstand in den Einstellungen", "frist-einmal-\(place)-fehler", user)
+            XCTAssertFalse(late.exists, "Die Antwort ist da, und der Satz steht noch da")
+            if !startsBig { closeBig(user) }
+            XCTAssertFalse(user.app.alerts.firstMatch.exists, "Der Grund kommt noch einmal")
         }
-        Bediener.release(.frist); see("Das Sichern dauert ungewöhnlich lange", "foto-zu-frist")
-        Bediener.release(.bild); see("Erlaub Lichtstand in den Einstellungen", "foto-zu-fehler")
+    }
+
+    /// Unter der Teilen-Seite liegt das große Foto noch offen da, zu sehen ist es nicht: Der Grund steht über der App und nur einmal.
+    func testFehlerUnterTeilen() {
+        let user = Bediener("trainingsfotos", options: Self.photos + ["-sichern-haelt", "-fotos-verboten"])
+        user.expect("Foto von", timeout: 20); user.settle()
+        openBig(user); saveBig(user); XCTAssertTrue(user.element("Wird gesichert").waitForExistence(timeout: 8)); user.settle()
+        user.tap(user.app.buttons["Teilen"].firstMatch) { user.element("Das steht auf dem Bild").waitForExistence(timeout: 10) }; user.settle()
+        Bediener.release(.bild); seeHint("Erlaub Lichtstand in den Einstellungen", "teilen-darunter-fehler", user)
+        closeShare(user)
+        XCTAssertFalse(user.app.alerts.firstMatch.exists, "Zurück am Foto kommt der Grund noch einmal")
     }
 
     /// Die Fotos-App antwortet lange nicht: Die Seite sagt es und lässt sich wieder bedienen, und ein zweiter Tipp schickt das Bild nicht noch einmal los.
@@ -231,6 +258,27 @@ extension KraftTests {
 
     // MARK: Hilfen
 
+    /// Der Hinweis über der App. Danach ist er zu.
+    private func seeHint(_ text: String, _ name: String, _ user: Bediener, file: StaticString = #filePath, line: UInt = #line) {
+        let hint = user.app.alerts["Hinweis"]
+        guard hint.waitForExistence(timeout: 10) else { return XCTFail("Der Hinweis „\(text)“ über der App fehlt", file: file, line: line) }
+        user.expect(text, file: file, line: line); user.settle(); user.photograph(name, in: self)
+        user.tap(hint.buttons["Verstanden"], file: file, line: line) { hint.waitForNonExistence(timeout: 8) }; user.settle()
+    }
+    private func openBig(_ user: Bediener, file: StaticString = #filePath, line: UInt = #line) {
+        user.tap(user.element("Foto von", in: .button), file: file, line: line) { user.app.buttons["Sichern"].firstMatch.waitForExistence(timeout: 10) }; user.settle()
+    }
+    private func closeBig(_ user: Bediener, file: StaticString = #filePath, line: UInt = #line) {
+        guard let close = user.front(user.app.buttons.matching(identifier: "Schließen")) else { return XCTFail("„Schließen“ fehlt am großen Foto", file: file, line: line) }
+        user.tap(close, file: file, line: line) { user.app.buttons["Sichern"].firstMatch.waitForNonExistence(timeout: 8) }; user.settle()
+    }
+    /// Was danach dasteht, prüft der Aufrufer.
+    private func saveBig(_ user: Bediener) { user.tap(user.app.buttons["Sichern"].firstMatch) }
+    private func saveInList(_ user: Bediener, file: StaticString = #filePath, line: UInt = #line) {
+        let item = user.app.buttons["In Fotos sichern"].firstMatch
+        user.tap(user.app.buttons["Foto sichern oder löschen"].firstMatch, file: file, line: line) { item.waitForExistence(timeout: 8) }; user.settle()
+        user.tap(item, file: file, line: line) { item.waitForNonExistence(timeout: 8) }
+    }
     private func preview(_ letter: String, _ user: Bediener) -> XCUIElement { user.app.descendants(matching: .any)["teilbild-\(letter)"].firstMatch }
     private func choose(_ letter: String, _ user: Bediener, file: StaticString = #filePath, line: UInt = #line) {
         let dots = user.app.buttons["overlay-wahl"].firstMatch

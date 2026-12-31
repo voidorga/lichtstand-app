@@ -76,14 +76,14 @@ import UIKit
 
     // MARK: Behalten
 
-    /// `generation`: `AppModel.dataGeneration` von dem Moment, in dem das Foto entstand. Fehlt der Platz oder das Training, kommt ein Fehler und nichts bleibt liegen.
+    /// Fehlt der Platz oder das Training, oder ist seit `moment` alles gelöscht, kommt ein Fehler und nichts bleibt liegen.
     @discardableResult
-    func add(_ photo: CleanPhoto, to training: UUID, date: Date, _ model: AppModel, generation: Int) async throws -> StoredPhoto {
-        try await write(to: training, model, since: Moment(generation: generation, erasures: erasures, sweeps: sweeps)) { try $0.add(photo, to: training, .training, date: date) }
+    func add(_ photo: CleanPhoto, to training: UUID, date: Date, _ model: AppModel, since moment: Moment) async throws -> StoredPhoto {
+        try await write(to: training, model, since: moment) { try $0.add(photo, to: training, .training, date: date) }
     }
 
-    /// Der Stand beim Tipp auf „Bild sichern“, „Kopieren“ oder „Teilen“, bei einem Foto der beim Schreiben. Die Fotos-App antwortet manchmal erst viel später.
-    /// Ist danach etwas gelöscht worden, bleibt nichts liegen: `check` vergleicht jedes Feld, vor und nach dem Schreiben.
+    /// Der Stand beim letzten Tipp der Person: „Behalten“, die Auswahl, der Auslöser, wenn danach niemand mehr fragt, „Bild sichern“, „Kopieren“ oder „Teilen“. Nie der beim Schreiben:
+    /// Ein Foto aus iCloud lädt lange, und die Fotos-App antwortet manchmal erst viel später. Ist dazwischen etwas gelöscht worden, bleibt nichts liegen: `check` vergleicht jedes Feld, vor und nach dem Schreiben.
     struct Moment { fileprivate let generation: Int, erasures: Int, sweeps: Int }
     func moment(_ model: AppModel) -> Moment { Moment(generation: model.dataGeneration, erasures: erasures, sweeps: sweeps) }
 
@@ -114,7 +114,8 @@ import UIKit
     }
 
     private func check(_ training: UUID, _ model: AppModel, since moment: Moment) throws {
-        guard model.dataGeneration == moment.generation, !model.isErasing, erasures == moment.erasures, sweeps == moment.sweeps else { throw FotoFehler.outdated }
+        guard model.dataGeneration == moment.generation, !model.isErasing, erasures == moment.erasures else { throw FotoFehler.outdated }
+        guard sweeps == moment.sweeps else { throw FotoFehler.photosRemoved }
         guard model.data.sessions.contains(where: { $0.id == training }) else { throw FotoFehler.trainingGone }
     }
 

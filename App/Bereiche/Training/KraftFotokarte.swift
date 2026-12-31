@@ -92,7 +92,7 @@ struct AbschlussKamera: View {
     init(session: StrengthSession, done: @escaping (StoredPhoto) -> Void) { self.session = session; self.done = done }
 
     var body: some View {
-        let facts = model.shareFacts(session), generation = model.dataGeneration
+        let facts = model.shareFacts(session)
         FotoAufnahme(note: "Kommt zu „\(session.title)“.", openPhotos: { showsPhotos = true }, isCovered: showsPhotos, keepsAtOnce: true, overlay: AnyView(text(facts))) {
             if let line = facts.summary {
                 FotoKapsel {
@@ -102,8 +102,8 @@ struct AbschlussKamera: View {
                     }
                 }
             }
-        } keep: { photo, date in
-            done(try await photos.add(photo, to: session.id, date: date, model, generation: generation))
+        } keep: { photo, date, moment in
+            done(try await photos.add(photo, to: session.id, date: date, model, since: moment))
         }
         .sheet(isPresented: $showsPhotos, onDismiss: { if let chosen { done(chosen); dismiss() } }) {
             TrainingsfotosSeite(training: session.id, isAboveCamera: true) { photo in chosen = photo; showsPhotos = false }

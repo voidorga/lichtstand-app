@@ -42,7 +42,7 @@ struct TeilenInhalt: View {
         content(model.shareFacts(session))
             .background { TeilenBlatt(file: sharing, done: shared).frame(width: 0, height: 0).accessibilityHidden(true) }
             .modifier(FotosicherungFrage(saving: saving))
-            .onAppear { page.open() }.onDisappear { page.close(model, isCovered: showsCamera) }
+            .modifier(Seitenmelder(page: page, isCovered: showsCamera || showsPhotos || sharing != nil))
             .task(id: photo?.id) { await read() }
             .fullScreenCover(isPresented: $showsCamera) { AbschlussKamera(session: session) { take($0) } }
             .sheet(isPresented: $showsPhotos) { TrainingsfotosSeite(training: session.id) { photo in showsPhotos = false; take(photo) } }
@@ -169,13 +169,13 @@ struct TeilenInhalt: View {
     private func buttons(_ facts: ShareFacts) -> some View {
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 9)) : AnyLayout(HStackLayout(spacing: 9))
         return VStack(spacing: 9) {
-            if saving.isLate { FotoFehlerzeile(text: Fotosicherung.lateText) }
+            if saving.isLate(on: page) { FotoFehlerzeile(text: Fotosicherung.lateText) }
             if let problem { FotoFehlerzeile(text: problem) }
-            Button { finish(facts) { picture in if !page.isClosed { sharing = try Teilausgang.file(picture) } } } label: { FitnessKnopfText("Teilen", symbol: "square.and.arrow.up") }.buttonStyle(.fitness)
+            Button { finish(facts) { picture, _ in if page.isSeen { sharing = try Teilausgang.file(picture) } } } label: { FitnessKnopfText("Teilen", symbol: "square.and.arrow.up") }.buttonStyle(.fitness)
             layout {
-                Button(ganz: "Bild sichern") { finish(facts) { picture in save(picture) } }.buttonStyle(.fitness(.second, isLow: true)).disabled(saving.isBusy)
+                Button(ganz: "Bild sichern") { finish(facts) { picture, moment in save(picture, since: moment) } }.buttonStyle(.fitness(.second, isLow: true)).disabled(saving.isBusy)
                 if photo == nil {
-                    Button(ganz: isCopied ? "Kopiert" : "Kopieren") { finish(facts) { picture in await copy(picture) } }.buttonStyle(.fitness(.second, isLow: true))
+                    Button(ganz: isCopied ? "Kopiert" : "Kopieren") { finish(facts) { picture, moment in await copy(picture, since: moment) } }.buttonStyle(.fitness(.second, isLow: true))
                 } else {
                     Button(ganz: "Ohne Foto") { photo = nil }.buttonStyle(.fitness(.second, isLow: true))
                 }
@@ -185,40 +185,35 @@ struct TeilenInhalt: View {
         .accessibilityElement(children: .contain).accessibilityIdentifier("leiste-unten")
     }
 
-    /// Zeichnet genau das, was gerade zu sehen ist, und gibt es weiter.
-    private func finish(_ facts: ShareFacts, _ use: @escaping @MainActor (CleanPhoto) async throws -> Void) {
+    /// Zeichnet genau das, was gerade zu sehen ist, und gibt es mit dem Stand vom Tipp weiter.
+    private func finish(_ facts: ShareFacts, _ use: @escaping @MainActor (CleanPhoto, Trainingsfotos.Moment) async throws -> Void) {
         guard !isLocked, !isLoading else { return }
         isBusy = true; problem = nil
+        let moment = photos.moment(model)
         let shown = Teilbild(content: ShareContent(facts, overlay: overlay, choice: choice), overlay: overlay, format: format, photo: image)
         Task {
             defer { isBusy = false }
             do {
                 guard let picture = await Teilausgang.picture(shown) else { throw FotoFehler.notDrawn }
-                try await use(picture)
+                try await use(picture, moment)
             } catch { fail((error as? FotoFehler ?? .notDrawn).localizedDescription) }
         }
     }
 
     /// Läuft auch nach dem Schließen der Seite zu Ende. „Bild gesichert“ steht erst da, wenn auch die Kopie am Training liegt.
     /// Ein eigener Auftrag, damit die Seite nach der Frist wieder frei ist. Kommt die Antwort danach, gilt sie dem Bild von damals, nicht dem, was inzwischen zu sehen ist.
-    private func save(_ picture: CleanPhoto) {
+    private func save(_ picture: CleanPhoto, since moment: Trainingsfotos.Moment) {
         guard let file = try? Teilausgang.file(picture) else { fail(FotoFehler.notSaved.localizedDescription); return }
-        let moment = photos.moment(model)
         Task {
             // Erst nach der Antwort: Bis dahin liest iOS die Datei vielleicht noch.
             defer { Teilausgang.remove(file) }
-            switch await saving.save(file.url, date: Date(), whenLate: { page.note(Fotosicherung.lateText, model) }) {
-            case .saved: if await keep(picture, after: .saved, since: moment) { saving.tell() }
-            case .denied: page.note(Fotosicherung.deniedText, model)
-            case .failed: if !page.isClosed { Haptic.warning.play() }; page.note(Fotosicherung.failedText, model)
-            case .busy: break
-            }
+            await saving.save(file.url, date: Date(), on: page, model) { await keep(picture, after: .saved, since: moment) }
         }
     }
 
-    private func copy(_ picture: CleanPhoto) async {
+    private func copy(_ picture: CleanPhoto, since moment: Trainingsfotos.Moment) async {
         Teilausgang.copy(picture)
-        guard await keep(picture, after: .copied, since: photos.moment(model)) else { return }
+        guard await keep(picture, after: .copied, since: moment) else { return }
         isCopied = true
         AccessibilityNotification.Announcement("Kopiert").post()
         Task { await Kurzmeldung.wait(.seconds(2)); isCopied = false }
@@ -227,7 +222,9 @@ struct TeilenInhalt: View {
     private func shared(_ file: Teildatei, _ isDone: Bool) {
         Teilausgang.remove(file)
         if sharing == file { sharing = nil }
-        if isDone { Task { await keep(file.picture, after: .shared, since: photos.moment(model)) } }
+        // Solange das Blatt von iOS offen war, ließ sich nichts löschen.
+        let moment = photos.moment(model)
+        if isDone { Task { await keep(file.picture, after: .shared, since: moment) } }
     }
 
     /// Das geteilte Bild bleibt am Training. Klappt nur das nicht, sagt der Satz auch, was geklappt hat.
@@ -242,11 +239,10 @@ struct TeilenInhalt: View {
         } catch { return true } // Das Training oder alle Fotos sind inzwischen gelöscht, dann fehlt auch keine Kopie.
     }
 
-    /// Ist die Seite schon zu, steht der Grund als Hinweis über der App.
     private func fail(_ text: String) {
-        guard !page.isClosed else { model.notice = text; return }
+        guard page.shows(text, model) else { return }
         Haptic.warning.play()
-        problem = text; page.note(text, model)
+        problem = text
         AccessibilityNotification.Announcement(text).post()
     }
 }

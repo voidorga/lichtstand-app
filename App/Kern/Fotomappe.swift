@@ -5,7 +5,7 @@ import SwiftUI
 import UIKit
 
 enum FotoFehler: LocalizedError {
-    case unreadable, notLoaded, notSaved, notRemoved, outdated, full, trainingGone, notChanged, notTaken, notDrawn, notSwitched
+    case unreadable, notLoaded, notSaved, notRemoved, outdated, photosRemoved, full, trainingGone, notChanged, notTaken, notDrawn, notSwitched
 
     var errorDescription: String? {
         switch self {
@@ -14,6 +14,7 @@ enum FotoFehler: LocalizedError {
         case .notSaved: "Das Bild ließ sich nicht sichern. Prüfe, ob auf deinem iPhone noch Platz ist."
         case .notRemoved: "Das Bild ließ sich nicht entfernen. Versuch es noch einmal."
         case .outdated: "Das Bild ist nicht gesichert, weil du inzwischen alle Daten gelöscht hast."
+        case .photosRemoved: "Das Bild ist nicht gesichert, weil du inzwischen alle Trainingsfotos gelöscht hast."
         case .full: "An ein Training passen höchstens \(PhotoKind.training.most ?? 0) Fotos. Lösch eins, dann ist wieder Platz."
         case .trainingGone: "Das Foto ist nicht gesichert, weil es das Training nicht mehr gibt."
         case .notChanged: "Die Sicherung ließ sich nicht umstellen. Versuch es noch einmal."

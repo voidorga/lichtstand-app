@@ -6,7 +6,7 @@ import SwiftUI
 /// Ganze Seite zum Fotografieren: Kamera, danach das Foto mit „Nochmal“ und „Behalten“. Weiß nichts vom Training, was daran hängt, gibt der Aufrufer hinein.
 /// `note`: was mit dem Foto geschieht. `openPhotos`: der Knopf links unten, ohne ihn steht dort nichts. `status`: Kapsel oben in der Mitte.
 /// `keepsAtOnce`: ohne Rückfrage gleich behalten. `overlay` liegt dabei über dem Bild der Kamera.
-/// `keep` sichert das Foto. Wirft es, bleibt das Foto stehen und der Grund steht darüber, sonst schließt die Seite.
+/// `keep` sichert das Foto und bekommt den Stand vom Tipp: vom Auslösen oder Auswählen, wenn es ohne Rückfrage behalten wird, sonst von „Behalten“. Wirft es, bleibt das Foto stehen und der Grund steht darüber, sonst schließt die Seite.
 struct FotoAufnahme<Status: View>: View {
     /// Das fertige Foto, noch nicht gesichert. `date`: wann es entstand.
     private struct Draft { let photo: CleanPhoto, image: UIImage, date: Date }
@@ -17,8 +17,9 @@ struct FotoAufnahme<Status: View>: View {
     var keepsAtOnce = false
     var overlay: AnyView?
     @ViewBuilder let status: () -> Status
-    let keep: (CleanPhoto, Date) async throws -> Void
+    let keep: (CleanPhoto, Date, Trainingsfotos.Moment) async throws -> Void
 
+    @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
@@ -39,7 +40,7 @@ struct FotoAufnahme<Status: View>: View {
             .onDisappear { camera.close() }
             .onChange(of: isCovered) { _, covered in if covered { camera.close() } else { Task { await camera.open() } } }
             .onChange(of: scenePhase) { _, phase in if phase == .active, camera.phase == .denied || camera.phase == .broken { Task { await camera.open() } } }
-            .onChange(of: picked) { if let item = picked { picked = nil; read(date: nil) { try? await item.loadTransferable(type: Data.self) } } }
+            .onChange(of: picked) { if let item = picked { picked = nil; read(date: nil, since: now) { try? await item.loadTransferable(type: Data.self) } } }
     }
 
     // MARK: Kamera und Vorschau
@@ -143,7 +144,7 @@ struct FotoAufnahme<Status: View>: View {
             if let problem { FotoFehlerzeile(text: problem) } else { Text.ganz(note).font(.footnote).foregroundStyle(Theme.Fitness.mid).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true) }
             HStack(spacing: 9) {
                 Button(ganz: "Nochmal") { self.draft = nil; problem = nil }.buttonStyle(.fitness(.second)).containerRelativeFrame(.horizontal) { width, _ in max(0, width - 49) * 0.4 }
-                Button(ganz: isKeeping ? "Wird gesichert" : "Behalten") { save(draft) }.buttonStyle(.fitness)
+                Button(ganz: isKeeping ? "Wird gesichert" : "Behalten") { save(draft, since: now) }.buttonStyle(.fitness)
             }
             .disabled(isKeeping)
         }
@@ -188,7 +189,7 @@ struct FotoAufnahme<Status: View>: View {
     @ViewBuilder private var picker: some View {
         #if DEBUG
         if FotoBeispiel.isOn {
-            Button { let sample = FotoBeispiel.next(); read(date: nil) { sample?.data } } label: { FitnessKnopfText("Aus Fotos wählen", symbol: "photo") }.buttonStyle(.fitness(.second))
+            Button { let sample = FotoBeispiel.next(); read(date: nil, since: now) { sample?.data } } label: { FitnessKnopfText("Aus Fotos wählen", symbol: "photo") }.buttonStyle(.fitness(.second))
         } else { systemPicker }
         #else
         systemPicker
@@ -198,17 +199,20 @@ struct FotoAufnahme<Status: View>: View {
 
     // MARK: Ablauf
 
+    private var now: Trainingsfotos.Moment { Trainingsfotos.shared.moment(model) }
+
     private func shoot() {
         guard canShoot else { return }
         problem = nil
+        let moment = now
         Task {
             guard let shot = await camera.shoot() else { fail(.notTaken); return }
-            read(date: shot.date) { shot.data }
+            read(date: shot.date, since: moment) { shot.data }
         }
     }
 
     /// `date`: `nil` bei einem ausgewählten Foto, dann gilt seine eigene Zeit.
-    private func read(date: Date?, _ load: @escaping @Sendable () async -> Data?) {
+    private func read(date: Date?, since moment: Trainingsfotos.Moment, _ load: @escaping @Sendable () async -> Data?) {
         guard !isReading else { return }
         isReading = true; problem = nil
         Task {
@@ -217,16 +221,16 @@ struct FotoAufnahme<Status: View>: View {
             guard let read = await FotoEingang.read(data, date: date), let image = UIImage(data: read.photo.data) else { fail(.unreadable); return }
             let new = Draft(photo: read.photo, image: await image.byPreparingForDisplay() ?? image, date: read.date)
             draft = new
-            if keepsAtOnce { save(new) }
+            if keepsAtOnce { save(new, since: moment) }
         }
     }
 
-    private func save(_ draft: Draft) {
+    private func save(_ draft: Draft, since moment: Trainingsfotos.Moment) {
         guard !isKeeping else { return }
         isKeeping = true; problem = nil
         Task {
             defer { isKeeping = false }
-            do { try await keep(draft.photo, draft.date); Haptic.success.play(); dismiss() } catch { fail(error as? FotoFehler ?? .notSaved) }
+            do { try await keep(draft.photo, draft.date, moment); Haptic.success.play(); dismiss() } catch { fail(error as? FotoFehler ?? .notSaved) }
         }
     }
 

@@ -234,6 +234,27 @@ extension KraftTests {
         XCTAssertEqual(backup.value as? String, "1", "Mit den Fotos ging auch die Wahl zur Sicherung")
     }
 
+    /// Ein ausgewähltes Foto lädt noch aus iCloud, die Person schließt die Seite und löscht alle Trainingsfotos: Es kommt danach nicht doch noch dazu.
+    func testAuswahlNachDemLoeschen() {
+        let user = beginWithPhotos(["-auswahl-haelt"]), hint = user.app.alerts["Hinweis"]
+        openCamera(user); take(user); Bediener.release(.meldung)
+        openPhotos(user); user.tap("Auswählen"); user.expect("Wird gelesen"); user.settle()
+        user.tap(closeButton("Fotos", user)) { user.element("1 von 10").waitForNonExistence(timeout: 8) }; user.settle()
+        openPhotoSettings(user); user.expect("1 Foto aus 1 Training")
+        user.tap("Alle Trainingsfotos löschen")
+        let question = user.app.alerts["Alle Fotos löschen?"]
+        XCTAssertTrue(question.waitForExistence(timeout: 8)); user.settle()
+        user.tap(question.buttons["1 Foto löschen"]) { question.waitForNonExistence(timeout: 8) }
+        user.expect("Noch keine Fotos"); user.settle()
+
+        Bediener.release(.bild)
+        XCTAssertTrue(hint.waitForExistence(timeout: 15), "Nichts sagt, dass das ausgewählte Foto fehlt")
+        user.expect("weil du inzwischen alle Trainingsfotos gelöscht hast"); user.settle(); user.photograph("fotos-auswahl-geloescht", in: self)
+        user.tap(hint.buttons["Verstanden"]) { hint.waitForNonExistence(timeout: 8) }; user.settle()
+        user.expect("Noch keine Fotos")
+        XCTAssertFalse(user.element("aus 1 Training").exists, "Nach dem Löschen liegt wieder ein Foto da")
+    }
+
     /// In größter Schrift ist auf jeder Seite alles zu erreichen und groß genug.
     func testTrainingsfotosGross() {
         let user = beginWithPhotos(Self.largest)

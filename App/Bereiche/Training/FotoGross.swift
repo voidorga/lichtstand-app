@@ -33,7 +33,7 @@ struct FotoGross: View {
                 }
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
-            if saving.isLate { FotoFehlerzeile(text: Fotosicherung.lateText).padding(.horizontal, 20) }
+            if saving.isLate(on: page) { FotoFehlerzeile(text: Fotosicherung.lateText).padding(.horizontal, 20) }
             if let problem { FotoFehlerzeile(text: problem).padding(.horizontal, 20) }
             VStack(spacing: Theme.Space.l) {
                 if list.count > 1 { thumbnails }
@@ -44,7 +44,7 @@ struct FotoGross: View {
         .background { Theme.Fitness.camera.ignoresSafeArea() }.umbruchwache()
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .modifier(FotosicherungFrage(saving: saving))
-        .onAppear { page.open() }.onDisappear { page.close(model, isCovered: sharing != nil) }
+        .modifier(Seitenmelder(page: page, isCovered: sharing != nil || asksRemove))
         .sheet(item: $sharing) { TeilenSeite(session: $0, first: current.flatMap { $0.isShared ? nil : $0 }) }
         .rueckfrage(current?.isShared == true ? "Bild löschen?" : "Foto löschen?", isPresented: $asksRemove) {
             Button(current?.isShared == true ? "Bild löschen" : "Foto löschen", role: .destructive) { Haptic.tap.play(); remove() }

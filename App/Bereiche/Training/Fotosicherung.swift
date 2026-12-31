@@ -9,21 +9,42 @@ import SwiftUI
     var isRunning = false
     /// Die Frist ist um, die Antwort steht noch aus.
     var isLate = false
+    /// Die eine Seite, auf der `lateText` steht. `nil`: Er stand als Hinweis über der App.
+    var latePage: Seitenstand?
 }
 
-/// Ob die Seite, auf der jemand „Sichern“ getippt hat, noch offen ist. Das Sichern läuft nach dem Schließen weiter, ein Merker der Ansicht selbst gilt dann nicht mehr.
+/// Ob eine Seite mit „Sichern“ gerade zu sehen ist, gemeldet vom `Seitenmelder`. Was dort läuft, geht nach dem Schließen weiter, ein Merker der Ansicht selbst gilt dann nicht mehr.
 @MainActor final class Seitenstand {
-    private(set) var isClosed = false
+    private var isOpen = true
+    /// Etwas liegt darüber, ein Blatt genauso wie eine ganze Seite. Unter einem Blatt gilt die Seite für SwiftUI weiter als offen, und eine Rückfrage daran erschiene nicht.
+    fileprivate var isCovered = false
     private var last: (text: String, time: ContinuousClock.Instant)?
+    var isSeen: Bool { isOpen && !isCovered }
 
-    /// Solange die Seite offen ist, steht der Satz schon da (`FotosicherungFrage`, `isLate`). Ist sie zu, steht er als Hinweis über der App.
-    func note(_ text: String, _ model: AppModel) { if isClosed { model.notice = text } else { last = (text, .now) } }
-    func open() { isClosed = false }
+    /// `true`: Die Seite ist zu sehen und zeigt `text` selbst, mit eigener Haptik und Ansage. Sonst steht er schon als Hinweis über der App, und der bringt beides mit.
+    func shows(_ text: String, _ model: AppModel) -> Bool {
+        guard isSeen else { model.notice = text; return false }
+        last = (text, .now)
+        return true
+    }
+    fileprivate func open() { isOpen = true }
     /// Gleitet die Seite gerade zu, gilt sie noch als offen. Ein Grund aus diesem Moment war kaum zu lesen und steht deshalb danach noch einmal über der App.
-    /// `isCovered`: Sie liegt nur unter der Kamera oder einem großen Foto und kommt mit ihrem Grund wieder.
-    func close(_ model: AppModel, isCovered: Bool = false) {
-        isClosed = true
+    /// Unter etwas anderem nicht: Dann kommt sie mit ihrem Grund wieder.
+    fileprivate func close(_ model: AppModel) {
+        isOpen = false
         if !isCovered, let last, last.time.duration(to: .now) < .seconds(1.5) { model.notice = last.text }
+    }
+}
+
+/// Gehört an jede Seite mit `Seitenstand`. `isCovered`: alles, was diese Seite über sich öffnet, auch eine Rückfrage: Eine zweite zeigte iOS darüber nicht.
+struct Seitenmelder: ViewModifier {
+    let page: Seitenstand, isCovered: Bool
+    @Environment(AppModel.self) private var model
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { page.open() }.onDisappear { page.close(model) }
+            .onChange(of: isCovered, initial: true) { _, isCovered in page.isCovered = isCovered }
     }
 }
 
@@ -32,7 +53,8 @@ import SwiftUI
 @MainActor @Observable final class Fotosicherung {
     /// Gerade wird gesichert. Nach der Frist nicht mehr, dann lässt sich die Seite wieder bedienen, und dafür steht `lateText` da.
     var isBusy: Bool { run.isRunning && !run.isLate }
-    var isLate: Bool { run.isLate }
+    /// Ob `lateText` auf dieser Seite steht. Alle Seiten teilen sich den Auftrag, der Satz steht trotzdem nur an einer Stelle.
+    func isLate(on page: Seitenstand) -> Bool { run.latePage === page }
     private var run: Sicherungslauf { .shared }
     /// „Bild gesichert“ steht da. Hier und nicht in der Ansicht: Verschwindet die kurz unter einer anderen Seite, meldete sie sonst dasselbe Foto noch einmal.
     private(set) var showsSaved = false
@@ -40,29 +62,29 @@ import SwiftUI
     var isDenied = false
     var hasFailed = false
 
-    enum Outcome { case saved, denied, failed, busy }
+    private enum Outcome { case saved, denied, failed, busy }
     static let deniedText = "Erlaub Lichtstand in den Einstellungen, Bilder zu deinen Fotos hinzuzufügen."
     static let failedText = "Das Bild ließ sich nicht sichern. Prüfe, ob auf deinem iPhone noch Platz ist."
     /// Nicht „nicht gesichert“: iOS hat den Auftrag noch, und zurücknehmen lässt er sich nicht.
     static let lateText = "Das Sichern dauert ungewöhnlich lange. Das Bild kann noch in deinen Fotos ankommen. Kommt es nicht, starte Lichtstand neu."
 
-    /// Läuft auch nach dem Schließen von `page` zu Ende. Was nicht ging, steht dann über der App.
-    func save(_ photo: StoredPhoto, on page: Seitenstand, _ model: AppModel) async {
-        switch await save(photo.url, date: photo.date, whenLate: { page.note(Self.lateText, model) }) {
-        case .saved: tell()
-        case .denied: page.note(Self.deniedText, model)
-        case .failed: if !page.isClosed { Haptic.warning.play() }; page.note(Self.failedText, model)
+    func save(_ photo: StoredPhoto, on page: Seitenstand, _ model: AppModel) async { await save(photo.url, date: photo.date, on: page, model) { true } }
+
+    /// Läuft auch nach dem Schließen von `page` zu Ende, endet erst mit der Antwort von iOS, auch lange nach der Frist. Was nicht ging, steht genau einmal da: auf `page` oder, wenn sie nicht zu sehen ist, über der App.
+    /// `keep`: was nach dem Sichern noch dazugehört. `false`: Es hat nicht geklappt und steht schon da, dann heißt es nicht „Bild gesichert“.
+    func save(_ file: URL, date: Date, on page: Seitenstand, _ model: AppModel, then keep: @MainActor () async -> Bool) async {
+        switch await hand(file, date: date, on: page, model) {
+        case .saved: if await keep() { tell() }
+        // Nur auf einer Seite, die zu sehen ist. Sonst fragte sie beim Wiederkommen noch einmal.
+        case .denied: isDenied = page.shows(Self.deniedText, model)
+        case .failed: if page.shows(Self.failedText, model) { hasFailed = true; Haptic.warning.play() }
         case .busy: break
         }
-        // Liegt die Seite nur unter einer anderen, fragte sie beim Wiederkommen sonst noch einmal.
-        if page.isClosed { isDenied = false; hasFailed = false }
     }
 
-    /// `saved`: Das Bild liegt in der Fotos-App. Gemeldet wird es erst mit `tell`, falls danach noch etwas dazugehört.
-    /// Endet erst mit der Antwort von iOS, auch lange nach der Frist. `whenLate`: Die Frist ist um.
-    func save(_ file: URL, date: Date, whenLate: @escaping @MainActor () -> Void = {}) async -> Outcome {
+    private func hand(_ file: URL, date: Date, on page: Seitenstand, _ model: AppModel) async -> Outcome {
         guard !run.isRunning else {
-            if run.isLate { tellLate() }
+            if run.isLate { tellLate(on: page, model) }
             return .busy
         }
         run.isRunning = true
@@ -70,14 +92,14 @@ import SwiftUI
             await Self.limit()
             guard !Task.isCancelled else { return }
             run.isLate = true
-            tellLate(); whenLate()
+            tellLate(on: page, model)
         }
-        defer { limit.cancel(); run.isRunning = false; run.isLate = false }
-        guard await Self.isAllowed() else { isDenied = true; return .denied }
-        do { try await Self.write(file, date: date); return .saved } catch { hasFailed = true; return .failed }
+        defer { limit.cancel(); run.isRunning = false; run.isLate = false; run.latePage = nil }
+        guard await Self.isAllowed() else { return .denied }
+        do { try await Self.write(file, date: date); return .saved } catch { return .failed }
     }
 
-    func tell() {
+    private func tell() {
         Haptic.success.play()
         notice?.cancel()
         showsSaved = true
@@ -88,7 +110,10 @@ import SwiftUI
         }
     }
 
-    private func tellLate() {
+    /// Wer noch einmal „Sichern“ tippt, solange die Antwort aussteht, bekommt den Satz dorthin.
+    private func tellLate(on page: Seitenstand, _ model: AppModel) {
+        guard page.shows(Self.lateText, model) else { return }
+        run.latePage = page
         Haptic.warning.play()
         AccessibilityNotification.Announcement(Self.lateText).post()
     }
