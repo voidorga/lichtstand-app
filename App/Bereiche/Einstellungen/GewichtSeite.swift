@@ -37,8 +37,8 @@ struct GewichtSeite: View {
     }
 
     private func goalRow(text: String, goal: Double?, isValid: Bool, last: Double?) -> some View {
-        // Leer ist noch kein Fehler, dort steht nur, was fehlt.
-        let isWrong = !isValid && !text.isEmpty
+        // Leer ist noch kein Fehler, dort steht nur, was fehlt. Beim Tippen auch „6“ nicht, daraus wird vielleicht „62“.
+        let isTooHigh = goal.map { $0 > GoalRange.weight.limits.upperBound } ?? false, isWrong = !isValid && !text.isEmpty && (!isTyping || isTooHigh)
         return VStack(spacing: Theme.Space.s) {
             ZielStufen(name: "Gewicht", range: .weight, value: Binding(get: { goal }, set: { typed = $0.map(ZielText.decimal) })) { field(text, isWrong: isWrong) }
             ZielSatz(model.awaitsFirstValues ? ZielText.reading : last.map { "Zuletzt gewogen: \(Format.number($0, digits: 1)) kg" } ?? "Noch kein Gewicht bekannt")
