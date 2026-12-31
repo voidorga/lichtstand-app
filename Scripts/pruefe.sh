@@ -750,6 +750,12 @@ hits=$(perl Scripts/importe.pl App Watch Widgets WatchWidgets WidgetsAnsichten K
 hits=$(Scripts/importe-test.sh)
 [ $? != 0 ] && report "Scripts/importe.pl prüft falsch. Lösung: Skript oder Beispiele in Scripts/importe-test.sh anpassen." "$hits"
 
+# Zwei Zweige legen denselben Namen an, Git nimmt beide ohne Konflikt: Das fiele erst beim Bauen auf dem Mac auf.
+hits=$(git ls-files -z '*.swift' | xargs -0 -n 150 -P 4 perl Scripts/doppelt.pl 2>&1)
+[ -n "$hits" ] && report "Derselbe Name zweimal im selben Block, das übersetzt nicht. Lösung: eine der beiden Zeilen entfernen oder umbenennen." "$hits"
+hits=$(Scripts/doppelt-test.sh)
+[ $? != 0 ] && report "Scripts/doppelt.pl prüft falsch. Lösung: Skript oder Beispiele in Scripts/doppelt-test.sh anpassen." "$hits"
+
 # Gelöschtes geht nur dann mit keinem alten Gespräch mehr hinaus, wenn die Gespräche von jeder neuen Zeile im Gedächtnis erfahren.
 # Das prüft kein Test im Kern, deshalb muss der Aufruf an der einen Stelle stehen, durch die jede Änderung läuft, und kein Weg daran vorbei führen.
 body() { awk -v name="$1" 'index($0, "func " name) { on = 1 } on { print } on && /^    }/ { exit }' App/Kern/AppModel.swift | grep -vE '^ *//'; }
