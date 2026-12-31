@@ -34,7 +34,8 @@ struct FitnessKapsel: View {
         .font(.system(.subheadline, weight: .semibold)).foregroundStyle(isOn ? Theme.onAccent : Theme.Fitness.bright)
         .padding(.horizontal, 15).padding(.vertical, 6).frame(minHeight: 36)
         .background(isOn ? Theme.selected : Theme.Fitness.line, in: .rect(cornerRadius: 18, style: .continuous))
-        .tapArea(isWide: true)
+        // In großer Schrift ist die Kapsel selbst höher als die Tippfläche und klebte sonst an der nächsten Zeile.
+        .padding(.vertical, 4).tapArea(isWide: true)
     }
 }
 

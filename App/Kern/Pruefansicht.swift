@@ -229,7 +229,7 @@ enum Pruefansicht: String, CaseIterable {
         case .planBearbeiten: if let plan = model.data.plans.first { PlanEditor(plan: plan, isNew: false) }
         case .routineBearbeiten: if let routine = model.data.routines.first { RoutineEditor(routine: routine) }
         case .uebungen: UebungsAuswahl(title: "Übungen", allowsMany: true) { _ in }
-        case .eigeneUebung: EigeneUebungView()
+        case .eigeneUebung: EigeneUebungView(EigeneUebungView.Beginn())
         case .verwalten: TagebuchVerwaltenView()
         case .menge: if let tag = model.data.tags.first(where: { $0.id == "alcohol" }) { TagebuchMengeSheet(tag: tag, day: .today) }
         case .lebensmittel: EssenEigenesView(name: "Linsensuppe") { _ in }

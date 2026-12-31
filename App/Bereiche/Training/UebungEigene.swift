@@ -4,6 +4,8 @@ import SwiftUI
 
 /// Eigene Übung anlegen oder bearbeiten. Als Sheet mit eigenem NavigationStack.
 struct EigeneUebungView: View {
+    /// Womit eine neue Übung beginnt. Das Blatt bekommt es als Ziel mit (`.sheet(item:)`): Hinter einem Schalter baute iOS es mit dem Stand vor der Suche.
+    struct Beginn: Identifiable { let id = UUID(); var name = "", filter = ExerciseFilter() }
     /// Wie ein Satz dieser Übung zählt.
     private enum Unit: Hashable { case weight, repsOnly, seconds }
     private struct Draft: Equatable {
@@ -25,9 +27,10 @@ struct EigeneUebungView: View {
     private enum Field { case name, hint }
 
     /// `isAdded`: Danach kommt sie gleich in die Auswahl.
-    init(name: String = "", filter: ExerciseFilter = ExerciseFilter(), isAdded: Bool = false, saved: @escaping (Exercise) -> Void = { _ in }) {
+    init(_ beginning: Beginn, isAdded: Bool = false, saved: @escaping (Exercise) -> Void = { _ in }) {
         var draft = Draft()
-        draft.name = name.trimmingCharacters(in: .whitespaces)
+        draft.name = beginning.name.trimmingCharacters(in: .whitespaces)
+        let filter = beginning.filter
         if filter.muscles.count == 1 { draft.roles = MuscleRoles(primary: Array(filter.muscles)) }
         if filter.equipment.count == 1, let device = filter.equipment.first { draft.equipment = device }
         self.init(nil, draft, isAdded: isAdded, saved: saved)
@@ -142,7 +145,7 @@ struct EigeneUebungView: View {
                 Text.ganz(muscle.shortName).multilineTextAlignment(.leading)
             }
             .font(.system(.subheadline, weight: .semibold)).foregroundStyle(Theme.text)
-            .padding(.horizontal, Theme.Space.m).padding(.vertical, 6).frame(minHeight: 36).background(Theme.Fitness.line, in: .rect(cornerRadius: 18, style: .continuous)).tapArea(isWide: true)
+            .padding(.horizontal, Theme.Space.m).padding(.vertical, 6).frame(minHeight: 36).background(Theme.Fitness.line, in: .rect(cornerRadius: 18, style: .continuous)).padding(.vertical, 4).tapArea(isWide: true)
         }
         .buttonStyle(.plain).accessibilityLabel(muscle.shortName).accessibilityValue(isPrimary ? "Hauptmuskel" : "hilft mit")
     }

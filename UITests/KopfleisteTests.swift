@@ -16,7 +16,7 @@ final class KopfleisteTests: XCTestCase {
         "altersverlauf", "health", "kalenderblatt", "kraftLeer", "laborgeburt", "ladefehler", "mahlzeit", "marker", "mengeEssen", "naehrwerte",
         // Je nach Wochentag ist in der laufenden Woche mehr oder weniger erledigt.
         "plan", "planBearbeiten", "planPausiert",
-        "plaene", "qualitaet", "rechnungThema", "reihenfolge", "scheiben", "start", "trinken", "verlauf", "ziele", "zyklusEinstellungen"
+        "plaene", "qualitaet", "rechnungThema", "reihenfolge", "routinen", "scheiben", "start", "trinken", "verlauf", "ziele", "zyklusEinstellungen"
     ]
     private static let fitsSmall: Set = ["altersverlauf", "health", "kalenderblatt", "kraftLeer", "laborgeburt", "mahlzeit", "mengeEssen", "naehrwerte", "reihenfolge", "scheiben", "zyklusEinstellungen"]
 

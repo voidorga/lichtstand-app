@@ -188,14 +188,16 @@ final class UebungenTests: XCTestCase {
     func testGrosseSchrift() {
         showScreens(["katalog", "uebungen", "routinen", "routineBearbeiten", "eigeneUebung", "uebung"], pages: 2, prefix: "gross-", options: Self.large)
         let user = Bediener("uebungen", options: Self.large)
+        user.expect("Zuletzt benutzt"); user.settle()
         user.tap(user.app.buttons["Kniebeuge auswählen"])
         user.expect("1 Übung hinzufügen"); user.settle()
         user.photograph("gross-auswahl-gewaehlt", in: self)
         user.tap("Muskel"); XCTAssertTrue(user.sheetTitle("Filter").waitForExistence(timeout: 8)); user.settle()
         see(small: user, "im Filter in größter Schrift"); user.photograph("gross-filter", pages: 2, in: self)
         // „Abbrechen“ gibt es auch auf der Seite dahinter.
-        user.tap("Übungen zeigen"); XCTAssertTrue(user.sheetTitle("Filter").waitForNonExistence(timeout: 8))
+        user.tap("Übungen zeigen"); XCTAssertTrue(user.sheetTitle("Filter").waitForNonExistence(timeout: 8)); user.settle()
         user.tap(user.app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Kniebeuge, Langhantel")).firstMatch)
+        user.expect("Bester Satz"); user.settle()
         user.tap(user.app.buttons["Verlauf"]); user.settle(); user.photograph("gross-verlauf", in: self)
         user.tap(user.app.buttons["Anleitung"]); user.settle(); user.photograph("gross-anleitung", pages: 2, in: self)
     }
