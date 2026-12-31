@@ -354,8 +354,12 @@ final class KraftTests: XCTestCase {
             // Das Bild sagt, ob die Insel zu ist, noch lädt oder etwas anderes zeigt.
             guard system.buttons[next].firstMatch.waitForExistence(timeout: 20) else { picture("insel-danach"); return XCTFail("Nach „\(name)“ steht „\(next)“ nicht in der Insel") }
             guard name != next else { return }
-            // iOS blendet über: Das Bild danach soll nur den neuen Zustand zeigen. Nur Warten, geprüft ist schon.
-            _ = button.waitForNonExistence(timeout: 10); user.settle()
+            // iOS blendet über und kennt solange beide Knöpfe. Das Bild danach zeigte sonst noch den alten Zustand (Lauf 52962334306).
+            guard button.waitForNonExistence(timeout: 30) else {
+                picture("insel-alter-stand")
+                return XCTFail("„\(next)“ ist da, aber „\(name)“ steht nach 30 Sekunden immer noch in der Insel. Die App hat den neuen Stand geschickt, iOS zeichnet noch")
+            }
+            user.settle()
         }
         XCUIDevice.shared.press(.home)
         XCTAssertTrue(user.app.wait(for: .runningBackground, timeout: 10) || user.app.state == .runningBackgroundSuspended, "Die App liegt nicht im Hintergrund")
